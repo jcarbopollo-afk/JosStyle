@@ -2,6 +2,18 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-11-22 — 📋 Horarios · E2-0 y C-91; solo documentación, sin integrar en `main` ni publicar):** **E2-0 está
+> hecho** en un Supabase independiente de pruebas (no en producción): **45/45**, sin fallos. Su evidencia está en el
+> scratchpad de la sesión y en las copias descargadas por Josué, **no en el repositorio** (registrarla, pendiente). **No se
+> ha instalado nada en producción.** Josué decidió **C-91** (`docs/03`): las ocho fases de `docs/17` intactas; la Fase 1,
+> con la auditoría y la documentación completadas y las pruebas de regresión parcialmente implementadas (la regresión
+> «antes y después», pendiente; ver `docs/18`); las **fases 2 y 3, parcialmente completadas** (D-10, D-11); la distribución
+> **B2** entre la Fase 3 y la Fase 4 (constructor manual); el plan maestro, `docs/HORARIOS_PLAN_MAESTRO.md` (por redactar);
+> las entregas técnicas, línea transversal; y el sistema autónomo, requisito de entrada de la Fase 4. **TP-4 y TP-12 siguen
+> abiertas**; **TP-15** está implementada en parte en la rama remota `claude/horarios-rediseno`, sin integrar en `main` ni
+> publicar. Lo siguiente lo decide Josué: la instalación en producción, la integración en `main` y la publicación necesitan
+> cada una su autorización expresa. Detalle en `docs/03` C-91 y en el CHANGELOG.
+>
 > **📅 ACTUALIZACIÓN (2026-11-18 — 🛡 Horarios · bloque 1, v3.164.3; SOLO laboratorio local, sin publicar):** Josué decidió
 > **D1 (b)** (la red de rescate solo para `horarioTop`; Estudios y la papelera como hoy hasta E1-S/E1-P), **D2** (se mantiene
 > C-84 y se descarta E1-L), **D3** (R1 + red + P4 en UNA transacción, **antes** de publicar) y **D5** (sin plazo fijo antes

@@ -17,6 +17,24 @@
 > 🔎 **Estado al 2026-11-15**: la **entrega A** y la **A-bis** de la Fase 4 están implementadas y publicadas (v3.162.0,
 > PR #6, `main` en `dcb649e`). Lo que hacen está en el **§18.13**, que manda sobre los apartados anteriores donde
 > difieran. La entrega B no ha empezado.
+>
+> 🔎 **Corrección del 2026-11-22** (decisiones de Josué, `docs/03` C-91). **Manda sobre todo lo anterior de este
+> documento donde difiera**; el texto anterior se conserva como registro:
+> - Las fases son las ocho de `docs/17` §13, con sus nombres, números y objetivos. Ésta es la **Fase 2, parcialmente
+>   completada (D-10)**: arquitectura y diseño **terminados**; la aplicación del modelo v2, la migración y la adaptación,
+>   **pendientes** (entrega B).
+> - La entrega A, la A-bis, E1, E1-R (R1–R5), C-89 y F-1 a F-3, el bloque 1, E2-0, E2, E3, la entrega B, E1-S, E1-P y la
+>   entrega corta (C-3) son **línea técnica transversal**, no la Fase 4, y **no completan ninguna fase funcional**. Donde
+>   este documento dice «Fase 4» al referirse a ellas (la cabecera, el índice, §0.3 D-H5, §12.2, §12.3, §15, §16.2, §17.7,
+>   la introducción del §18, §18.12 y el pie), se lee así.
+> - Las pantallas de la nueva interfaz son de la **Fase 3** (D-11: diseño terminado, implementación pendiente). Donde se
+>   les atribuye a la «Fase 4» (§18.9 y §18.12), se lee según la distribución B2 de C-91: lo que es del constructor (el
+>   nuevo editor del borrador, la edición avanzada, «Revisar y guardar») es de la **Fase 4**; las versiones, la papelera,
+>   Mis horarios y la agenda, de la **Fase 3**. La exportación sigue en la Fase 4 (D-H7, §14.11). Lo que no son pantallas
+>   (la paleta de §2.6, la mejora P16 de §18.3 y los demás arreglos P1–P16) **está pendiente de repartir** (C-91).
+> - **TP-4 sigue abierta**: lo resuelto el 2026-11-09 es la forma del diagnóstico, no el diagnóstico. **TP-12 sigue
+>   abierta** (C-90, C-91). `versionMinima` es una decisión aparte.
+> - El plan maestro es `docs/HORARIOS_PLAN_MAESTRO.md` (por redactar).
 
 **Marcas** (las mismas de `docs/18`):
 
@@ -99,7 +117,7 @@ exportación visual lleva otro nombre.
 | **D-H2** | `pg_cron` es una propuesta pendiente de comprobación en la Fase 7 | §9.4: el disparador se diseña con `pg_cron` + `pg_net`, con la comprobación del plan gratuito como **condición de entrada de la Fase 7**, y una alternativa si falla |
 | **D-H3** | No ampliar las integraciones de Calendario e Inicio más allá de lo acordado | §8.5 y §8.6: Inicio sigue contando «N eventos» y el día del Calendario sigue enseñando las clases, **ahora con la regla de choques única**. El **mes del Calendario no enseña las clases** y **no hay lista nueva en Inicio** |
 | **D-H4** | La especificación HT es documentación histórica cuando contradiga el Documento Maestro | Donde `docs/17` y `ESPECIFICACION_HORARIO_TOP.md` choquen, manda `docs/17`. La especificación HT **no se edita** (es literal). ~~Queda pendiente de anotar en `docs/03`~~ 🔎 **Anotada en `docs/03` como C-80 (2026-11-10, TP-9)** |
-| **D-H5** | Diagnóstico de datos reales exclusivamente de lectura antes de la Fase 4 | §12.2: `diagnosticoHorarios(crudo)` es pura y **no escribe**. 🔎 **TP-4 resuelto (2026-11-09)**: se lleva a sus datos con un **panel de solo lectura dentro de la entrega A** de la Fase 4, **sin SQL en producción**. Haberlo visto y revisado es la **condición de entrada de la entrega B y de cualquier migración** |
+| **D-H5** | Diagnóstico de datos reales exclusivamente de lectura antes de la Fase 4 | §12.2: `diagnosticoHorarios(crudo)` es pura y **no escribe**. 🔎 **TP-4 resuelto (2026-11-09)**: se lleva a sus datos con un **panel de solo lectura dentro de la entrega A** de la Fase 4, **sin SQL en producción**. Haberlo visto y revisado es la **condición de entrada de la entrega B y de cualquier migración** 🔎 **2026-11-22 (C-91)**: lo resuelto es **la forma** del diagnóstico (el panel existe desde la entrega A). El diagnóstico con sus datos reales **no se ha demostrado**, su revisión y sus incidencias están **pendientes**: **TP-4 sigue abierta**. |
 | **D-H6** | Fitness mostrará la rutina que corresponda a cada fecha sin inventar horarios | §8.2: se lee `planificadoEnFecha` en cada fecha. Sin hora, sale como elemento **«sin hora»** del día. Con hora, **solo** si Josué coloca una actividad vinculada con sus propias horas. Nunca se copia una rutina ni se crea una sesión |
 | **D-H7** | La exportación se incorpora en la Fase 4 | §14.11: el contrato de la exportación visual (día o semana, PNG y PDF, sin dependencias) forma parte de la Fase 4 y de sus criterios de aceptación |
 
@@ -1151,6 +1169,7 @@ Un aviso **recibido con JosStyle cerrada en su iPhone** (Anexo §3). Solo él pu
 - Campos desconocidos.
 
 **Cómo se lleva a sus datos** — 🔎 **TP-4 resuelto por Josué (2026-11-09)**:
+- 🔎 **2026-11-22 (C-91)**: lo resuelto es **la forma** del diagnóstico (el panel existe desde la entrega A). El diagnóstico con sus datos reales **no se ha demostrado**, su revisión y sus incidencias están **pendientes**: **TP-4 sigue abierta**.
 - Con **un panel de diagnóstico de solo lectura**, que forma parte de la **entrega A** de la Fase 4 (§12.3). Enseña esos
   recuentos en su iPhone con los datos que la app ya carga. No escribe nada, no migra nada y no cambia ningún dato.
 - **No se ejecuta ni se prepara ninguna consulta SQL en producción** como alternativa. La opción del `select` que había
@@ -1177,7 +1196,7 @@ Un aviso **recibido con JosStyle cerrada en su iPhone** (Anexo §3). Solo él pu
     `undefined` cuenta como «sin versión»** —la forma de todo lo guardado antes de la A— y **no bloquea por este motivo**;
     se sigue comprobando si los datos están malformados. Una cuenta **sin** `horarioTop` se puede guardar. El solo lectura alcanza **todas las
     rutas de escritura** de Horarios.
-- **El panel de diagnóstico de solo lectura** (§12.2, TP-4 resuelto).
+- **El panel de diagnóstico de solo lectura** (§12.2, TP-4 resuelto). 🔎 **2026-11-22**: resuelta la forma; TP-4 **sigue abierta** (C-91).
 - La hoja `fechasSemana.js`.
 - 🔎 **La A-bis** (publicada junto con la A, v3.162.0): las señales del §17.2 —`version` y testigo en `horarioTop` y la
   fila `horarioGuardia:<aparato>`—, la clasificación al cargar y el evaluador de las condiciones de la B (§18.13).
@@ -1508,7 +1527,7 @@ Ninguna bloquea la Fase 3.
 | **TP-1** | Instalar `web-push` 3.6.7 (solo en el servidor) o la implementación propia con `node:crypto` (D-H1) | `web-push` 3.6.7 fijada, con la prueba de que no llega al navegador | **Autorización expresa** en la Fase 7 |
 | **TP-2** | `pg_cron` + `pg_net` en el plan gratuito sin pausar el proyecto (D-H2) | Comprobarlo al entrar en la Fase 7; si no, un programador externo | Fase 7 |
 | **TP-3** | Claves VAPID, la clave de servicio de Supabase y el secreto del cron en Vercel; el SQL de las tablas y del cron | Se le dan los pasos y el SQL exactos | **Josué**, Fase 7 |
-| **TP-4** | Cómo llevar el diagnóstico a sus datos (D-H5) | 🔎 **RESUELTA por Josué el 2026-11-09**: un **panel de solo lectura en la entrega A**; ningún SQL en producción. Haberlo visto, revisado y resuelto sus incidencias es la condición de la entrega B y de cualquier migración (§12.2) | Resuelta |
+| **TP-4** | Cómo llevar el diagnóstico a sus datos (D-H5) | 🔎 **ABIERTA desde el 2026-11-22** (C-91: resuelta solo la forma del diagnóstico) · 🔎 **RESUELTA por Josué el 2026-11-09**: un **panel de solo lectura en la entrega A**; ningún SQL en producción. Haberlo visto, revisado y resuelto sus incidencias es la condición de la entrega B y de cualquier migración (§12.2) 🔎 **2026-11-22 (C-91)**: lo resuelto es **la forma** del diagnóstico (el panel existe desde la entrega A). El diagnóstico con sus datos reales **no se ha demostrado**, su revisión y sus incidencias están **pendientes**: **TP-4 sigue abierta**. | ~~Resuelta~~ 🔎 **Abierta** (2026-11-22, C-91: resuelta solo la forma) |
 | **TP-5** | Si el diagnóstico encuentra **ciclos con grupo**: aplicar el ciclo cambia lo que ve | 🔎 **2026-11-09: se decide después del diagnóstico de la entrega A, y solo si aparecen.** Enseñárselo y preguntar antes de la entrega B. **Pendiente de Josué; no se implementa ninguna opción sin preguntarle** (§17.6). 🔎 **2026-11-09**: mientras esté pendiente, **ninguna pantalla muestra controles de semanas A/B**; la configuración del ciclo se conserva en los datos y en el diseño, inactiva (§18) | **Josué**, si aparece |
 | **TP-6** | «Corregir desde el principio» (cambiar también el pasado) como cuarto alcance | **No añadirlo** (Anexo §5 fija tres); el pasado se conserva (§4.2) | Fase 3 (si en la interfaz hiciera falta) |
 | **TP-7** | Una actividad vinculada a Fitness en un día de descanso: cómo se ve en Horarios y si cuenta en «N eventos» de Inicio | 🔎 **2026-11-09: ninguna opción aprobada**, ni la visual ni la de Inicio. **En Horarios**: (A) verse atenuada con «Descanso según tu plan»; o (B) verse igual que cualquier día, con el título que dé Fitness («Descanso»). **En Inicio**: contarla, no contarla o contarla con otra etiqueta. En todos los casos sigue contando en las coincidencias, porque sus horas son suyas. **Pendiente de Josué; no se implementa ninguna sin preguntarle** (§17.6) | **Josué** |
@@ -1516,7 +1535,7 @@ Ninguna bloquea la Fase 3.
 | **TP-9** | Anotar en `docs/03` D-H4 y las decisiones de esta fase | 🔎 **RESUELTA documentalmente el 2026-11-10**: anotadas en `docs/03` como C-80 a C-86 y DEP-31 a DEP-33, con DEP-22, DEP-30 y C-71 ampliadas. TP-10 queda fuera (no es de Horarios) | Resuelta |
 | **TP-10** | C9: restaurar una asignatura no devuelve sus clases | Fuera del alcance de Horarios (es de la papelera de Estudios); anotarlo | Josué |
 | **TP-11** | Las opciones de `tesseract.js` 7 para servir sus archivos desde la app, y la velocidad en su iPhone | Comprobarlo al empezar la Fase 5; la instalación necesita autorización | Fase 5 |
-| **TP-12** | El margen entre la entrega A y la B | Al menos unos días de uso real de la A, **más las condiciones del §17.2**: el margen solo no basta. 🔎 **Sigue sin decidir (2026-11-15)**: el evaluador de la A-bis recibe el margen como parámetro (`margenDias`) y, mientras no estén fijados el margen y los requisitos de la hora del servidor, la condición 1 da «no verificable» (§18.13) | Fase 4 |
+| **TP-12** | El margen entre la entrega A y la B | Al menos unos días de uso real de la A, **más las condiciones del §17.2**: el margen solo no basta. 🔎 **Sigue sin decidir (2026-11-15)**: el evaluador de la A-bis recibe el margen como parámetro (`margenDias`) y, mientras no estén fijados el margen y los requisitos de la hora del servidor, la condición 1 da «no verificable» (§18.13) 🔎 **2026-11-22**: **TP-12 sigue abierta**. D5 (`docs/03` C-90) quitó el plazo fijo entre la entrega A y la B; cómo se refleja eso aquí y en la condición 1 de `evaluarCondicionesB` está **pendiente de Josué** (C-91). `versionMinima` es una decisión aparte. | Fase 4 |
 
 > 🔎 **Revisión 2026-11-08**: se añaden **TP-13 a TP-17** (§17.7): la poda, el aviso de versión nueva, la protección real
 > entre aparatos, pedir `updated_at` en la carga y las claves nuevas.
@@ -1548,6 +1567,11 @@ Ninguna bloquea la Fase 3.
 | Sin código, migraciones, SQL, Supabase, dependencias, datos, commits, push, merge ni despliegue | ✅ (ver el cierre) |
 
 ### 16.2 Para las fases que construyen (se comprobarán allí)
+
+> 🔎 **Decisiones de Josué del 2026-11-22 (`docs/03` C-91)**: esta lista se escribió cuando la «Fase 4» incluía también la entrega B. **A qué fase o
+> entrega corresponde cada criterio de la lista «Fase 4» está pendiente** y se fijará en el plan maestro; la Fase 4 es
+> el constructor manual (B2). Los criterios de la **implementación de la Fase 3** están en `docs/20` §16.2. **Requisito
+> previo de entrada de la Fase 4**: el sistema de trabajo autónomo diseñado, implantado y validado.
 
 - **Fase 4**:
   - `verificar.sh` entero en verde.
@@ -1672,7 +1696,7 @@ funcionando como la A). 🔎 **Definitivas desde la A-bis**: las calcula el eval
 
 | # | Condición | Qué demuestra |
 |---|---|---|
-| 1 | **Margen**: la A se vio por primera vez hace al menos el margen acordado (TP-12), medido con la hora del servidor. «No verificable» mientras no estén fijados el margen y los requisitos de la hora del servidor | Que la A llegó a ejecutarse |
+| 1 | **Margen**: la A se vio por primera vez hace al menos el margen acordado (TP-12), medido con la hora del servidor. «No verificable» mientras no estén fijados el margen y los requisitos de la hora del servidor 🔎 **2026-11-22**: en el código sigue siendo siempre «no verificable» (`guardiaHorario.js`); su redefinición después de D5 (C-90) está **pendiente de Josué** (C-91). | Que la A llegó a ejecutarse |
 | 2 | **Ninguna incidencia abierta**: ningún registro, de B ni de C, sin una resolución reconocida que nombre su `id`. E2 y AI no son registros | Que no escribió ninguna copia antigua sin que él lo haya revisado. Es la única señal real sobre las copias antiguas |
 | 3 | **Testigo demostrado ahora**: la lectura de **esta** evaluación encuentra un testigo válido presente (concepto 2 del §18.13, que incluye `version: 1`) **y** no hay ninguna C sin resolver (C-2). En E2, AI o con una C sin resolver, «no verificable»; con una B y el testigo ahora ausente, ilegible o sin fila, «no cumple». **El evaluador no lee las intenciones**: una intención nunca la cumple | Lo mismo, en el momento de migrar |
 | 4 | **Versiones de los aparatos**: las versiones (`^\d+\.\d+\.\d+$`, comparadas número a número) con visitas en los últimos 30 días tienen que ser comparables y mayores o iguales que `versionMinima`. **Las fechas inválidas o futuras cuentan como recientes.** Un aparato sin visitas en 30 días cuya versión más reciente sea menor, o no comparable, bloquea salvo que tenga una retirada vigente (`secuenciaVista` igual a la `secuencia` actual de su fila) | Que no hay aparatos conocidos con una copia intermedia |
@@ -1883,7 +1907,7 @@ horarioCuarentena = { version: 1, elementos: [{
 |---|---|---|---|
 | **TP-13** | Cualquier poda o borrado automático: `completadas`, `mochila`, choques resueltos, versiones, avisos enviados, cuarentena | 🔎 **RESUELTA por Josué el 2026-11-09**: **se conserva todo**. No hay ninguna poda automática. El crecimiento queda como riesgo aceptado (§17.8.4) | Resuelta |
 | **TP-14** | Aviso de versión nueva para toda la aplicación (`version.json`) | 🔎 **RESUELTA por Josué el 2026-11-09**: **no se incorpora en esta fase**. Las copias antiguas siguen tratándose con la guardia, el testigo y la recuperación (§17.2) | Resuelta |
-| **TP-15** (incluye el **TP-8**) | **Protección de las escrituras entre aparatos.** 🔎 **Unificada con el TP-8 el 2026-11-09.** Hay que separar dos cosas: **(1) el historial de versiones**: protegido por diseño y **ya implementado en código** con la escritura condicional por aparato (§18.9 y §18.12), comprobada con un PostgREST local y pendiente de comprobar en Supabase alojado y en su iPhone; **(2) `horarioTop` y los borradores**: **siguen sin protección**; hoy gana el último que escribe, y una copia anterior a la entrega A puede borrar campos nuevos | ~~Para (2): A, el token sin SQL; B, la versión en el servidor con SQL; o ninguna~~. 🔎 **DECIDIDA por Josué el 2026-11-10: A + B + C**, en ese orden (§18.12): escritor condicional propio en el cliente, regla en el servidor solo para las claves de Horarios y recarga al volver a la app. 🔎 **E1 (2026-11-16, commits locales, sin publicar)**: **A y C construidas para `horarioTop`** (§18.14); **B preparada** (`supabase/horarios-regla-revision.sql`) y **probada solo en un PostgREST local**, sin activar en ningún entorno alojado; `horarioBorradores` tiene su contrato de sello (D3) y nadie lo escribe todavía. B se activa en producción solo con su autorización expresa, después de probarla en local y en un Supabase independiente | A y C hechas (sin publicar); B en producción, **Josué** |
+| **TP-15** (incluye el **TP-8**) | **Protección de las escrituras entre aparatos.** 🔎 **Unificada con el TP-8 el 2026-11-09.** Hay que separar dos cosas: **(1) el historial de versiones**: protegido por diseño y **ya implementado en código** con la escritura condicional por aparato (§18.9 y §18.12), comprobada con un PostgREST local y pendiente de comprobar en Supabase alojado y en su iPhone; **(2) `horarioTop` y los borradores**: **siguen sin protección**; hoy gana el último que escribe, y una copia anterior a la entrega A puede borrar campos nuevos | ~~Para (2): A, el token sin SQL; B, la versión en el servidor con SQL; o ninguna~~. 🔎 **DECIDIDA por Josué el 2026-11-10: A + B + C**, en ese orden (§18.12): escritor condicional propio en el cliente, regla en el servidor solo para las claves de Horarios y recarga al volver a la app. 🔎 **E1 (2026-11-16, commits locales, sin publicar)**: **A y C construidas para `horarioTop`** (§18.14); **B preparada** (`supabase/horarios-regla-revision.sql`) y **probada solo en un PostgREST local**, sin activar en ningún entorno alojado; `horarioBorradores` tiene su contrato de sello (D3) y nadie lo escribe todavía. B se activa en producción solo con su autorización expresa, después de probarla en local y en un Supabase independiente 🔎 **2026-11-22 (estado comprobado en `df57fba`; `docs/03` DEP-33)**: **implementación parcial, pendiente de validación**. El código está en la rama `claude/horarios-rediseno`, **subida al remoto, sin integrar en `main` ni publicar**. **A**: hecho para `horarioTop` (`escritorHorario.js`; `saveData` y su cola rechazan la clave); **`horarioBorradores` sigue pendiente**: solo tiene su contrato de sello, sin escritor (entrega B). **B**: la regla que rechazaba (E1) se sustituyó por **P4**, que **aparta** las escrituras de versiones antiguas (H-23, C-88), solo para `horarioTop`, dentro de `horarios-instalacion.sql` (bloque 1), probada en el laboratorio local (`docs/19` §18.19 y §18.20). **C**: hecho para `horarioTop` (`App.jsx`: releer al volver a primer plano y al recuperar la conexión). **E2-0**: la instalación y sus pruebas se ejecutaron el 2026-11-22 en un Supabase independiente, con 45/45; **esa evidencia está en el scratchpad de la sesión y en las copias descargadas por Josué, no en el repositorio**. **Sin instalar en producción.** Pendiente de validación en producción, en Safari, en el iPhone y con aparatos reales. | A y C hechas (sin publicar); B en producción, **Josué** |
 | **TP-16** | Pedir `updated_at` en la carga (para el respaldo y para la opción A del TP-15) | Ampliar `loadData` para Horarios. 🔎 **2026-11-10**: el TP-15 aprobado compara una revisión guardada en `value`, **no** `updated_at`, así que para el TP-15 ya no hace falta; queda, si acaso, para el respaldo. 🔎 **2026-11-15**: la A-bis lee el `updated_at` de las filas de la guardia con **su propio transporte** (`supabase.js`), sin ampliar `loadData`; el TP-16 sigue abierto solo para el respaldo | Fase 4 |
 | **TP-17** | Las claves nuevas ~~`horarioAparatos`, `horarioGuardia`~~ y `horarioCuarentena` (misma tabla, mismas políticas, sin SQL). 🔎 Y los registros `horarioVersiones:<aparato>` (§18.9, 2026-11-09) | Como se describen en 17.2, 17.5 y 18.9. 🔎 **RESUELTA para la guardia (decisión del 2026-11-14, implementada en la A-bis, v3.162.0)**: **una fila por aparato, `horarioGuardia:<aparato>`**, que sustituye a `horarioAparatos` y `horarioGuardia`; las dos y `horarioAparatos:*` se rechazan en `saveData` y en su cola (§17.2, §18.13). `horarioCuarentena` sigue para la entrega B (17.5) | Resuelta (guardia); `horarioCuarentena`, Fase 4 entrega B |
 | **TP-18** | El orden de los días | 🔎 **RESUELTA por Josué el 2026-11-09**: siempre de lunes a domingo, sin controles para reordenar, en el móvil y en el escritorio; `posicion` se conserva intacto y deja de controlar la presentación (§18.8) | Resuelta |
@@ -1922,6 +1946,7 @@ Recogidas en el §6.5 (modelo y reglas) y en el §14.6 (contrato). En resumen:
 - **Estado vigente** (🔎 desde el §18.12, 2026-11-09, actualizado el 2026-11-10): siguen pendientes TP-1, TP-3, TP-5
   (después del diagnóstico) y TP-7, además de las de las Fases 5 y 7 (la lista completa está en el §18.12). **TP-4, TP-13 y
   TP-14 están resueltas**, y **el TP-15 (que incluye el TP-8) está decidido: A + B + C, sin implementar**.
+  🔎 **2026-11-22**: TP-4 **sigue abierta** (solo está resuelta la forma del diagnóstico, `docs/03` C-91) y TP-15 está **parcialmente implementado, pendiente de validación** (su fila del §15).
 - **Estado anterior** (cuando se escribió este apartado, antes del §18.12; se conserva como registro): TP-1, TP-3, TP-4,
   TP-5, TP-7, TP-13, TP-14 y TP-15 seguían sin resolver.
 
@@ -2043,6 +2068,7 @@ el vigente; el estado vigente de las decisiones lo determina el §18.12):
 - En aquella revisión, TP-1, TP-3, TP-4, TP-5, TP-7, TP-13, TP-14 y TP-15 seguían pendientes (§15, `docs/20` §12.13).
   TP-18 se planteó en esa revisión y Josué la resolvió el mismo día. **Estado vigente** (§18.12): TP-4, TP-13 y TP-14
   están resueltas, y el TP-8 queda unificado en el TP-15.
+  🔎 **2026-11-22**: TP-4 **sigue abierta** (solo está resuelta la forma del diagnóstico, `docs/03` C-91) y TP-15 está **parcialmente implementado, pendiente de validación** (su fila del §15).
 - La exportación usa la regla de color de la pantalla sin escribir datos.
 - «Cada dos semanas» no depende de TP-5.
 
@@ -2359,6 +2385,7 @@ autoguardado») en lo que toca a crear versiones. `docs/17` no se modifica: mand
 - **Estado vigente** (🔎 desde el §18.12, actualizado el 2026-11-10): TP-1, TP-3, TP-5 y TP-7, además de las de las
   Fases 5 y 7 (lista completa en el §18.12). Resueltas: TP-4, TP-13, TP-14 y TP-18. Decidida, sin implementar: TP-15 (que
   incluye el TP-8), A + B + C.
+  🔎 **2026-11-22**: TP-4 **sigue abierta** (solo está resuelta la forma del diagnóstico, `docs/03` C-91) y TP-15 está **parcialmente implementado, pendiente de validación** (su fila del §15).
 - **Estado en esta revisión final, antes del §18.12** (se conserva como registro): pendientes TP-1, TP-3, TP-4, TP-5,
   TP-7, TP-13, TP-14 y TP-15; TP-18 ya estaba resuelta.
 
@@ -2371,7 +2398,7 @@ autoguardado») en lo que toca a crear versiones. `docs/17` no se modifica: mand
 
 | # | Decisión | Dónde queda |
 |---|---|---|
-| 1 | **TP-4**: el diagnóstico de sus datos es un **panel de solo lectura en la entrega A**. No se ejecuta ni se prepara SQL en producción | §12.2, §12.3, §12.5, §15 |
+| 1 | **TP-4**: el diagnóstico de sus datos es un **panel de solo lectura en la entrega A**. No se ejecuta ni se prepara SQL en producción. 🔎 **2026-11-22 (C-91)**: lo resuelto es **la forma** del diagnóstico (el panel existe desde la entrega A). El diagnóstico con sus datos reales **no se ha demostrado**, su revisión y sus incidencias están **pendientes**: **TP-4 sigue abierta**. | §12.2, §12.3, §12.5, §15 |
 | 2 | El diagnóstico, **ejecutado, revisado y con sus incidencias resueltas**, es condición necesaria de la entrega B y de cualquier migración | §12.2, §12.3 |
 | 3 | **Vista incompleta**: se pueden enseñar las versiones recuperables, con un aviso inequívoco de que el historial está incompleto. **No se modifica el historial** mientras esté incompleta | Abajo y `docs/20` §11.4 |
 | 4 | Una fila de un **formato posterior** se trata como **solo lectura** | Abajo y `docs/20` §11.4 |
@@ -2460,6 +2487,8 @@ vista siguen sin usarse.
 > **Decisión de Josué**, que incluye el TP-8. Sustituye a las opciones del §17.3 y del §17.7. **Nada de esto está
 > implementado ni probado**: fija qué se construye en la Fase 4 y con qué condiciones. No autoriza ningún SQL ni ninguna
 > escritura en Supabase.
+>
+> 🔎 **2026-11-22 (estado comprobado en `df57fba`; `docs/03` DEP-33)**: **implementación parcial, pendiente de validación**. El código está en la rama `claude/horarios-rediseno`, **subida al remoto, sin integrar en `main` ni publicar**. **A**: hecho para `horarioTop` (`escritorHorario.js`; `saveData` y su cola rechazan la clave); **`horarioBorradores` sigue pendiente**: solo tiene su contrato de sello, sin escritor (entrega B). **B**: la regla que rechazaba (E1) se sustituyó por **P4**, que **aparta** las escrituras de versiones antiguas (H-23, C-88), solo para `horarioTop`, dentro de `horarios-instalacion.sql` (bloque 1), probada en el laboratorio local (`docs/19` §18.19 y §18.20). **C**: hecho para `horarioTop` (`App.jsx`: releer al volver a primer plano y al recuperar la conexión). **E2-0**: la instalación y sus pruebas se ejecutaron el 2026-11-22 en un Supabase independiente, con 45/45; **esa evidencia está en el scratchpad de la sesión y en las copias descargadas por Josué, no en el repositorio**. **Sin instalar en producción.** Pendiente de validación en producción, en Safari, en el iPhone y con aparatos reales.
 
 **Se adopta A + B + C, en este orden.**
 
@@ -2593,6 +2622,7 @@ vista siguen sin usarse.
      tiene que tratar este caso.
 7. **`horarioTop` y los borradores siguen sin protección entre aparatos** (TP-15, punto 2). 🔎 La protección está
    **decidida** (A + B + C, arriba) pero **no implementada**: hasta entonces este riesgo sigue en pie.
+   🔎 **2026-11-22 (estado comprobado en `df57fba`)**: TP-15 está **implementado en parte, solo para `horarioTop`**: A y C hechos, y B con la variante P4 (§15, `docs/03` DEP-33). `horarioBorradores` sigue sin su escritor. Sin integrar en `main`, sin instalar en producción y sin publicar; pendiente de validación.
 
 #### Decisiones que siguen pendientes
 
@@ -2601,9 +2631,11 @@ vista siguen sin usarse.
 - **TP-1, TP-2 y TP-3** (Fase 7) y **TP-11** (Fase 5).
 - **TP-10** (fuera de Horarios) y **TP-12** (el margen entre la A y la B, Fase 4).
 - **Resueltas**: TP-4, TP-6, TP-9 (documentalmente, el 2026-11-10), TP-13, TP-14 y TP-18. **Unificada**: TP-8, en el TP-15.
+  - 🔎 **2026-11-22 (C-91)**: lo resuelto es **la forma** del diagnóstico (el panel existe desde la entrega A). El diagnóstico con sus datos reales **no se ha demostrado**, su revisión y sus incidencias están **pendientes**: **TP-4 sigue abierta**.
   🔎 **TP-17**, resuelta para la guardia (2026-11-14, implementada el 2026-11-15, §18.13).
 - 🔎 **Decidida el 2026-11-10, sin implementar**: TP-15 (con el TP-8), A + B + C. Lo que queda es construirla, probarla y
   la autorización de Josué para activar B en producción. **La A-bis no la implementa** (§18.13).
+  - 🔎 **2026-11-22 (estado comprobado en `df57fba`)**: TP-15 está **implementado en parte, solo para `horarioTop`**: A y C hechos, y B con la variante P4 (§15, `docs/03` DEP-33). `horarioBorradores` sigue sin su escritor. Sin integrar en `main`, sin instalar en producción y sin publicar; pendiente de validación.
 - 🔎 **De la A-bis, pendientes para la entrega corta** (§18.13): retirar aparatos y resolver incidencias (C-3), y la lista
   definitiva de decisiones de una resolución.
 
@@ -2858,6 +2890,7 @@ antiguas de Vercel.
   (§18.14, sin publicar; la incidencia de GitHub no se ha tocado).
 - **El TP-15**, decidido y sin implementar. 🔎 **E1**: A y C construidas para `horarioTop`; B preparada y probada solo en
   local (§18.14).
+  - 🔎 **2026-11-22**: el estado actual de TP-15 está en su fila del §15 y en `docs/03` DEP-33.
 
 ### 18.14 E1: el escritor protegido de `horarioTop` y la entrega corta (2026-11-16)
 
@@ -3506,3 +3539,6 @@ el paso 2 (sin ellas se bloquea con `sin_protocolo`; nunca guarda a ciegas).
 previo a la Fase 4 (§18.12), la decisión del TP-15 (2026-11-10) y la sincronización con la entrega A y la A-bis implementadas
 (§18.13, 2026-11-15) y la entrega E1 (§18.14, 2026-11-16, commits locales) y E1-R · R1, R2, R3, R4 y R5 (§18.15 a §18.19, commits locales) y el bloque 1 (§18.20, solo laboratorio local). Esta documentación no autoriza la entrega B
 ni ninguna instalación, migración, SQL alojado, publicación, despliegue o cambio de datos.*
+
+*🔎 Decisiones de Josué del 2026-11-22 (`docs/03` C-91, D-10): la **Fase 2 figura como parcialmente completada**: arquitectura y diseño terminados; la
+aplicación del modelo v2, la migración y la adaptación, pendientes. El pie anterior se conserva como registro.*

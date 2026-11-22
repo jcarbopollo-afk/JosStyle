@@ -1,5 +1,57 @@
 # CHANGELOG.md
 
+## 2026-11-22 — 📋 Horarios · E2-0 en el Supabase de pruebas, C-91 y el estado real de las fases (solo documentación, sin versión nueva)
+
+> Con la autorización expresa de Josué del 2026-11-22. **Solo documentación** (`docs/03`, `docs/18`, `docs/19`, `docs/20`,
+> este archivo y `HANDOFF.md`), preparada en una copia aislada de `df57fba` (rama `claude/horarios-rediseno`). Ni código ni
+> `package.json` (sigue en 3.164.3); sin integración en `main`, publicación ni cambio alguno en producción.
+
+### 🧪 E2-0, en un Supabase independiente de pruebas
+- La instalación del bloque 1 (`supabase/horarios-instalacion.sql` de `df57fba`) y sus pruebas se ejecutaron el 2026-11-22
+  en un **Supabase independiente de pruebas, no en producción**: **45/45**, sin fallos (secciones 01 y 3 a 9, con la
+  reinstalación J9 sin perder nada).
+- ⚠️ **Su evidencia no está en el repositorio**: está en el scratchpad de la sesión y en las copias descargadas por Josué,
+  que son la referencia de respaldo. Registrarla en el repositorio está pendiente (`docs/03` C-91).
+- **No se ha instalado nada en producción.**
+
+### 📋 C-91 (`docs/03`): decisiones de Josué del 2026-11-22
+- Las ocho fases de `docs/17` §13 se mantienen sin cambios. **Fase 1**: auditoría y documentación completadas; pruebas de
+  regresión parcialmente implementadas (ver `docs/18`); la regresión específica «antes y después», pendiente. La
+  ejecución completa registrada anterior era la de `2ca9395`; el 2026-11-22 `verificar.sh` se ejecutó entero sobre
+  `df57fba` más las correcciones documentales, en un laboratorio local aislado (nunca `main`, producción ni Supabase):
+  292 líneas correctas, 0 fallos y 0 omisiones, con 33 395 comprobaciones en 276 suites y las nueve de PostgREST
+  superadas (421 según el recuento de `verificar.sh`; 413 comprobaciones propias de las nueve suites, porque en ocho
+  de ellas el verificador cuenta también la línea de resumen final); el detalle, en `docs/18`. **Fase 2** (D-10) y
+  **Fase 3** (D-11):
+  parcialmente completadas, con el diseño terminado y, pendientes, el modelo v2 y la implementación de la interfaz.
+- **B2**: la distribución entre la Fase 3 (nueva interfaz, con el editor actual integrado) y la Fase 4 (constructor
+  manual). **B1**: el plan maestro será `docs/HORARIOS_PLAN_MAESTRO.md` (por redactar); `docs/21` sigue reservado.
+- Las entregas técnicas (A, A-bis, E1, E1-R, C-89 y F-1 a F-3, el bloque 1, E2-0, E2, E3, la entrega B, E1-S, E1-P y la
+  entrega corta) son **línea técnica transversal** y no completan ninguna fase funcional.
+- El sistema de trabajo autónomo es **requisito previo de entrada de la Fase 4**; hasta terminar la Fase 3 se trabaja de
+  forma manual.
+
+### 🔎 El estado de las decisiones técnicas
+- **TP-4 sigue abierta**: el panel de diagnóstico existe; el diagnóstico con sus datos reales, su revisión y sus
+  incidencias, pendientes.
+- **TP-12 sigue abierta** (su choque con D5, C-90); `versionMinima` es una decisión aparte.
+- **TP-15, implementación parcial**: A y C para `horarioTop`; B como P4, solo para `horarioTop`; `horarioBorradores` sin
+  escritor. Está en la rama remota `claude/horarios-rediseno`, **sin integrar en `main` ni publicar**, y pendiente de
+  validación en producción, Safari, iPhone y aparatos reales.
+
+### ✍️ Qué cambia en los documentos
+- Notas fechadas que se **añaden** sin borrar ni cambiar el texto histórico (comprobado carácter a carácter contra
+  `df57fba`), salvo el estado «Resuelta» de TP-4 en `docs/19` §15, que se conserva tachado: `docs/03` (C-91, DEP-32,
+  DEP-33), `docs/18` (estado de la Fase 1 y §15), `docs/19` (cabecera, TP-4, TP-12, TP-15, §16.2, el §18 con sus notas de
+  TP-4 y TP-15 junto a las frases históricas, y pie) y `docs/20` (cabecera, §12.12, §12.13, §13.2, §16.2, 5j, pie).
+- La última ejecución de `verificar.sh` (2026-11-22, laboratorio local aislado) se documenta en `docs/03` C-91 y en
+  `docs/18`.
+
+### ⚠️ Pendiente (de Josué; ver C-91)
+- TP-12 y `versionMinima`; D6, D7 y el hueco de la D4 del bloque 1; las cuatro pantallas que B2 no clasifica; si versiones y
+  papelera necesitan la entrega B; el reparto de lo que no son pantallas; el registro de E2-0 en el repositorio; y E2 en
+  producción, la integración en `main` y la publicación, cada una con su propia autorización.
+
 ## v3.164.3 — 🛡 Horarios · bloque 1: la instalación conjunta y la publicación segura (2026-11-18, solo laboratorio local)
 
 > Con la autorización expresa de Josué del 2026-11-18 («BLOQUE 1 DE HORARIOS, SOLO LABORATORIO LOCAL»), con sus decisiones

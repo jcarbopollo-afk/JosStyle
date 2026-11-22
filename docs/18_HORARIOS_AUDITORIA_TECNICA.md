@@ -6,6 +6,35 @@
 > describe **lo que hay** y **cómo llegar** a lo que pide aquél; no decide nada que no esté ya decidido.
 >
 > Fecha: 2026-11-08 · Rama `claude/horarios-rediseno` · Base `bf9bb46` (= `origin/main`) · `package.json` 3.161.3.
+>
+> 🔎 **Estado de la Fase 1** (Decisiones de Josué del 2026-11-22, `docs/03` C-91):
+> - Auditoría y documentación: **completadas** (este documento).
+> - Pruebas de regresión: **parcialmente implementadas**. Las ocho del §11.3, comprobadas en `df57fba`:
+>   1. Regresión «antes y después» del mismo escenario: **pendiente**. Cada función tiene su propia suite
+>      (`test-centro-dia`, `test-agenda-dia`, `test-hoy`, `test-avisos-horario`, `test-horario`), pero no se ha
+>      encontrado ninguna que compare el mismo escenario antes y después.
+>   2. Matriz de choques: **parcial**. `test-solapamientos-horario` cubre solapes, también entre horarios; buscando por
+>      palabra no se encuentran casos de contiguos, alternas, ciclo, excepciones ni vigencias.
+>   3. Los tres alcances: **pendiente de comprobar** (podría estar en `test-horario-editor`, de HT F3; no se ha revisado).
+>   4. Migración: **pendiente** (la entrega B no existe).
+>   5. Protección de Fitness y Sueño: **existe**. La firma de `DIAS_SEMANA`, `diaDeFecha` y `diasEntre` está en
+>      `test-horarios-entrega-a`, y las suites de Fitness y Sueño están en `verificar.sh`.
+>   6. Recorrido de Chromium (crear de cero, el borrador, confirmar, la agenda conjunta, exportar e importar): **pendiente**.
+>   7. OCR: **pendiente** (Fase 5).
+>   8. Push: **pendiente** (Fase 7).
+> - Última ejecución completa de `verificar.sh`: **2026-11-22**, de 18:37 a 19:41 UTC, sobre `df57fba` más las seis
+>   correcciones documentales de esta revisión (antes de esta nota y de las aclaraciones de TP-15 en `docs/19` §18), en
+>   un **laboratorio local aislado**: un PostgreSQL 16.15 temporal y PostgREST 12.2.3, solo en `127.0.0.1` y con datos
+>   ficticios. **No es una ejecución de `main`, de producción ni de ningún Supabase.**
+>   - **292 líneas correctas, 0 fallos y 0 omisiones.** De ellas, 276 suites dan su recuento y suman **33 395
+>     comprobaciones**; las otras 16 líneas no suman ahí (la compilación, la sintaxis de `api/ask-ai.js`, el renderizado
+>     de vistas con sus 4500 casos y 13 reglas invariantes).
+>   - **Las nueve suites de PostgREST** (nivel 3) se ejecutaron, ninguna omitida, y pasaron: **421 según el recuento de
+>     `verificar.sh`** (413 comprobaciones propias de las nueve suites). La diferencia, 8, se debe a que el verificador
+>     cuenta las líneas marcadas con ✓, y en ocho de las nueve suites eso incluye su línea de resumen final.
+>   - Sus registros están en el scratchpad de la sesión, no en el repositorio. La anterior registrada era la de
+>     `2ca9395` (CHANGELOG v3.164.2).
+> - Las protecciones técnicas (E1, E1-R, el bloque 1, E2) son **línea técnica transversal**, no de esta fase.
 
 **Cómo leer las marcas** (el enunciado pide separar hechos, hipótesis y recomendaciones):
 
@@ -866,6 +895,17 @@ reales sin que Josué lo diga.
 | **6 · Asistente** | `docs/23_HORARIOS_ASISTENTE.md` | `asistenteHorario.js` sobre `motorConversacion`; órdenes → propuesta → borrador; preguntas; consultas («¿qué tengo el jueves?») | Fase 4 | `test-asistentes-chat` y su suite; sin IA generativa (DA-09) |
 | **7 · Integraciones** | `docs/24_HORARIOS_INTEGRACIONES.md` | Fuentes vinculables (Estudios, Fitness, Imagen personal); service worker solo de push; VAPID (Josué); SQL de suscripciones, cola y `pg_cron` (Josué); función de envío; exportación si no fue en la 4 | Fase 4 (y 5/6 para las sugerencias) | Cifrado contra vectores RFC; **aviso recibido con la app cerrada en su iPhone** (Anexo §3) |
 | **8 · Cierre** | `docs/25_HORARIOS_CIERRE_FINAL.md` | Auditoría final contra `docs/17` punto por punto, regresión completa, documentación (CLAUDE.md, `docs/02`–`05`, CHANGELOG, HANDOFF) | Todas | `verificar.sh` en verde; lista de aceptación calculada, como `releaseFitness.js` |
+
+> 🔎 **Decisiones de Josué del 2026-11-22 (`docs/03` C-91)**: esta tabla es el plan técnico de entonces y **se conserva como registro**. Las fases
+> son las ocho de `docs/17` §13, con sus nombres: la **3** es «Nueva interfaz» y comprende **el diseño y la
+> implementación**; la **4** es «Constructor manual» y comprende el constructor según la distribución B2 de C-91, que
+> reparte también las pantallas nuevas. La entrega B de `docs/19` §12.3 es **línea técnica transversal**; si las
+> pantallas de versiones y de papelera de la Fase 3 la necesitan **está pendiente** (C-91). **El reparto del resto** de lo
+> que esta tabla pone en la «Fase 4» (el normalizador único, `resolverDia` con ciclo y vigencias, el choque único y el
+> bloqueo, la validación común, los tres alcances, pintar por horas y los arreglos P1–P16) **está pendiente**, igual que
+> la dependencia de las fases 5 a 7 respecto de esa «Fase 4». `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md` **sigue reservado** para la Fase 4; el plan maestro es
+> **`docs/HORARIOS_PLAN_MAESTRO.md`** (por redactar). Hasta terminar la Fase 3 se trabaja de forma manual; antes de la
+> Fase 4 se diseña, implanta y valida un sistema de trabajo autónomo, que es su **requisito previo de entrada**.
 
 ---
 
