@@ -166,7 +166,16 @@ export function revisarImportacion(paquete) {
  * Aplicar una importación. Dos modos, y **ninguno borra sin decirlo**:
  *   · `añadir`    — lo importado se suma a lo que hay (lo de por defecto).
  *   · `sustituir` — reemplaza el horario entero. Se pide expresamente.
+ *
+ * 🛡 B-3 (2026-11-30) — **un horario pegado entra DESACTIVADO**, diga lo que diga el texto (C-92 punto 4: los horarios
+ * nuevos nacen desactivados). No llega a la agenda conjunta por pegarlo: se activa después desde Mis horarios, con N-1.
+ * Se conservan todos sus datos y su estructura; solo cambia `activo`. Los horarios que ya existían (mismo id) no se
+ * tocan: ni se sustituyen ni cambian de estado. Lo que se suma a un horario que ya existía (clases o excepciones con su
+ * `horarioId`) sí puede llegar a la agenda, y por eso quien guarda el resultado lo pasa por `comprobarCambio` (B-1).
  */
+/** B-3 — lo pegado, desactivado: solo `activo` cambia (un archivado sigue archivado: tampoco está en la agenda). */
+const desactivados = (lista) => (Array.isArray(lista) ? lista.map((h) => (h && typeof h === 'object' && !Array.isArray(h) ? { ...h, activo: false } : h)) : lista);
+
 export function importarHorario(estado, paquete, { modo = 'anadir' } = {}) {
   const e = normalizarHorarioTop(estado);
   const revision = revisarImportacion(paquete);
@@ -178,6 +187,7 @@ export function importarHorario(estado, paquete, { modo = 'anadir' } = {}) {
       estado: normalizarHorarioTop({
         ...DEFAULT_HORARIO_TOP,
         ...paquete.datos,
+        horarios: desactivados(paquete.datos.horarios),
         completadas: e.completadas,
         historialAuto: e.historialAuto,
         avisos: e.avisos,
@@ -195,7 +205,8 @@ export function importarHorario(estado, paquete, { modo = 'anadir' } = {}) {
       // ⚠️ Por id: importar dos veces el mismo archivo no puede duplicar el
       // curso entero. Es la misma idempotencia de RA F2.
       const ids = new Set((e[k] || []).map((x) => x?.id).filter(Boolean));
-      nuevo[k] = [...(e[k] || []), ...traido.filter((x) => x?.id && !ids.has(x.id))];
+      const sumados = traido.filter((x) => x?.id && !ids.has(x.id));
+      nuevo[k] = [...(e[k] || []), ...(k === 'horarios' ? desactivados(sumados) : sumados)];
     } else if (traido && typeof traido === 'object') {
       nuevo[k] = { ...traido, ...(e[k] || {}) };   // lo de aquí manda
     }

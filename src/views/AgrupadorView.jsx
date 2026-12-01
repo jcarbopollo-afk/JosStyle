@@ -68,7 +68,9 @@ function TarjetaAgrupador({ app, linea, accent, onAbrir }) {
 
 /**
  * @param {object}   grupo          La línea de `AGRUPADORES` (id, nombre, desc, apps).
- * @param {function} panelDe        (appId) => ReactNode. Se llama SOLO para la abierta.
+ * @param {function} panelDe        (appId, nav) => ReactNode. Se llama SOLO para la abierta. `nav.abrir(id)` abre
+ *                                  otra sub-app de ESTA agrupadora (Horario ⇄ Mis horarios, `docs/20` §2.1): el
+ *                                  mismo `abierta`, no un segundo sistema de navegación. Un panel que no lo usa lo ignora.
  * @param {function} protegerPanel  (appId, nodo) => ReactNode. Obligatoria si alguna
  *                                  sub-app declara `protegida`.
  * @param {object}   lineas         Opcional, appId → texto de la plaquita.
@@ -98,7 +100,10 @@ export default function AgrupadorView({ grupo, panelDe, protegerPanel = null, li
        nadie ha pasado `protegerPanel`, aquí no se pinta el panel: se dice.
        Fingir que está protegido sería exactamente la regla 8 al revés. */
     const faltaProteccion = app?.protegida && typeof protegerPanel !== 'function';
-    const crudo = app && !faltaProteccion ? panelDe(app.id) : null;
+    /* 🗂 Horarios · Fase 3 — `abrir` solo acepta una sub-app visible de esta agrupadora: un id que no esté
+       no deja la pantalla en «Ese apartado ya no existe». */
+    const abrir = (id) => { if (visibles.some((a) => a.id === id)) setAbierta(id); };
+    const crudo = app && !faltaProteccion ? panelDe(app.id, { abrir }) : null;
     const contenido = app?.protegida && !faltaProteccion ? protegerPanel(app.id, crudo) : crudo;
 
     return (

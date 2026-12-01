@@ -35,6 +35,16 @@
 > - **TP-4 sigue abierta**: lo resuelto el 2026-11-09 es la forma del diagnóstico, no el diagnóstico. **TP-12 sigue
 >   abierta** (C-90, C-91). `versionMinima` es una decisión aparte.
 > - El plan maestro es `docs/HORARIOS_PLAN_MAESTRO.md` (por redactar).
+>
+> 🔎 **Decisiones de Josué del 2026-11-28 (`docs/03` C-92)**. Mandan sobre lo anterior donde difieran:
+> - Las **versiones manuales** son de la Fase 3 sin esperar a la entrega B (DEP-31); **recuperar** una versión es una
+>   operación protegida con una copia `restauracion` antes, sin borrador (§6.5 y §18.7 se leen así en la Fase 3).
+> - La **papelera de horarios** (§7) **se aplaza hasta E1-P**.
+> - Los horarios **nuevos y duplicados nacen desactivados**.
+> - **`vista`, `choques` y las categorías** (§2.3, §2.6, §2.8, §5.3, §14.8) **no entran en la Fase 3**: sus campos siguen
+>   en la entrega B y lo que no tiene fase escrita queda pendiente (C-92). La comprobación calculada al activar (§5.4) está
+>   **aprobada** por Josué (C-92 · continuación, 2026-11-29: N-1, el antes contra el después, sin excepciones) e
+>   **implementada** (`src/lib/activarHorario.js`).
 
 **Marcas** (las mismas de `docs/18`):
 

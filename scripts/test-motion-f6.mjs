@@ -108,6 +108,15 @@ ok(alfaDe('rgba(0, 0, 0, 0.55)') === 0.55 && alfaDe('rgb(10, 10, 10)') === 1 && 
 ok(sinAlfa('rgba(0, 0, 0, 0.55)') === 'rgba(0, 0, 0, 0)', '`sinAlfa`: el mismo velo, transparente');
 ok(tipoDeCapa({ alignItems: 'flex-end', fondo: 'rgba(0, 0, 0, 0.55)' }) === 'hoja', 'pegada abajo → hoja');
 ok(tipoDeCapa({ alignItems: 'center', fondo: 'rgba(0, 0, 0, 0.55)' }) === 'modal' && tipoDeCapa({ alignItems: 'flex-start', fondo: 'rgba(0, 0, 0, 0.55)' }) === 'modal', 'centrada o arriba → ventana');
+/* 🐛 Regresión (2026-11-29): Chromium 158 devuelve el calculado de `flex-end` como `flow-end` (y `flex-start`
+   como `flow-start`). Con eso, toda hoja `items-end` salía «ventana» en ese navegador (MS F6, F15 y F19 en rojo). */
+ok(tipoDeCapa({ alignItems: 'flow-end', fondo: 'rgba(0, 0, 0, 0.55)' }) === 'hoja', '🐛 `flow-end` (el `flex-end` calculado de Chromium 158) → hoja');
+ok(tipoDeCapa({ alignItems: 'end', fondo: 'rgba(0, 0, 0, 0.55)' }) === 'hoja' && tipoDeCapa({ alignItems: 'flex-end', fondo: 'rgba(0, 0, 0, 0.55)' }) === 'hoja',
+  '…y `end` y `flex-end` siguen siendo hoja');
+ok(['flow-start', 'start', 'center', 'normal', 'stretch', 'baseline', 'self-end', 'safe flow-end', ''].every((a) => tipoDeCapa({ alignItems: a, fondo: 'rgba(0, 0, 0, 0.55)' }) === 'modal'),
+  '…y nada más cambia: `flow-start`, `start`, `center`, `normal`, `stretch`, `baseline`, `self-end`, `safe flow-end` y vacío siguen siendo ventana');
+ok(tipoDeCapa({ alignItems: 'flow-end', overflowY: 'auto', fondo: 'rgb(12, 12, 14)' }) === 'pantalla' && tipoDeCapa({ alignItems: 'flow-end', fondo: 'rgba(0, 0, 0, 0.92)' }) === 'visor',
+  '…y una capa opaca con scroll sigue siendo pantalla, y una casi negra, visor, aunque esté pegada abajo (el orden de siempre)');
 ok(tipoDeCapa({ overflowY: 'auto', fondo: 'rgb(12, 12, 14)' }) === 'pantalla', 'opaca y con su propio scroll → pantalla por encima');
 ok(tipoDeCapa({ alignItems: 'normal', fondo: 'rgba(0, 0, 0, 0.92)' }) === 'visor' && tipoDeCapa({ fondo: 'rgb(0, 0, 0)' }) === 'visor', 'casi negra → visor');
 

@@ -291,7 +291,14 @@ export const AVISOS_ACCION = {
   deshacer_fitness_solo_lectura: { texto: 'No se ha deshecho: Fitness está en solo lectura en este aparato. No se ha tocado nada.', deshacer: false, error: true },
 };
 
-export const avisoDe = (id) => AVISOS_ACCION[id] || null;
+/* 🛡 Horarios · Deshacer con N-1 (2026-11-30) — un aviso que tiene que decir QUÉ se ha deshecho y qué no (los nombres de
+   los horarios y con qué coincidiría) no cabe en un texto fijo: se acepta también el aviso ya redactado,
+   `{ texto, error?, segundos? }`, con las mismas reglas (sin «Deshacer» dentro, y el error dice qué hacer). Un id que no
+   existe sigue sin inventarse. */
+export const avisoDe = (id) => {
+  if (id && typeof id === 'object') return typeof id.texto === 'string' && id.texto ? { deshacer: false, ...id } : null;
+  return AVISOS_ACCION[id] || null;
+};
 
 /** Segundos que el aviso se queda en pantalla. *"Mostrar brevemente"*, y con
  *  tiempo suficiente para leerlo y pulsar Deshacer con el pulgar. */

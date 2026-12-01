@@ -482,10 +482,21 @@ export function editarBloque(estado, bloqueId, cambios = {}, { alcance = null, f
  * así que se comportan igual: *"los gestos nunca serán la única forma de
  * realizar una acción importante"*.
  */
+/* 🗂 Horarios F3 · paso 9 — una clase solo puede ir a un día (columna) de SU horario. Con la agenda conjunta (pasos 6 y 7)
+   el detalle se abre sobre clases de cualquier horario; una columna de otro dejaría la clase con un día que su horario no
+   tiene, y `resolverDia` ya no la encontraría: desaparecería de la agenda sin borrarse. */
+const columnaDeOtroHorario = (e, bloque, columnaId) => {
+  if (!columnaId || columnaId === bloque.columnaId) return false;
+  const h = e.horarios.find((x) => x.id === bloque.horarioId);
+  return !h || !h.columnas.some((c) => c.id === columnaId);
+};
+export const ERROR_DIA_DE_OTRO_HORARIO = 'Ese día no es de este horario. No se ha cambiado nada.';
+
 export function moverBloque(estado, bloqueId, { columnaId = null, inicio = null, fin = null, forzar = false } = {}) {
   const e = normalizarHorarioTop(estado);
   const bloque = e.bloques.find((b) => b.id === bloqueId);
   if (!bloque) return { estado: e, error: 'Ese bloque ya no existe.' };
+  if (columnaDeOtroHorario(e, bloque, columnaId)) return { estado: e, error: ERROR_DIA_DE_OTRO_HORARIO };
 
   const destino = {
     columnaId: columnaId || bloque.columnaId,
@@ -508,6 +519,7 @@ export function duplicarBloque(estado, bloqueId, { columnaId = null, inicio = nu
   const e = normalizarHorarioTop(estado);
   const bloque = e.bloques.find((b) => b.id === bloqueId);
   if (!bloque) return { estado: e, error: 'Ese bloque ya no existe.' };
+  if (columnaDeOtroHorario(e, bloque, columnaId)) return { estado: e, error: ERROR_DIA_DE_OTRO_HORARIO };
 
   const i = normalizarHora(inicio) || bloque.inicio;
   const copia = normalizarBloque({

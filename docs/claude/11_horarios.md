@@ -86,6 +86,49 @@ Y en «Seis cosas» (Horario Top), en lugar de «…no va a Supabase (HT F2, apa
   (sin contenido en el repositorio) y el hueco de la D4; TP-1, 2, 3, 5, 7, 11, 16; E1-S, E1-P, E3, E2 en producción; H-14,
   H-16, H-21, H-24; **si las pantallas de versiones y papelera de la Fase 3 necesitan la entrega B**; el registro de E2-0 en
   el repositorio. El plan maestro `docs/HORARIOS_PLAN_MAESTRO.md` está por redactar.
+- **C-92 (Josué, 2026-11-28)**: en la Fase 3, versiones manuales (protegidas) y recuperar como operación protegida con
+  copia `restauracion` antes; **papelera aplazada hasta E1-P**; horarios nuevos y duplicados **desactivados**; `vista`,
+  `choques` y categorías **fuera de la Fase 3** (sus campos, en la entrega B; el resto, en C-92). Pendiente de su
+  confirmación: la comprobación calculada de coincidencias al activar (Anexo §4).
+  🔎 Confirmada el 2026-11-29 (continuación de C-92): activar calcula las coincidencias y no activa si hay alguna nueva (N-1).
+- **Fase 3, estado tras la auditoría de cierre (paso 9, 2026-11-29, rama `claude/horarios-fase3-compacto`, sin commit):**
+  **no terminada**. Hechos los pasos 1 a 8:
+  - la capa de lectura y las coincidencias al activar;
+  - Mis horarios, con la gestión y la creación;
+  - las vistas Día y Semana conjuntas;
+  - el selector «Horario que editas»;
+  - las versiones manuales con recuperar protegido.
+  Faltan «Cambiar nombre y fechas», «Eliminar» en Mis horarios, renombrar y eliminar versiones y el cierre de lo construido.
+  Además quedan decisiones de Josué abiertas. Detalle: `docs/03` C-92 · paso 9 y
+  `docs/claude/horarios-fase3-paso9-cierre-2026-11-29.md`.
+- **Revisión de bloqueos y B-1 a B-4 (2026-11-30, misma rama, sin commit).** La revisión
+  (`docs/claude/horarios-fase3-revision-final-bloqueos-2026-11-30.md`) dio conclusión B. Josué autorizó corregir B-1 a B-4,
+  y está hecho (`docs/claude/horarios-fase3-correccion-bloqueos-B1-B4-2026-11-30.md`, `docs/03` C-92 · B-1 a B-4):
+  - 🛡 **N-1 en cualquier cambio del horario.** Es `comprobarCambio`, en `activarHorario.js`, y es la misma regla que al
+    activar.
+    - Primera puerta: el embudo de `HorarioView`.
+    - Red: `snapshotAndSave` y `guardarOperacionProtegida` de `App.jsx`.
+    - Recuperar una versión usa la misma función.
+  - Sin «Ponerlo igualmente».
+  - Crear desde Horario, pegar un horario y «Duplicar para otro curso» dejan el horario **desactivado**.
+  - ⚠️ Quitar el embudo, la red o volver a forzar rompe la protección. Lo vigila `scripts/test-n1-cambios-horario.mjs`.
+  - Siguen pendientes, para otro encargo: «Cambiar nombre y fechas», «Eliminar» en Mis horarios y renombrar y eliminar
+    versiones.
+- **Deshacer con N-1 (2026-11-30, misma rama, sin commit).** Josué no acepta que Deshacer quede fuera de N-1, y está
+  corregido (`docs/claude/horarios-fase3-deshacer-n1-2026-11-30.md`, `docs/03` C-92 · Deshacer con N-1):
+  - `planDeshacerHorario` (`src/lib/deshacerHorario.js`), con la misma `comprobarCambio`, decide entre:
+    - **completo**: la foto, tal cual;
+    - **a medias**: solo los horarios que pasan; el paso **se queda** en la pila con su misma foto;
+    - **nada**: no se toca nada y el paso sigue.
+  - Las operaciones protegidas son una sola unidad.
+  - ⚠️ Quitar el plan, descartar el paso pendiente o escribir la foto entera rompe la protección. Lo vigila
+    `scripts/test-deshacer-horario.mjs`.
+- **Funciones finales (2026-11-30, misma rama, sin commit).** Hechas «Cambiar nombre y fechas» (con N-1 y sin fechas
+  imposibles), «Eliminar» en Mis horarios (permanente, sin papelera) y renombrar y eliminar una versión tuya
+  (`docs/claude/horarios-fase3-funciones-finales-2026-11-30.md`, `docs/03` C-92 · funciones finales).
+  - **La Fase 3 no está cerrada:** queda la auditoría final independiente.
+  - El motor sigue leyendo como texto una fecha imposible ya guardada; solo se corrige desde el formulario.
+  - Lo vigila `scripts/test-funciones-finales-horarios.mjs`.
 
 ## 4. Reglas de código que no se rompen
 

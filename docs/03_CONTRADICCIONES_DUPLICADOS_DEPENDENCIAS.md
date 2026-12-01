@@ -1943,3 +1943,466 @@ La revisión de coherencia del 2026-11-22 (solo lectura sobre `df57fba`) encontr
   §16.2 ponían en la «Fase 4».
 - **El registro de E2-0 en el repositorio**: se ejecutó el 2026-11-22 en un Supabase independiente (45/45), pero su
   evidencia está en el scratchpad de la sesión y en las copias descargadas por Josué, no en el repositorio.
+
+### C-92 — ✅ DECIDIDA POR JOSUÉ (2026-11-28) · El alcance de la Fase 3 de Horarios sin la entrega B: versiones, papelera, recuperar, el estado de un horario nuevo, y adónde van `vista`, `choques` y las categorías
+
+La auditoría de solo lectura del Paso 0 de la Fase 3 (`docs/claude/horarios-fase3-paso0-auditoria-2026-11-28.md`, sobre
+`908801c`) encontró que la entrega B no puede empezar (TP-4 y TP-12 abiertas, `versionMinima` sin fijar, P4 sin instalar en
+producción) y que dos preguntas de C-91 (si versiones y papelera necesitan la B, y si `vista`, `choques` y las categorías
+pueden llegar antes) impedían ordenar la Fase 3.
+
+**Josué decide (2026-11-28):**
+1. **Versiones manuales en la Fase 3**, con su escritura protegida (el historial `horarioVersiones:<aparato>` de DEP-31) y
+   pruebas específicas. Responde, para las versiones, a la pregunta de C-91: **no esperan a la entrega B**.
+2. **La papelera de horarios se aplaza** hasta que E1-P permita garantizar una recuperación segura (hoy la papelera no tiene
+   red de rescate: D1 b de C-90). Mientras tanto, «Eliminar» sigue como hoy (permanente, con su aviso).
+3. **Recuperar una versión** es **una operación protegida**, guardando **antes** una copia automática (`restauracion`) del
+   estado de ahora; si esa copia no se puede guardar o comprobar, no se recupera nada (`docs/19` §18.7). No usa borrador.
+4. **Los horarios nuevos nacen desactivados** (también los duplicados, como ya decía `docs/20` §7.3).
+5. **`vista`, `choques` y las categorías quedan fuera de la Fase 3** (campos nuevos y su funcionalidad). **No desaparecen**:
+   su sitio es el de abajo.
+
+**Adónde va cada una** (solo lo que tiene fundamento escrito; lo demás queda **pendiente de decidir**, sin inventarlo):
+
+| Pieza | Con fundamento | Pendiente de decidir |
+|---|---|---|
+| **`vista`** (`horario.vista`: `desde`, `hasta`, `diasOcultos`) | El **campo** es de la **entrega B** («la versión 2 de verdad: migración, campos nuevos…», `docs/19` §12.3; campo NUEVO de §2.3). **«⋯ → Días»** (`diasOcultos`) está en el **editor del borrador** (`docs/20` §11.2), que es de la **Fase 4** (B2 de C-91) | **«⋯ → Vista»** de la agenda (el rango de horas elegido a mano, `docs/20` §4 y §5.4): era de la Fase 3 y sale de ella; su nueva fase no está decidida. En la Fase 3, el rango de la semana **se calcula** (de la primera a la última actividad, con margen) y nunca esconde nada |
+| **`choques`** (registro `historicos` / `revisados`, `docs/19` §2.8 y §5.3) | El **registro** y el marcado de los choques existentes al migrar (`origen: 'migracion'`) son de la **entrega B** (`docs/19` §12.4; `docs/17` C4 los sitúa en las «Fases 2 y 7»). **«Resolver»** abre el borrador (`docs/20` §10.2): necesita el borrador (entrega B) y el editor nuevo (Fase 4). Que la importación deje de forzar (`docs/19` §5.4) es de la **Fase 5**, y el Asistente, de la **Fase 6** | La pantalla **«Revisión → coincidencias antiguas»** con «Mantener así» (`docs/20` §7.5 y §10.2); el reparto de «el choque único y el bloqueo» (`docs/18` §15, pendiente desde C-91); la coincidencia nueva al editar (sin clasificar en C-91); cuándo desaparece «Ponerlo igualmente» del editor actual (`docs/17` C4 lo liga a la migración). ⚠️ **Y la comprobación al activar** (abajo) |
+| **Categorías** (`horarioTop.categorias`, `actividad.categoriaId`, `docs/19` §2.6 y §14.8) | Los **campos** son de la **entrega B** (`docs/19` §12.3; NUEVOS en §2.2 y §2.4). Elegir la categoría de una actividad está en la hoja del **editor del borrador** (`▸ Más opciones → Categoría`, `docs/20` §11.2): **Fase 4** («edición avanzada de actividades», B2) | **Crear, editar y borrar categorías** (Anexo §6, `docs/19` §14.8): no hay pantalla diseñada ni fase. Llevar la paleta a `tokens.js` (`docs/19` §2.6): pendiente de repartir desde C-91. La categoría en el detalle de actividad (`docs/20` §5.3 y §9.1): el detalle está sin clasificar (C-91) |
+
+**Lo que esta entrada NO cierra** (sigue pendiente de Josué):
+- ⚠️ **La comprobación de coincidencias al activar un horario.** El Anexo §4 de `docs/17` (decisión cerrada) exige
+  «comprobar también los conflictos antes de activar un horario», y con el punto 4 **todo horario nuevo tiene que
+  activarse**. La lectura que respeta las dos partes (regla 49): lo que sale de la Fase 3 es el **campo** `choques` y sus
+  pantallas; una comprobación **calculada y sin guardar nada**, con las reglas que ya existen, sí bloquea al activar y al
+  recuperar del archivo. **Se aplica esa lectura como propuesta y Josué la confirma** antes de construir el paso que activa.
+- **Si la Fase 3 puede cerrarse sin la papelera** (que B2 de C-91 pone dentro de ella) o espera a E1-P.
+- TP-4, TP-12, `versionMinima`, TP-5, TP-7; **D6 y D7 del bloque 1** (su contenido sigue sin estar en el repositorio:
+  comprobado el 2026-11-28 en todas las ramas disponibles, en los mensajes de commit, el CHANGELOG y el HANDOFF; las D6 y D7
+  que aparecen son de otras series —la corrección de los chatbots y la especificación de la Entrega 3—); E1-S, E1-P, E3 y E2
+  en producción.
+- El **formato** con que se guarda el contenido de una versión de la v1, para que la entrega B lo lea (se diseña en el paso de
+  versiones).
+
+#### C-92 · continuación — ✅ DECIDIDA POR JOSUÉ (2026-11-29) · La comprobación al activar un horario (Paso 2 de la Fase 3)
+
+**Confirma la propuesta de arriba** («una comprobación calculada y sin guardar nada… sí bloquea al activar»): *«antes de
+activar un horario, calcular sus coincidencias con los demás horarios activos y mostrar los conflictos detectados, sin
+guardar ni modificar nada durante ese cálculo»*. Revisado el informe del Paso 2
+(`docs/claude/horarios-fase3-paso2-coincidencias-al-activar-2026-11-29.md`), **Josué decide:**
+
+1. **N-1 es la validación común de antes contra después.** No es «usar el detector que ya existe»: es comparar la situación
+   **anterior** con la **posterior** a la operación y **no dejar introducir coincidencias nuevas**. Es lo que ya decían
+   `docs/17` Anexo §4 (se conservan las históricas, se bloquean las nuevas) y `docs/19` §5.3–§5.4 (lo histórico no bloquea;
+   «Nuevo bloqueado» no se guarda nunca). Al activar: las coincidencias de la agenda de ahora y las de la agenda que habría
+   después, día a día y desde hoy; **bloquean las que están después y no antes**; las que estaban en las dos no bloquean.
+   🔎 «N-1» **no es** el N1 de `docs/19` §0.2 (el normalizador que descarta campos) ni la fase N1 de navegación.
+2. **Coincidencias dentro del propio horario.** No se compara un horario consigo mismo como si fueran dos horarios
+   distintos (no hay «X coincide con X»), pero **tampoco se ignoran**: se aplica N-1. Dos actividades del horario que se
+   activa que coinciden entre sí **no están en la agenda de antes y sí en la de después**, así que son nuevas y **bloquean**,
+   con su propia frase: «X tiene actividades que coinciden entre sí en N momentos de la semana». 🔄 **Sustituye** a lo que
+   proponía la primera versión del Paso 2 («las internas se enseñan y no bloquean»), que Josué no aprobó tal cual.
+3. **Fechas.** Se comprueba **de hoy en adelante** y **dentro de la vigencia real** del horario (`desde`/`hasta`). Una
+   coincidencia que solo existió en el pasado no bloquea. El defecto de las fechas imposibles (`'2026-13-40'`, comparación como
+   texto) **sigue sin corregir**: es independiente.
+4. **Esta entrada** es la continuación de C-92: no reescribe las anteriores.
+5. **Recuperar del archivo se aplaza al Paso 4**, y entonces **lo deja desactivado** (`docs/20` §7.3); la comprobación de
+   activación se ejecuta **cuando él decide activarlo**. No se conserva la recuperación activa que contradice el diseño:
+   desde el Paso 2, la comprobación **no activa un horario archivado** (responde «archivado»). Los botones actuales de
+   `HorarioView` («Restaurar», «Recuperar «X»») siguen llamando a `archivarHorario(…, false)`, que lo recupera activo; **se
+   cambian en el Paso 4**, no antes.
+
+**Dónde está:** `src/lib/activarHorario.js` (`comprobarActivacion`, `activarHorarioComprobado`), sin guardar nada y sin usarse
+aún en ninguna pantalla; pruebas en `scripts/test-activar-horario.mjs` (referencia: el recorrido día a día del antes y el
+después restados).
+
+**Josué aprueba además (2026-11-29, revisión final del Paso 2):**
+6. **La frase de las coincidencias internas** se mantiene: «X tiene actividades que coinciden entre sí en N momentos de la
+   semana».
+7. **N-1 sin excepciones**: un horario desactivado con coincidencias internas nuevas respecto al estado anterior **no se puede
+   activar hasta corregirlas**. No hay forma de saltarse el bloqueo.
+
+#### C-92 · paso 4 — 🔎 RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (regla 49, 2026-11-29) · Los «Restaurar» de Horario y el «no tocar el editor»
+
+**La contradicción.** El encargo del paso 4 (acciones de gestión) dice a la vez «no modificar el comportamiento del editor
+actual» y «no permitir que horarios archivados se editen o activen directamente». El punto 5 de C-92 ya decía que los botones
+«Restaurar» (Opciones avanzadas → Archivados) y «Recuperar «X»» (Horario sin ningún activo) de `HorarioView`, que llaman a
+`archivarHorario(…, false)` y devuelven el horario **activo** sin comprobar nada, «se cambian en el Paso 4».
+
+**La lectura que respeta las dos partes.** Esos dos botones son de **gestión**, no del editor (la cuadrícula, sus clases,
+franjas y estructura, que no se tocan). Se cambian para que **recuperen desactivado**, con la misma función que «Recuperar»
+de Mis horarios (`aplicarAccionDeGestion(…, 'recuperar')`, `src/lib/gestionHorarios.js`); la etiqueta «Restaurar» se queda (la
+prueba de E3 F5 la exige) con una línea que dice que vuelve desactivado y se activa desde Mis horarios. Como Horario sin activos
+ya no puede enseñar el recuperado, su pantalla vacía dice cuántos desactivados hay y lleva a Mis horarios. `archivarHorario`
+**no cambia** (lo usan otras pruebas; con `false` sigue devolviéndolo activo, por eso ninguna pantalla la usa ya para recuperar).
+
+**Lo que se queda como está (pendiente de Josué):** el «Duplicar» / «Duplicar para otro curso» de Opciones avanzadas sigue
+llamando a `duplicarHorario`, que deja la copia **archivada** (GE F2). No activa nada (no choca con N-1), pero no es «desactivada»
+como dice el punto 4 de C-92; el «Duplicar» de Mis horarios sí la deja desactivada. Unificarlos cambia el comportamiento de
+Opciones avanzadas y queda para que él lo decida.
+
+**Dónde está:** `src/lib/gestionHorarios.js`, `src/views/MisHorariosView.jsx`, `src/views/HorarioView.jsx`; informe
+`docs/claude/horarios-fase3-paso4-gestion-2026-11-29.md`; pruebas `scripts/test-gestion-horarios.mjs`, la sección 6 de
+`scripts/test-mis-horarios-vista.jsx` y la sección «Horarios F3 · paso 4» de `scripts/test-app-real.mjs`.
+
+#### C-92 · paso 5 — 🔎 RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (regla 49, 2026-11-29) · Crear desde Mis horarios sin una segunda creación ni tocar la de Horario
+
+**La contradicción.** El punto 4 de C-92 dice que **los horarios nuevos nacen desactivados**, y el encargo del paso 5 pide crear
+desde Mis horarios con un horario desactivado. Pero también dice «no introducir una segunda implementación de creación» y «no
+modificar el editor actual salvo que sea imprescindible». La creación que ya existe (`CrearHorario` + `crearDesdePlantilla`, en
+`HorarioView`: la pantalla vacía «Crear mi primer horario» y «Otro horario» de la edición) deja el horario **activo**, y Horario
+solo enseña los activos: si naciera desactivado ahí, desaparecería de la pantalla en la que se acaba de crear.
+
+**La lectura que respeta las dos partes.** Mis horarios usa **la misma** creación: el formulario `CrearHorario` (exportado, sin
+cambiarlo) y `crearDesdePlantilla`, a través de `crearHorarioNuevo` (`src/lib/gestionHorarios.js`), que solo cambia el estado
+del resultado a `activo: false, archivado: false`. Se guarda por el `onCambiar` de siempre (`snapshotAndSave({ horarioTop })` →
+escritor protegido) y el editor de siempre se abre sobre él **cuando el guardado ha llegado** (si queda pendiente, cuando
+llegue; si falla, no se abre). La creación de `HorarioView` **no cambia** y sigue dejándolo activo.
+
+**Lo que se queda como está (pendiente de Josué):**
+- La creación desde Horario («Crear mi primer horario», «Otro horario») sigue naciendo **activa**, en contra del punto 4 de C-92.
+  Cambiarla obliga a tocar el editor (Horario dejaría de enseñar lo recién creado) y queda para que él lo decida, junto con el
+  «Duplicar» de Opciones avanzadas (paso 4).
+- El formulario pregunta «De qué es» (el tipo) y su botón dice «Crear»; `docs/20` §8.2 dice que el tipo no se pregunta ahí y que
+  el botón es «Empezar». Es el formulario de siempre: no se ha cambiado.
+- `docs/20` §8.2 abre el **editor del borrador** (§11.2); sin la entrega B no hay borradores, así que se abre el editor de
+  siempre (como «Editar», paso 3) y «Sin terminar» no existe.
+
+**Dónde está:** `src/lib/gestionHorarios.js`, `src/views/MisHorariosView.jsx`, `src/views/HorarioView.jsx` (solo `export`);
+informe `docs/claude/horarios-fase3-paso5-creacion-2026-11-29.md`; pruebas: sección 10 de `scripts/test-gestion-horarios.mjs`,
+sección 7 de `scripts/test-mis-horarios-vista.jsx` y la sección «Horarios F3 · paso 5» de `scripts/test-app-real.mjs`.
+
+#### C-92 · paso 6 — 🔎 RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (regla 49, 2026-11-29) · La vista Día sin segundo motor y sin adelantar lo que no está decidido
+
+**La contradicción.** El encargo del paso 6 pide «implementar o completar la vista Día de acuerdo con `docs/20`», y `docs/20`
+§5 pone en esa pantalla también cosas que el mismo encargo (o C-91/C-92) deja fuera: añadir algo desde la agenda y marcar o quitar
+un día libre (§5.5, **sin clasificar en B2**, C-91), exportar (§5.6, **Fase 4**, D-H7), `⋯ → Vista` (**fuera de la Fase 3**,
+C-92) y llevar a Día lo que hoy está en la vista Hoy (`▸ Para hoy`, el `⋯` con plan, avisos e informe). Y el encargo dice además
+que «Hoy» siempre es la fecha actual, que no se adelanten funciones de otras fases y que no haya controles que no hagan nada
+(regla 8).
+
+**La lectura que respeta las dos partes.** Se construye la vista Día de `docs/20` §3, §5.1–§5.3 y §12.3 **con lo que ya existe**:
+la línea de tiempo proporcional (64 px por hora, huecos de más de 90 minutos resumidos en «libre hasta …», la línea de ahora solo
+hoy), la chapa de procedencia solo con más de un horario ese día, las coincidencias **calculadas** con `seSolapan` (contorno
+discontinuo y «Coincide»; no se guarda nada), «Cambiado este día» / «Añadido este día», «No hay este día» tachado, «Día libre ·
+…», «Sin hora», «Ahora» y «Después» solo hoy, la cabecera «Hoy · …» / «Mañana · …» con ‹ › de 44 px, «Hoy» solo fuera de hoy y
+la fecha que se toca para elegir otro día (`CambiarFecha`). Todo sale de `resolverDia` a través de `lineaDeTiempoDelDia`
+(`src/lib/lineaDeTiempoDia.js`, pura): **no hay un segundo motor** ni regla propia de vigencia. Lo que no está decidido **no se
+pinta** (ni un control decorativo):
+- Sin «Añadir solo este día», «Añadir al horario…», «Marcar este día como libre» ni «Quitar el día libre» (§5.5, B2): el día libre
+  se ve, pero no se quita desde aquí. Tampoco se deshace una cancelación desde la lista «No hay este día».
+- Sin `⋯` en la cabecera: exportar es de la Fase 4, `⋯ → Vista` está fuera, y plan, avisos, informe y `▸ Para hoy` siguen en la
+  vista **Hoy**, que no cambia (es la vista por defecto, HT F6). Moverlos y quitar lo duplicado es del cierre de lo construido.
+- Sin el gesto de deslizar para cambiar de día (`useDeslizarParaCambiar`, §3): `docs/20` lo da como atajo y los botones como la
+  forma principal; añadir una zona de gesto nueva amplía el mapa del Motion System (sellado) y se deja para cuando se decida.
+- La entrada por defecto por debajo de 1024 px sigue siendo **Hoy**, no Día (§3): cambiarla cambiaría lo que ve al abrir Horario.
+- El detalle al tocar una actividad es el de siempre (`PanelBloque`): el detalle nuevo (§9.1) está sin clasificar (B2).
+- Lo cancelado va en su lista aparte, tachado, y no dentro de la línea de tiempo (no ocupa sitio ni parece coincidir).
+
+**Una diferencia que ya existía y se mantiene.** Inicio y la vista Hoy (`agendaCompleta`) esconden las actividades apagadas
+«para hoy» (`visibleEn(act, 'hoy')`: oculta, archivada o con esa visibilidad apagada); Horario (Semana, Día y Agenda) enseña todo
+lo que da `resolverDia`, como antes. Con todas las actividades visibles, Día e Inicio cuentan las mismas clases de hoy.
+
+**Dónde está:** `src/lib/lineaDeTiempoDia.js`, `src/views/HorarioView.jsx` (`VistaDiaHorario`); informe
+`docs/claude/horarios-fase3-paso6-vista-dia-2026-11-29.md`; pruebas: `scripts/test-vista-dia-horario.jsx` y la sección
+«Horarios F3 · paso 6» de `scripts/test-app-real.mjs`.
+
+#### C-92 · paso 7 — 🔎 RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (regla 49, 2026-11-29) · La vista Semana: agenda conjunta, editor intacto y sin rejilla ilegible
+
+**Las contradicciones.**
+1. `docs/20` §0.1 y §6 dicen que la «Semana» de Horario pasa a ser la agenda: por horas y con la de todos los horarios que
+   cuentan. Pero la «Semana» de hoy es la cuadrícula por franjas de **un** horario, y esa cuadrícula es también **el editor**
+   («Editar horario», y lo que abre «Editar» desde Mis horarios). El encargo prohíbe tocar la creación y las acciones, y C-91
+   dice que la Fase 3 no puede dejar horarios que no se puedan rellenar.
+2. `docs/20` §4 pide, desde `lg`, una rejilla de siete columnas proporcional. Pero la aplicación vive en una columna de
+   `max-w-md` (unos 448 px) **en todos los tamaños**: medido en Chromium a 1280 px, cada día salía de 48 px y los nombres,
+   cortados a «08…». El encargo pide que la vista no resulte inutilizable y que no haya controles que aparenten funcionar.
+3. §4 cuelga el rango de horas y el intervalo de `⋯ → Vista`, que está fuera de la Fase 3 (C-92), y el encargo prohíbe
+   inventar un rango fijo.
+
+**La lectura que respeta las dos partes.**
+- La **Semana de consulta** es la agenda conjunta (`semanaDeLaAgenda`, `src/lib/semanaHorario.js`): siete veces la vista
+  Día del paso 6 (`lineaDeTiempoDelDia` → `resolverDia`), sin segundo motor. La **cuadrícula sigue siendo el editor**: sale al
+  pulsar «Editar horario» y cuando se entra desde Mis horarios a editar un horario (`editarHorarioId`), también uno
+  desactivado. Nada del editor cambia.
+- **Día por día en vertical, con el mapa de la semana arriba (§6.2), en todos los tamaños.** Es la representación del
+  diseño que sí cabe en la columna de la aplicación. La rejilla de §4 no se pinta: ensanchar la columna en el escritorio es
+  una decisión de toda la aplicación y queda para Josué.
+- **Sin rango de horas**: en una lista por días no hay horas que se queden fuera ni rango que elegir. Ni `⋯ → Vista`, ni
+  intervalo, ni campos nuevos (`vista`, `choques`, categorías).
+- Tocar un día (en el mapa o su nombre) lo abre en la vista Día. Tocar una actividad abre el detalle de siempre, con la
+  fecha de ese día para «Solo el …». ‹ › cambian de semana. «Esta semana» sale solo fuera de ella y vuelve a la de hoy.
+- La chapa sale si en la semana cuenta más de un horario, y es la misma los siete días (`inicialesDistintas`, que la vista
+  Día ya usaba y ahora comparten).
+- La entrada por defecto sigue siendo **Hoy** (como en el paso 6): §3 («desde `lg`, Semana») cambiaría lo que se ve al abrir
+  Horario y es del cierre.
+
+**Lo que queda para decidir.** «Ver solo este» (§7.4, de Mis horarios) y «Próximos 7 días» como opción de la Semana (hoy es
+la vista «Agenda», que no cambia) no se han tocado. El selector «Mis horarios» de la cabecera de Horario sigue eligiendo qué
+horario se edita; en la Semana de consulta no filtra nada (la leyenda no es un filtro, §4). Quitarlo o moverlo es del cierre.
+
+**Dónde está:** `src/lib/semanaHorario.js`, `src/views/HorarioView.jsx` (`VistaSemanaHorario`); informe
+`docs/claude/horarios-fase3-paso7-vista-semana-2026-11-29.md`; pruebas: `scripts/test-vista-semana-horario.jsx` y la
+sección «Horarios F3 · paso 7» de `scripts/test-app-real.mjs`.
+
+#### C-92 · paso 8 — 🔎 RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (regla 49, 2026-11-29) · El selector «Mis horarios» de Horario, y las versiones manuales sin borrador
+
+**1 · El selector de la cabecera de Horario.** Desde los pasos 6 y 7, Día y Semana de consulta enseñan la agenda conjunta
+(`docs/20` §4 y §5), pero el selector de la cabecera, rotulado «Mis horarios», seguía en pantalla y no cambiaba nada de lo
+que se veía: solo elegía qué horario se edita (la cuadrícula del editor, sus franjas, «Opciones avanzadas» y el recuento de
+choques). El encargo del 2026-11-29 pide quitar la ambigüedad sin inventar una decisión de producto.
+
+**Lo que dicen los documentos:**
+- La agenda es conjunta. El filtro de la agenda es **«Ver solo este»** (`docs/20` §7.4), que todavía no existe.
+- La leyenda de la Semana no es un filtro (§4).
+- E3 F5 pidió separar «Planificación» de «Mis horarios», y desde la Fase 3 «Mis horarios» es una pantalla propia (§7).
+
+**Así que el selector no es un filtro, y se trata como lo que es:**
+- Sale **solo donde actúa**: editando, en la Semana. Es donde está el editor, y «Editar horario» lleva ahí.
+- Se rotula **«Horario que editas»**, con `aria-pressed` en el elegido.
+- No sale en ninguna consulta (Hoy, Día, Semana ni Agenda), así que Día y Semana siguen las mismas reglas.
+- El recuento de choques del horario elegido tampoco sale en la consulta.
+- El rótulo «Mis horarios» de E3 F5 vive ahora en el acceso directo «Mis horarios ›» de la cabecera.
+
+**No se toca:** `resolverDia`, `lineaDeTiempoDelDia`, `semanaDeLaAgenda` ni las reglas de activación. **«Ver solo este»
+sigue sin hacerse**, porque su lugar y su forma son de Josué.
+
+**2 · Versiones manuales y recuperar (C-92, puntos 1 y 3).**
+
+**Lo que se usa:**
+- **El historial que ya existía** (`historialVersiones.js`, DEP-31), sin tocarlo y sin SQL: filas `horarioVersiones:<aparato>`
+  en `app_data`, con escritura condicional y nada pendiente en el aparato.
+- **Para el horario, el guardado protegido de siempre** (`onCambiar` → `snapshotAndSave({ horarioTop })`, DEP-35).
+
+**El contenido de una versión** (formato 1, para la entrega B) es:
+- el objeto del horario;
+- sus bloques;
+- sus excepciones, incluidas las que nombran uno de sus bloques;
+- las actividades que usan.
+
+Se copia tal cual. Un día libre de todos no entra.
+
+**Recuperar va en este orden, y cada paso exige el anterior:**
+1. Lo de ahora tiene que estar confirmado en la cuenta (`escritorAlDia`).
+2. El historial tiene que leerse entero y poder modificarse.
+3. La versión tiene que existir, ser de ese horario, entenderse y no estar sin resolver.
+4. Recuperarla no puede introducir coincidencias nuevas. Se comprueba con N-1 (`comprobarActivacion`, sin cambiarla), solo si el
+   horario cuenta en la agenda.
+5. Se guarda y se confirma la copia `restauracion` de lo de ahora. Si ya había una automática igual, se reutiliza.
+6. Lo de ahora tiene que seguir siendo lo copiado.
+7. Se escribe el horario con el guardado protegido.
+
+Si la copia no se confirma, no se escribe nada. Si el guardado del horario no llega, el horario sigue como estaba y la copia
+queda como una versión de más, inofensiva (`docs/19` §18.7, tabla).
+
+**Al recuperar:**
+- Se conservan el `id` del horario, `activo`, `archivado` y `creadoEn`: recuperar ni activa ni desactiva.
+- Las actividades borradas que la versión usa se rehacen. Las que existen no se tocan.
+
+**Diferencias con `docs/20` §11.4, y por qué:**
+- **Sin borrador ni «Revisar y guardar».** Lo manda C-92, punto 3: en su lugar hay una confirmación con lo que cambia y con el
+  aviso de la copia.
+- **Es una subpantalla de Mis horarios y no una hoja**, como «Editar».
+- **No hay renombrar ni eliminar una versión tuya.** El escritor las tiene, pero el encargo no las pide, y no se pinta lo que
+  no hace nada (regla 8).
+- **No hay «2 copias iguales» ni el aviso de «sin confirmar» en cada fila.** Lo sin confirmar se dice en el aviso, con
+  [Reintentar].
+- **Los automáticos son solo los de restauración.** No hay versiones `confirmacion` (no hay borrador que confirmar) ni
+  `migracion`.
+- **Las copias de conflicto (`conflicto`) no salen en las versiones de un horario.** Son el `horarioTop` entero, no un horario.
+
+**Sigue aparte:** la papelera (E1-P), los borradores (entrega B), `vista`, `choques` y las categorías. Tampoco cambian la lógica
+N-1 ni los dos «Duplicar».
+
+**Dónde está:**
+- `src/lib/versionesHorario.js`, `src/views/VersionesHorarioView.jsx`;
+- `src/views/MisHorariosView.jsx`, `src/views/HorarioView.jsx` (el selector) y `src/App.jsx`;
+- el informe `docs/claude/horarios-fase3-paso8-versiones-2026-11-29.md`;
+- las pruebas: `scripts/test-versiones-horario.mjs`, `scripts/test-versiones-horario-vista.jsx` y la sección «Horarios F3 ·
+  paso 8» de `scripts/test-app-real.mjs`.
+
+#### C-92 · paso 9 — 🔎 AUDITORÍA DE CIERRE DE LA FASE 3 (2026-11-29) · Lo corregido, lo que falta y lo que decide Josué
+
+**Defectos corregidos** (dentro del alcance, sin cambiar ninguna decisión):
+1. **Una clase movida o duplicada a un día de OTRO horario desaparecía de la agenda.** Ocurría desde la agenda conjunta
+   (pasos 6 y 7): el detalle de una clase ofrecía en «Mover a…» y «Duplicar en…» los días del horario elegido para editar,
+   y `moverBloque` no lo comprobaba. Ahora:
+   - el detalle ofrece los días del horario de la clase;
+   - `moverBloque` y `duplicarBloque` rechazan una columna ajena (`ERROR_DIA_DE_OTRO_HORARIO`).
+2. **Hoy enseñaba solo el horario elegido**, y desde el paso 8 ese horario ya no se veía. Ahora Hoy es la agenda conjunta
+   (`horarioId: null`), como Día y Semana.
+3. **«Ponlo en mi horario» (el plan de estudio)** no decía en qué horario ponía las sesiones. Ahora lo nombra.
+
+**Lo que falta de la Fase 3** (B2 de C-91 y `docs/20` §7.3, §7.4 y §11.4). Ningún encargo lo ha construido:
+- **«Cambiar nombre y fechas»**: no hay forma de cambiar el nombre ni la vigencia de un horario.
+- **«Eliminar» en Mis horarios**: sigue solo en Opciones avanzadas del editor, permanente.
+- **Renombrar y eliminar una versión tuya.**
+- **El cierre de lo construido** (paso 10 del orden del paso 0b): quitar lo duplicado de la pantalla antigua (la vista
+  «Agenda», el plan, los avisos y la mochila dentro de Hoy), «Semanas A/B» (TP-5) y los barridos.
+
+**Lo que decide Josué** (sin decidir, no se inventa):
+- si la Fase 3 se cierra sin la papelera (E1-P);
+- la creación desde Horario, que nace activa (paso 5), y el «Duplicar» de Opciones avanzadas, que deja la copia archivada
+  (paso 4);
+- «Ver solo este», la vista con la que se entra, juntar «Próximos 7 días» con Semana, y el gesto;
+- la rejilla de escritorio, que exige ensanchar la aplicación (paso 7);
+- el formulario de crear (el tipo y «Crear» frente a «Empezar», paso 5).
+
+**Fuera de la Fase 3, por decisión expresa:**
+- `vista`, `choques`, las categorías y el rango de horas a mano (C-92);
+- que la importación respete N-1 (Fase 5, C-92);
+- la papelera (E1-P);
+- los borradores (entrega B).
+
+**Riesgo fuera de Horarios, sin tocar:** el indicador global de sincronización puede decir «0 cambios sin guardar» mientras
+dura su tiempo mínimo a la vista. El texto se recalcula con la cuenta de ahora (`estadosAsincronos.js`, MS F16).
+
+**Dónde está:**
+- el informe `docs/claude/horarios-fase3-paso9-cierre-2026-11-29.md`;
+- las pruebas `scripts/test-cierre-fase3-horarios.jsx` y la sección «Horarios F3 · paso 9» de `scripts/test-app-real.mjs`.
+
+#### C-92 · B-1 a B-4 — ✅ AUTORIZADO POR JOSUÉ (2026-11-30) · N-1 en cualquier cambio del horario, y crear, pegar y duplicar desactivados
+
+La revisión de bloqueos (`docs/claude/horarios-fase3-revision-final-bloqueos-2026-11-30.md`) reprodujo que N-1 solo protegía
+**activar**. Josué autoriza ese día corregir B-1 a B-4 y fija como cerrado:
+- los horarios nuevos nacen desactivados;
+- N-1 compara el antes con el después y bloquea las coincidencias nuevas o agravadas;
+- ninguna excepción esquiva N-1.
+
+**Qué se ha hecho:**
+1. **B-1 · una sola regla para cualquier cambio.**
+   - Es `comprobarCambio(antes, despues)` (`src/lib/activarHorario.js`): el MISMO comparador (`compararElDia`) y los
+     mismos días (`diasQueMirar`) que al activar. No hay un segundo N-1.
+   - **Bloquea:**
+     - las coincidencias **nuevas**, internas o externas;
+     - las **agravadas**: la misma pareja de actividades, solapándose más minutos.
+   - **Deja pasar:**
+     - lo que ya estaba igual o menos;
+     - lo que no cambia la agenda.
+   - **Qué se mira:** desde hoy y dentro de la vigencia, con excepciones y semanas alternas.
+   - Recuperar una versión usa esta misma función, que sustituye a su comprobación propia.
+   - Activar trata también como bloqueo las agravadas. En la práctica no se dan al activar, porque lo que se activa no
+     estaba antes en la agenda.
+   - **Corrección de la identidad:** la clave exacta de un evento ya no lleva el `bloqueId`. Dos estados normalizados por
+     separado dan ids nuevos a una clase guardada sin id. La misma coincidencia se reconoce por su pareja de clases.
+2. **Dónde se aplica.**
+   - **El embudo de `HorarioView`:** `onCambiar`, `onCambiarConAsignatura` y `onCrearHorario` son la puerta. Lo rechazado
+     no llega a `App.jsx` y se dice con qué coincidiría (`docs/20` §10.1). Lo dice en el panel que lo pidió y en un aviso
+     que se queda hasta cerrarlo.
+   - **La red de `App.jsx`:** `snapshotAndSave` y `guardarOperacionProtegida` comprueban antes de tocar nada. Lo rechazado
+     no escribe ninguna clave de la llamada.
+   - **No pasan por la red:**
+     - Deshacer, porque devuelve, paso a paso, estados que ya existieron;
+     - lo que llega de la cuenta, porque lo escribió otro aparato.
+3. **«Ponerlo igualmente» ya no existe.**
+   - Ninguna pantalla pasa `forzar` a añadir, mover o duplicar.
+   - Editar lo fuerza a `false`.
+   - El `forzar` de las funciones puras se queda, porque sus pruebas lo usan. Lo que dejaría pasar lo para N-1 al guardar.
+   - «Copiar día · Sustituir» se queda: no salta ninguna coincidencia, porque su resultado pasa la puerta. Solo se ofrece
+     cuando lo que impide copiar es que ese día ya tiene clases.
+4. **B-2 · crear desde Horario.** «Crear mi primer horario» y «Otro horario» usan `crearHorarioNuevo`, la misma creación
+   que Mis horarios.
+   - El horario nace **desactivado**.
+   - Se abre el editor sobre él: se edita como desde Mis horarios.
+   - Se dice: «Se ha creado «X», desactivado…», con el camino a Mis horarios.
+   - Esto resuelve lo que C-92 · paso 5 dejó pendiente.
+5. **B-3 · pegar un horario copiado.**
+   - `importarHorario` deja **desactivado** todo horario que añade, en los dos modos.
+   - Lo que pega en un horario que ya existía pasa la puerta.
+   - No es la importación de la Fase 5.
+6. **B-4 · «Duplicar para otro curso»** (y el «Duplicar» de un archivado) usa `aplicarAccionDeGestion(…, 'duplicar')`.
+   - La copia es independiente y **desactivada**.
+   - Esto resuelve lo que C-92 · paso 4 dejó pendiente.
+   - `duplicarHorario` no cambia: sus pruebas siguen.
+
+**Lo que no se ha hecho** (otro encargo): «Cambiar nombre y fechas», «Eliminar» en Mis horarios, renombrar y eliminar
+versiones, la papelera, la Fase 4 y la Fase 5.
+
+**Dónde está:**
+- el informe `docs/claude/horarios-fase3-correccion-bloqueos-B1-B4-2026-11-30.md`;
+- las pruebas `scripts/test-n1-cambios-horario.mjs` y la sección «Horarios F3 · B-1 a B-4» de `scripts/test-app-real.mjs`.
+
+#### C-92 · Deshacer con N-1 — ✅ AUTORIZADO POR JOSUÉ (2026-11-30) · Deshacer también pasa N-1, completo, a medias o nada
+
+La entrada «B-1 a B-4» dejaba Deshacer fuera de N-1 porque «devuelve estados que ya existieron». **Josué no acepta esa
+justificación** (2026-11-30): desde que se guardó la foto de un paso, otros horarios han podido cambiar, y una coincidencia
+que entonces no existía puede aparecer al deshacer. Esta entrada **corrige** ese punto de la anterior. No toca ninguna otra
+decisión.
+
+**Comportamiento decidido** (vinculante):
+- **Caso A:** si todo se puede deshacer, se deshace entero.
+- **Caso B:** si solo una parte, se deshace esa parte y la otra se queda intacta. Se dice qué sí y qué no, y **el paso sigue
+  en Deshacer**.
+- **Caso C:** si nada, no se toca nada, se dice por qué y el paso sigue.
+
+**Qué se ha hecho:**
+1. **La regla es la de siempre.** `planDeshacerHorario` (`src/lib/deshacerHorario.js`) usa `comprobarCambio`: la agenda
+   entera de ahora contra la que quedaría, de hoy en adelante, con internas, externas y agravadas. No hay excepción para
+   Deshacer.
+2. **Las partes.** Un paso de Deshacer vuelve a la **foto** del horario guardada en él. Se parte por horario, que es la unidad
+   mínima coherente: un horario con sus clases y sus excepciones.
+   - Una clase que cambió de horario une los dos horarios en una sola parte.
+   - «El resto» de lo que guarda el horario (avisos, mochila, lo completado…) es otra parte.
+   - Las actividades vuelven como en la foto, salvo las que sigue usando una clase que se queda.
+   - **Cómo se elige:** primero el paso entero. Si no pasa, parte a parte en un orden fijo; cada una se acepta solo si lo
+     acumulado, contra lo de ahora, sigue pasando N-1.
+3. **El paso pendiente (caso B).** El paso se queda arriba en la pila:
+   - con su **misma foto** del horario, así que la próxima vez solo queda lo rechazado;
+   - sin las otras claves, que ya se deshicieron.
+   - En el caso C ni se toca.
+4. **Las operaciones protegidas** (crear con una asignatura nueva, borrar una asignatura) son **una sola unidad**: el
+   horario y Estudios van juntos en la misma operación del servidor. Se comprueban enteras; si no pasan, no se toca nada y el
+   paso sigue.
+5. **Los avisos** dicen qué se ha deshecho, qué no y con qué coincidiría. `avisoDe` acepta un aviso ya redactado, que se
+   queda más tiempo a la vista.
+
+**Sigue sin pasar por N-1:** lo que llega de la cuenta (lo escribió otro aparato). Y Deshacer sigue bloqueándose si otro
+aparato escribió después (E1).
+
+**Dónde está:**
+- el informe `docs/claude/horarios-fase3-deshacer-n1-2026-11-30.md`;
+- las pruebas `scripts/test-deshacer-horario.mjs` y la sección «Horarios F3 · Deshacer con N-1» de
+  `scripts/test-app-real.mjs`.
+
+#### C-92 · funciones finales — ✅ AUTORIZADO POR JOSUÉ (2026-11-30) · «Cambiar nombre y fechas», «Eliminar» en Mis horarios, y renombrar y eliminar versiones
+
+Josué autoriza implementar las tres funciones que la revisión de bloqueos clasificó como obligatorias pendientes (O-1 a
+O-3). **No es el cierre de la Fase 3**: después habrá una auditoría final independiente.
+
+**Qué se ha hecho:**
+1. **«Cambiar nombre y fechas»** (`cambiarNombreYFechas`, `src/lib/gestionHorarios.js`), en el `⋯` de los activos y
+   desactivados, como dice `accionesDeEstado`. Un archivado no la tiene: primero se recupera.
+   - **Nombre:** sin espacios a los lados y no vacío.
+   - **Fechas:** vacías o un día que **existe**. Una imposible («2026-13-40») se rechaza y se dice cuál. Un fin anterior al
+     inicio, también.
+   - **Qué cambia:** solo `nombre`, `desde` y `hasta` de ese horario. Mismo id, mismas clases, ningún campo nuevo.
+   - **N-1:** la misma `comprobarCambio`. Cambiar fechas que meten coincidencias nuevas o agravadas no se guarda; cambiar
+     solo el nombre no se bloquea nunca. Después, la red de `App.jsx`.
+2. **Las fechas imposibles, con la lectura que respeta las dos partes (regla 49).** El encargo pide «corregir el problema
+   conocido» y a la vez «respetar el modelo de fechas y las reglas actuales de vigencia, sin cambiar el modelo».
+   - **Ningún camino de la pantalla puede ya guardar una fecha imposible**, y una que ya estuviera guardada se ve y se
+     corrige con el formulario («La fecha de fin guardada («2026-13-40») no existe»).
+   - **El motor NO cambia cómo lee una fecha imposible ya guardada** (la compara como texto, como hasta ahora; N-1
+     reproduce el mismo borde). Cambiarlo movería la agenda de ese horario sin que nadie lo pida: podría meter
+     coincidencias, si la fecha pasara a «sin límite», o esconder clases, si pasara a «no vigente».
+   - Queda anotado como riesgo.
+3. **«Eliminar» en Mis horarios** (`eliminarDesdeMisHorarios`), en los cinco estados.
+   - Es la operación del editor: `eliminarDeVerdad`, con su confirmación de `impactoEliminarHorario`.
+   - **Permanente**, como decide C-92 punto 2. La confirmación lo dice, y que no pasa por «Eliminados recientemente».
+   - Sin papelera, que sigue aplazada hasta E1-P.
+   - Solo el horario de esa tarjeta, por su id.
+   - Por el guardado de siempre, y sin decir «eliminado» antes de que llegue.
+4. **Renombrar y eliminar una versión tuya** (`renombrarVersion`, `eliminarVersion`, `src/lib/versionesHorario.js`, con el
+   escritor del historial que ya existía).
+   - Un `⋯` solo en las versiones tuyas, sin nada sin resolver, con el historial modificable y sin otra cosa en marcha.
+   - Las automáticas no se pueden renombrar ni eliminar. Tampoco la copia previa a recuperar: el escritor también lo
+     rechaza.
+   - La confirmación es la de `docs/20` §11.4.
+   - Ninguna de las dos toca el horario.
+
+**Lo que no cambia:** la papelera (E1-P); `vista`, `choques` y las categorías; las Fases 4 y 5.
+
+**Dónde está:**
+- el informe `docs/claude/horarios-fase3-funciones-finales-2026-11-30.md`;
+- las pruebas `scripts/test-funciones-finales-horarios.mjs` y la sección «Horarios F3 · funciones finales» de
+  `scripts/test-app-real.mjs`.

@@ -130,6 +130,33 @@ function camposDesconocidosDe(items, conocidas) {
  * @param cargaFallida `true` si la carga de `horarioTop` falló: entonces `crudo` es el valor por
  *                    defecto, no lo de la cuenta, y no se diagnostica nada.
  */
+/* ── Las fechas de inicio y fin de un horario, tal cual se guardaron (diagnóstico de R-3, 2026-11-30) ──────────────
+   `docs/claude/horarios-diagnostico-riesgos-R1-R3-2026-11-30.md`. Solo se CLASIFICA lo guardado; nada se convierte:
+     · `ausente`    — el campo no está: sin límite, como lo guarda la aplicación cuando no se pone fecha;
+     · `vacia`      — `''`: sin límite por decisión (la fecha es opcional, `docs/17` §3). NO es un error;
+     · `valida`     — `AAAA-MM-DD` y un día que existe;
+     · `imposible`  — con la forma `AAAA-MM-DD`, pero un día que no existe («2026-13-40»). El motor la conserva y la
+                      compara como texto;
+     · `mal_formada`— un texto sin esa forma («2027-1-5», «05/01/2027», con espacios…). Al cargar se lee como vacía
+                      («sin límite») y, al guardar cualquier cambio, el valor se pierde;
+     · `nula`       — `null`. Se lee como vacía;
+     · `otro_tipo`  — un número, un objeto, una lista… Se lee como vacía y se pierde al guardar.
+   Usa la misma prueba de forma que el normalizador (`/^\d{4}-\d{2}-\d{2}$/`) y `fechaValida` de `helpers.js` (que el día
+   exista): así dice exactamente lo que la carga de hoy hará con cada valor. */
+export const CLASES_FECHA_GUARDADA = Object.freeze(['ausente', 'vacia', 'valida', 'imposible', 'mal_formada', 'nula', 'otro_tipo']);
+export function clasificarFechaGuardada(valor) {
+  if (valor === undefined) return 'ausente';
+  if (valor === null) return 'nula';
+  if (typeof valor !== 'string') return 'otro_tipo';
+  if (valor === '') return 'vacia';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return 'mal_formada';
+  return fechaValida(valor) ? 'valida' : 'imposible';
+}
+/* Cómo se enseña un valor guardado en el detalle: los textos, entre comillas y cortos; lo demás, por su tipo. */
+const valorEnTexto = (v) => (typeof v === 'string'
+  ? `«${v.length > 16 ? `${v.slice(0, 16)}…` : v}»`
+  : v === null ? 'nulo' : Array.isArray(v) ? 'una lista' : typeof v === 'object' ? 'un objeto' : `un valor de tipo ${typeof v}`);
+
 export function diagnosticoHorarios(crudo, { asignaturas = null, cargaFallida = false, hoy = todayISO(), dias = DIAS_DIAGNOSTICO } = {}) {
   const limitaciones = [
     'Mira los datos que la aplicación cargó de tu cuenta al abrirse. Si los cambiaste en otro dispositivo después, no lo ve hasta que recargues.',
@@ -236,6 +263,31 @@ export function diagnosticoHorarios(crudo, { asignaturas = null, cargaFallida = 
   anotar('horarios_id_repetido', 'aviso', repetidos(horarios),
     'Horarios con el identificador repetido', 'Las clases de uno pueden aparecer en el otro.');
 
+  // ── Las fechas de inicio y fin (R-3) ────────────────────────────────────
+  // Por horario y campo, tal cual. Los ejemplos dicen QUÉ horario por su posición y su estado, nunca por su nombre.
+  const fechas = { inicio: Object.fromEntries(CLASES_FECHA_GUARDADA.map((c) => [c, 0])), fin: Object.fromEntries(CLASES_FECHA_GUARDADA.map((c) => [c, 0])) };
+  const porClase = { imposible: [], mal_formada: [], nula: [], otro_tipo: [] };
+  const nombreEstado = { activos: 'activo', archivados: 'archivado', inactivos: 'desactivado' };
+  horarios.forEach((h, i) => {
+    for (const [campo, nombre] of [['desde', 'inicio'], ['hasta', 'fin']]) {
+      const clase = clasificarFechaGuardada(h[campo]);
+      fechas[nombre][clase] += 1;
+      if (porClase[clase]) porClase[clase].push(`${nombre} del horario ${i + 1} de ${horarios.length} (${nombreEstado[estadoDe(h)]}): ${valorEnTexto(h[campo])}`);
+    }
+  });
+  const rangoInvertido = horarios.filter((h) => clasificarFechaGuardada(h.desde) === 'valida' && clasificarFechaGuardada(h.hasta) === 'valida' && h.hasta < h.desde);
+  anotar('horarios_fecha_mal_formada', 'riesgo', porClase.mal_formada.length + porClase.otro_tipo.length,
+    'Fechas de inicio o fin que no tienen forma de fecha',
+    `${algunas([...porClase.mal_formada, ...porClase.otro_tipo])}. Al cargar se leen como si no tuvieran fecha («sin límite»), sin decirlo, y al guardar cualquier cambio del horario el valor se pierde.`);
+  anotar('horarios_fecha_imposible', 'aviso', porClase.imposible.length,
+    'Fechas de inicio o fin que no existen',
+    `${algunas(porClase.imposible)}. Se conservan tal cual; la aplicación las compara como texto, así que el horario empieza o termina en el día de verdad más cercano («2026-13-40» es como el 31 de diciembre). «Cambiar nombre y fechas» las enseña como una fecha que no existe.`);
+  anotar('horarios_fecha_nula', 'aviso', porClase.nula.length,
+    'Fechas de inicio o fin guardadas como nulas',
+    `${algunas(porClase.nula)}. Se leen como si no tuvieran fecha («sin límite»). Si nunca le pusiste fecha, es lo mismo que dejarla en blanco; si se la pusiste, aquí ya no está.`);
+  anotar('horarios_rango_invertido', 'aviso', rangoInvertido.length,
+    'Horarios que terminan antes de empezar', 'Su fecha de fin es anterior a la de inicio: nunca salen en tu agenda.');
+
   // ── Columnas ────────────────────────────────────────────────────────────
   const diaValido = (c) => Number.isInteger(c.dia) && c.dia >= 1 && c.dia <= 7;
   const columnasSinDia = columnas.filter(({ c }) => !diaValido(c));
@@ -316,8 +368,16 @@ export function diagnosticoHorarios(crudo, { asignaturas = null, cargaFallida = 
   const tipoConocido = (x) => TIPOS_EXCEPCION.some((t) => t.id === x.tipo);
   anotar('excepciones_no_objeto', 'riesgo', excepcionesCrudas.length - excepciones.length,
     'Cambios de un día que no se pueden leer', 'Al cargar se convierten en una cancelación de hoy.');
-  anotar('excepciones_fecha_invalida', 'riesgo', excepciones.filter((x) => !fechaValida(x.fecha)).length,
-    'Cambios de un día sin una fecha válida', 'Al cargar pasan a la fecha del día en que se abre la aplicación.');
+  /* P12 (R-1): la misma cuenta de siempre. El detalle distingue lo que hace la carga con cada una (2026-11-30): sin forma
+     de fecha (vacía, nula, otro formato), pasa a HOY; con forma pero un día que no existe, se conserva y no se aplica nunca. */
+  const excFechaMala = excepciones.filter((x) => !fechaValida(x.fecha));
+  const excImposibles = excFechaMala.filter((x) => clasificarFechaGuardada(x.fecha) === 'imposible').length;
+  const excAHoy = excFechaMala.length - excImposibles;
+  anotar('excepciones_fecha_invalida', 'riesgo', excFechaMala.length,
+    'Cambios de un día sin una fecha válida',
+    [excAHoy ? `${excAHoy === 1 ? '1 no tiene' : `${excAHoy} no tienen`} forma de fecha (vacía, nula u otro formato): al cargar ${excAHoy === 1 ? 'pasa' : 'pasan'} a la fecha del día en que se abre la aplicación, y se ${excAHoy === 1 ? 'aplica' : 'aplican'} ese día.` : '',
+      excImposibles ? `${excImposibles === 1 ? '1 tiene' : `${excImposibles} tienen`} forma de fecha pero un día que no existe: no se ${excImposibles === 1 ? 'aplica' : 'aplican'} nunca.` : '']
+      .filter(Boolean).join(' '));
   anotar('excepciones_tipo_desconocido', 'riesgo', excepciones.filter((x) => !tipoConocido(x)).length,
     'Cambios de un día de un tipo que esta versión no conoce', 'Al cargar se leen como «No hay».');
   anotar('excepciones_sin_id', 'riesgo', excepciones.filter((x) => !tieneId(x)).length,
@@ -394,6 +454,7 @@ export function diagnosticoHorarios(crudo, { asignaturas = null, cargaFallida = 
     limitaciones.push('Con un ciclo de semanas, los choques pueden incluir clases de semanas distintas: hoy se repiten todas las semanas.');
   }
   limitaciones.push(`Los choques se cuentan en los próximos ${dias} días desde hoy, con la regla que usa hoy la aplicación.`);
+  limitaciones.push('Un horario sin fecha de inicio o de fin es lo normal (las fechas son opcionales): no se señala. El diagnóstico no puede saber si querías ponerle una.');
 
   // ── Tamaños ─────────────────────────────────────────────────────────────
   const tamanos = {
@@ -405,6 +466,8 @@ export function diagnosticoHorarios(crudo, { asignaturas = null, cargaFallida = 
   // Una colección que no es una lista no se cuenta como 0: es `null` («no se puede leer»).
   const recuentos = {
     horarios: { total: cuenta(crudo.horarios), ...porEstado, conCiclo: conCiclo.length },
+    /* R-3 — las fechas de inicio y fin, por su clase (`clasificarFechaGuardada`); `null` si los horarios no se pueden leer. */
+    fechas: cuenta(crudo.horarios) === null ? null : fechas,
     // Con una lista de columnas que no se puede leer, ninguna cifra de columnas es completa: `null`.
     columnas: internas.columnas.total === null
       ? { total: null, sinDia: null, ocultas: null, conGrupo: null }

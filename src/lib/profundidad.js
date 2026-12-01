@@ -128,7 +128,10 @@ export function tipoDeCapa({ alignItems = '', overflowY = '', fondo = '' } = {})
   const a = alfaDe(fondo);
   if ((overflowY === 'auto' || overflowY === 'scroll') && a >= 0.99) return 'pantalla';
   if (a >= 0.9) return 'visor';
-  if (alignItems === 'flex-end' || alignItems === 'end') return 'hoja';
+  /* 🐛 Chromium 158 devuelve el calculado de `flex-end` como `flow-end` (coloca igual: medido en flex por fila,
+     `wrap-reverse`, columna y grid; `docs/claude/correccion-flow-end-chromium-2026-11-29.md`). Sin esta forma, toda
+     hoja `items-end` salía «ventana» en ese navegador. */
+  if (alignItems === 'flex-end' || alignItems === 'flow-end' || alignItems === 'end') return 'hoja';
   return 'modal';
 }
 

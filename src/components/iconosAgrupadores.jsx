@@ -21,7 +21,7 @@
    `MINI_APPS_PR`), que es igual de reconocible y tampoco es nuevo.
    =========================================================================== */
 import React from 'react';
-import { Church, Heart, Smartphone, ListChecks, Calendar, CalendarClock, Cake } from 'lucide-react';
+import { Church, Heart, Smartphone, ListChecks, Calendar, CalendarClock, CalendarDays, Cake } from 'lucide-react';
 
 export const ICONOS_AGRUPADORES = {
   // Mente
@@ -33,6 +33,8 @@ export const ICONOS_AGRUPADORES = {
   tareas: ListChecks,
   calendario: Calendar,
   horario: CalendarClock,
+  // 🗂 Horarios · Fase 3 — Mis horarios. Lucide, como los demás (y ya usado en la app: Fitness y la planificación).
+  mis_horarios: CalendarDays,
 };
 
 export function IconoAgrupador({ id, size = 20, ...rest }) {

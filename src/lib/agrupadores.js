@@ -127,6 +127,16 @@ export const APPS_ORGANIZACION = [
     desc: 'Tus clases y tu semana',
     vacio: 'Todavía no has creado un horario',
   },
+  /* 🗂 Horarios · Fase 3 (`docs/20` §2.1, autorizado por Josué el 2026-11-29): la segunda línea de Horarios. «Horario»
+     es la agenda (consultar); «Mis horarios», administrar: todos los horarios, también los desactivados y los
+     archivados. Es una línea más de ESTE catálogo (D2-07), no una lista aparte. Va después de «Horario» a propósito: el
+     id y el sitio de «Horario» no cambian (enlaces del buscador, la pila y los accesos de siempre). */
+  {
+    id: 'mis_horarios',
+    nombre: 'Mis horarios',
+    desc: 'Todos tus horarios y su estado',
+    vacio: 'Todavía no has creado un horario',
+  },
 ];
 
 /* ---------------------------------------------------------------------------

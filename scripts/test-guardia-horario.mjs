@@ -782,7 +782,10 @@ console.log('\n── 21 · Integración en App.jsx y en la pantalla ──');
      confirmada). Lo que se protege es lo mismo: que el horario no se escriba sin ellos ni en solo lectura. */
   ok(/if \(patch\.horarioTop\) \{ setHorarioTop\(patch\.horarioTop\); guardados\.push\(guardarHorario\(patch\.horarioTop, \{ automatico \}\)\); \}/.test(app), 'snapshotAndSave guarda el horario por su escritor protegido');
   ok(app.indexOf('guardarHorario(patch.horarioTop') > app.indexOf('return Promise.resolve(NO_GUARDA_HORARIO());'), '…DESPUÉS de la comprobación de solo lectura');
-  ok(/if \(tocaHorario\) \{ setHorarioTop\(last\.horarioTop\); guardarHorario\(last\.horarioTop\); \}/.test(app) && /const tocaHorario = !horarioSoloLecturaRef\.current/.test(app), 'Deshacer también lo guarda por el escritor (y no en solo lectura)');
+  /* 🔄 Deshacer con N-1 (2026-11-30) — Deshacer ya no escribe la foto del paso a ciegas: escribe lo que decide
+     `planDeshacerHorario` a partir de ella (la foto tal cual si todo pasa N-1, o solo las partes que pasan). Lo vigilado
+     sigue: por el escritor protegido y solo si el paso tocó el horario (no en solo lectura). */
+  ok((/if \(tocaHorario\) \{ const h = planHorario\.estado; setHorarioTop\(h\); guardarHorario\(h\); \}/.test(app) && /planDeshacerHorario\(horarioTop, ultimoPaso\.horarioTop,/.test(app)) && /const tocaHorario = !horarioSoloLecturaRef\.current/.test(app), 'Deshacer también lo guarda por el escritor (y no en solo lectura)');
   eq((app.match(/guardarHorario\(/g) || []).length, 2, 'guardarHorario se llama solo en los dos puntos de escritura');
   eq((app.match(/saveData\(uidUser, 'horarioTop'/g) || []).length, 0, 'Ninguna escritura de horarioTop por saveData');
   const esc = sinComentarios(leer('src/lib/escritorHorario.js'));

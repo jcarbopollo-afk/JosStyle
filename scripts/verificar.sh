@@ -2194,6 +2194,97 @@ else
   fallo "Falla la gestión de horarios (E3 F5)"; grep '✗' /tmp/jc_mish.log
 fi
 
+# Horarios · Fase 3 · Paso 1 — la capa de lectura de Mis horarios (estados, agenda, grupos y acciones).
+if node --import ./scripts/resolver-vite.mjs scripts/test-estados-horario.mjs >/tmp/jc_estados_horario.log 2>&1; then
+  ok "Estados de Mis horarios (Horarios F3 · paso 1) — $(grep -c '✓' /tmp/jc_estados_horario.log) comprobaciones"
+else
+  fallo "Falla la capa de lectura de Mis horarios (Horarios F3 · paso 1)"; grep '✗' /tmp/jc_estados_horario.log
+fi
+# Horarios · Fase 3 · Paso 2 — la comprobación de coincidencias al activar (calculada, sin guardar nada).
+if node --import ./scripts/resolver-vite.mjs scripts/test-activar-horario.mjs >/tmp/jc_activar_horario.log 2>&1; then
+  ok "Coincidencias al activar un horario (Horarios F3 · paso 2) — $(grep -c '✓' /tmp/jc_activar_horario.log) comprobaciones"
+else
+  fallo "Falla la comprobación de coincidencias al activar (Horarios F3 · paso 2)"; grep '✗' /tmp/jc_activar_horario.log
+fi
+# Horarios · Fase 3 — «Mis horarios» en Organización, pintado: catálogo, grupos, estados, «Editar» → editor de siempre.
+if node scripts/smoke.mjs test-mis-horarios-vista.jsx >/tmp/jc_mis_horarios_vista.log 2>&1; then
+  ok "Mis horarios en Organización, pintado (Horarios F3) — $(grep -c '✓' /tmp/jc_mis_horarios_vista.log) comprobaciones"
+else
+  fallo "Falla Mis horarios en Organización (Horarios F3)"; grep '✗' /tmp/jc_mis_horarios_vista.log
+fi
+# Horarios · Fase 3 · Paso 4 — las acciones de gestión: Activar (N-1), Desactivar, Archivar, Recuperar y Duplicar.
+# Paso 5 — y crear un horario nuevo (desactivado), en la misma suite (sección 10).
+if node --import ./scripts/resolver-vite.mjs scripts/test-gestion-horarios.mjs >/tmp/jc_gestion_horarios.log 2>&1; then
+  ok "Acciones de gestión y creación de Mis horarios (Horarios F3 · pasos 4 y 5) — $(grep -c '✓' /tmp/jc_gestion_horarios.log) comprobaciones"
+else
+  fallo "Fallan las acciones de gestión o la creación de Mis horarios (Horarios F3 · pasos 4 y 5)"; grep '✗' /tmp/jc_gestion_horarios.log
+fi
+# Horarios · Fase 3 · Paso 6 — la vista Día: la línea de tiempo de la agenda conjunta, desde `resolverDia`.
+if node scripts/smoke.mjs test-vista-dia-horario.jsx >/tmp/jc_vista_dia_horario.log 2>&1; then
+  ok "Vista Día de Horario (Horarios F3 · paso 6) — $(grep -c '✓' /tmp/jc_vista_dia_horario.log) comprobaciones"
+else
+  fallo "Falla la vista Día de Horario (Horarios F3 · paso 6)"; grep '✗' /tmp/jc_vista_dia_horario.log
+fi
+# Horarios · Fase 3 · Paso 7 — la vista Semana: los siete días de la agenda conjunta, desde la vista Día del paso 6.
+if node scripts/smoke.mjs test-vista-semana-horario.jsx >/tmp/jc_vista_semana_horario.log 2>&1; then
+  ok "Vista Semana de Horario (Horarios F3 · paso 7) — $(grep -c '✓' /tmp/jc_vista_semana_horario.log) comprobaciones"
+else
+  fallo "Falla la vista Semana de Horario (Horarios F3 · paso 7)"; grep '✗' /tmp/jc_vista_semana_horario.log
+fi
+
+# Horarios · Fase 3 · Paso 8 — las versiones manuales y recuperar una (copia automática antes, guardado protegido), con el
+# escritor real del historial contra un doble de PostgREST; y la pantalla de versiones y el selector «Horario que editas».
+if node --import ./scripts/resolver-vite.mjs scripts/test-versiones-horario.mjs >/tmp/jc_versiones_horario.log 2>&1; then
+  ok "Versiones manuales y recuperar una versión (Horarios F3 · paso 8) — $(grep -c '✓' /tmp/jc_versiones_horario.log) comprobaciones"
+else
+  fallo "Fallan las versiones manuales de Horarios (Horarios F3 · paso 8)"; grep '✗' /tmp/jc_versiones_horario.log
+fi
+if node scripts/smoke.mjs test-versiones-horario-vista.jsx >/tmp/jc_versiones_horario_vista.log 2>&1; then
+  ok "Pantalla de versiones y selector de horario (Horarios F3 · paso 8) — $(grep -c '✓' /tmp/jc_versiones_horario_vista.log) comprobaciones"
+else
+  fallo "Falla la pantalla de versiones o el selector de horario (Horarios F3 · paso 8)"; grep '✗' /tmp/jc_versiones_horario_vista.log
+fi
+# Horarios · Fase 3 · Paso 9 — la auditoría de cierre: lo corregido (una clase solo va a un día de su horario, Hoy conjunto,
+# el destino del plan) y las protecciones leídas en el código.
+if node scripts/smoke.mjs test-cierre-fase3-horarios.jsx >/tmp/jc_cierre_fase3.log 2>&1; then
+  ok "Cierre de la Fase 3 de Horarios (paso 9) — $(grep -c '✓' /tmp/jc_cierre_fase3.log) comprobaciones"
+else
+  fallo "Falla el cierre de la Fase 3 de Horarios (paso 9)"; grep '✗' /tmp/jc_cierre_fase3.log
+fi
+
+# Horarios · Fase 3 · B-1 a B-4 (2026-11-30) — N-1 para CUALQUIER cambio del horario (no solo al activar): la regla, que
+# todas las rutas de escritura la pasan y ninguna pantalla fuerza, y crear, pegar y duplicar desactivados.
+if node --import ./scripts/resolver-vite.mjs scripts/test-n1-cambios-horario.mjs >/tmp/jc_n1_cambios.log 2>&1; then
+  ok "N-1 en cualquier cambio del horario (Horarios F3 · B-1 a B-4) — $(grep -c '✓' /tmp/jc_n1_cambios.log) comprobaciones"
+else
+  fallo "Falla N-1 en cualquier cambio del horario (Horarios F3 · B-1 a B-4)"; grep '✗' /tmp/jc_n1_cambios.log
+fi
+
+# Horarios · Fase 3 · Deshacer con N-1 (2026-11-30) — Deshacer también pasa N-1: entero si se puede, a medias si solo una
+# parte (y el paso se queda), nada si ninguna; reintento, internas, externas, agravadas y sin escrituras a medias.
+if node --import ./scripts/resolver-vite.mjs scripts/test-deshacer-horario.mjs >/tmp/jc_deshacer_n1.log 2>&1; then
+  ok "Deshacer con N-1, completo, parcial o nada (Horarios F3) — $(grep -c '✓' /tmp/jc_deshacer_n1.log) comprobaciones"
+else
+  fallo "Falla Deshacer con N-1 (Horarios F3)"; grep '✗' /tmp/jc_deshacer_n1.log
+fi
+
+# Horarios · Fase 3 · funciones finales (2026-11-30) — «Cambiar nombre y fechas» (con N-1 y sin fechas imposibles),
+# «Eliminar» desde Mis horarios en los cinco estados, y renombrar y eliminar una versión tuya (escritor del historial).
+if node --import ./scripts/resolver-vite.mjs scripts/test-funciones-finales-horarios.mjs >/tmp/jc_funciones_finales.log 2>&1; then
+  ok "Cambiar nombre y fechas, Eliminar y renombrar o eliminar versiones (Horarios F3) — $(grep -c '✓' /tmp/jc_funciones_finales.log) comprobaciones"
+else
+  fallo "Fallan las funciones finales de Horarios F3"; grep '✗' /tmp/jc_funciones_finales.log
+fi
+
+# Horarios · diagnóstico de solo lectura de fechas (2026-11-30) — inicio y fin de cada horario (R-3: válidas, en blanco,
+# imposibles, sin forma, nulas, de otro tipo, rango invertido) y P12 (R-1) con el detalle de qué hace la carga; sin
+# falsos positivos y sin cambiar lo que recibe.
+if node scripts/smoke.mjs test-diagnostico-fechas-horario.jsx >/tmp/jc_diag_fechas.log 2>&1; then
+  ok "Diagnóstico de fechas de inicio, fin y excepciones (Horarios) — $(grep -c '✓' /tmp/jc_diag_fechas.log) comprobaciones"
+else
+  fallo "Falla el diagnóstico de fechas de Horarios"; grep '✗' /tmp/jc_diag_fechas.log
+fi
+
 # Entrega 3 · F4 — la hucha de Economía: objetivo, frecuencia y seguimiento.
 if node --import ./scripts/resolver-vite.mjs scripts/test-hucha.mjs >/tmp/jc_hucha.log 2>&1; then
   ok "Hucha de Economía (E3 F4) — $(grep -c '✓' /tmp/jc_hucha.log) comprobaciones"

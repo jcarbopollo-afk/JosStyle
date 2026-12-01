@@ -584,8 +584,12 @@ console.log('\n── 23 · Cableado en App.jsx ──');
   ok(/const gv = guardiaDeVersionHorario\(valor\);\s*if \(gv\.soloLectura\) horarioMotivoARef\.current = gv\.motivo;/.test(app), 'Lo que adopta de la cuenta pasa por la guardia de versión de la A (una versión futura no se normaliza encima)');
   /* 🔓 E1-R · R3 — se da la vuelta, no se borra: la copia de un conflicto la aparta el SERVIDOR, entera y en la misma
      transacción que lo detecta (H-08). App.jsx ya no la manda al historial de versiones con otra escritura que podía fallar. */
-  ok(/crearEscritorDeOperaciones\(\{\s*transporte: transporteProtegido/.test(app) && !/crearEscritorDeVersiones|motivo: 'conflicto', nombre:/.test(app),
-    '🔓 R3 (H-08, D2-bis) — la copia de un conflicto la aparta el servidor en la misma transacción, no el historial de versiones');
+  /* 🔄 Horarios F3 · paso 8 — se vuelve a dar la vuelta, sin borrarla: App.jsx usa otra vez el escritor del historial,
+     pero SOLO para las versiones manuales de Mis horarios (`historialDeVersiones`, una sola llamada). La copia de un
+     conflicto sigue sin ir por él: ni `motivo: 'conflicto'`, ni un `apartar` para el escritor protegido. */
+  ok(/crearEscritorDeOperaciones\(\{\s*transporte: transporteProtegido/.test(app) && !/motivo: 'conflicto', nombre:|\bapartar:/.test(app)
+    && (app.match(/crearEscritorDeVersiones\(/g) || []).length === 1 && /const historialDeVersiones = \(\) => \{[\s\S]{0,300}crearEscritorDeVersiones\(\{ transporte: transporteDeVersiones, usuario: uidUser \}\)/.test(app),
+    '🔓 R3 (H-08, D2-bis) — la copia de un conflicto la aparta el servidor en la misma transacción, no el historial de versiones (que App.jsx usa solo para las versiones manuales, paso 8)');
   ok(/\(w \? w\.motivoBloqueo\(\) : null\)/.test(app), 'El conflicto pone Horarios en solo lectura (después de la A y la guardia)');
   ok(/if \(libre === false\) \{ setAvisoApp\('deshacer_bloqueado_horario'\); return; \}/.test(app), 'Deshacer se bloquea si otro aparato cambió el horario después (y lo dice)');
   ok(/\|\| !mismoContenido\(ultimoPaso\.horarioTop, horarioTop, \{ sinSello: true \}\)|&& !mismoContenido\(ultimoPaso\.horarioTop, horarioTop, \{ sinSello: true \}\)/.test(app), 'Deshacer solo reescribe el horario si ESE paso lo cambió');

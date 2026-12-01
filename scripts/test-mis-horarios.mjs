@@ -158,8 +158,16 @@ ok((VISTA.match(/seccionHorario\('(planificacion|mis_horarios)'\)/g) || []).leng
 ok(/VACIO_HORARIOS\.titulo/.test(VISTA), 'el estado vacío usa los textos del apartado 7');
 
 // Apartado 9 — *"no rehacer visualmente todo el apartado Horario"*.
-for (const pieza of ['VISTAS_HORARIO', 'rejillaSemana', 'vistaAgenda', 'contextoTemporal', 'duplicarHorario', 'archivarHorario']) {
+for (const pieza of ['VISTAS_HORARIO', 'rejillaSemana', 'vistaAgenda', 'contextoTemporal', 'archivarHorario']) {
   ok(VISTA.includes(pieza), `⚠️ \`${pieza}\` sigue en su sitio: esta fase es UX y gestión, no un rediseño (apartado 9)`);
+}
+/* 🔄 Horarios F3 · B-4 (2026-11-30) — «Duplicar para otro curso» ya no llama a `duplicarHorario` desde la pantalla: usa la
+   acción «Duplicar» de Mis horarios (`aplicarAccionDeGestion`), que por dentro es `duplicarHorario` con la copia
+   desactivada (C-92 punto 4). La función sigue en su sitio y sigue siendo la que duplica: se comprueba en los dos lados. */
+{
+  const GESTION = readFileSync(join(RAIZ, 'src/lib/gestionHorarios.js'), 'utf8');
+  ok(/aplicarAccionDeGestion\(estado, horario\.id, 'duplicar'/.test(VISTA) && /const r = duplicarHorario\(estado, horarioId,/.test(GESTION),
+    '⚠️ `duplicarHorario` sigue en su sitio (por la acción de gestión): esta fase es UX y gestión, no un rediseño (apartado 9)');
 }
 
 console.log(`\n${fallos === 0 ? '✅' : '❌'} ${n} comprobaciones, ${fallos} fallos`);

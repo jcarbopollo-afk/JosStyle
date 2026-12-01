@@ -52,9 +52,11 @@ import { eventoDesdeQuickAdd } from './lib/accionesHoyAgenda';
 // Entrega 3 · F14 (HC F9) — la forma de la pantalla mientras carga (apartados 23 y 24).
 import { esqueleto } from './lib/pulidoHC';
 import { COLORS, ACCENTS, DEFAULT_PERFIL, DEFAULT_ECONOMIA, DEFAULT_CALISTENIA, DEFAULT_SALUD, DEFAULT_NUTRICION, DEFAULT_ESTUDIOS, DEFAULT_NEGOCIO, DEFAULT_PRODUCTIVIDAD, DEFAULT_OBJETIVOS, DEFAULT_DIARIO, DEFAULT_BIBLIOTECA, DEFAULT_RELACION, DEFAULT_FE, DEFAULT_BIENESTAR, DEFAULT_PERSONALIZACION, METRICAS_FAVORITAS_DISPONIBLES, MAX_METRICAS_FAVORITAS, MODOS_APP, DEFAULT_APARIENCIA, aplicarTema, TAMANOS_TEXTO, DEFAULT_NOTIFICACIONES, DEFAULT_SEGURIDAD, OPCIONES_BLOQUEO_AUTOMATICO, ACCIONES_PROTEGIBLES, DEFAULT_HISTORIAL_COLOR, MAX_COLORES_RECIENTES, MAX_COLORES_FAVORITOS, DEFAULT_TEMA_PERSONALIZADO, DEFAULT_TEMAS_GUARDADOS, MAX_TEMAS_GUARDADOS, PALETAS_PREDEFINIDAS, DEFAULT_CALENDARIO, PERFILES_MODULOS } from './tokens';
-import { getSession, onAuthChange, onAuthEvent, sendPasswordReset, loadData, saveData, signOut, uploadProgressPhoto, deleteProgressPhoto, uploadBibliotecaArchivo, deleteBibliotecaArchivo, uploadPrendaFoto, deletePrendaFoto, uploadFondoFoto, getSignedFondoUrl, uploadFotoRelacion, getSignedFotoRelacionUrl, deleteFotoRelacion, vigilarLaConexion, transporteDeGuardia, transporteProtegido } from './lib/supabase';
+import { getSession, onAuthChange, onAuthEvent, sendPasswordReset, loadData, saveData, signOut, uploadProgressPhoto, deleteProgressPhoto, uploadBibliotecaArchivo, deleteBibliotecaArchivo, uploadPrendaFoto, deletePrendaFoto, uploadFondoFoto, getSignedFondoUrl, uploadFotoRelacion, getSignedFotoRelacionUrl, deleteFotoRelacion, vigilarLaConexion, transporteDeGuardia, transporteProtegido, transporteDeVersiones } from './lib/supabase';
 import { exportCSV, exportXLSX } from './lib/exportData';
 import { uid, todayISO, addDays, hexToRgba, fechaLocalISO } from './lib/helpers';
+import { comprobarCambio, TEXTOS_CAMBIO } from './lib/activarHorario';
+import { planDeshacerHorario, avisoDeDeshacer, avisoDeOperacionNoDeshecha } from './lib/deshacerHorario';
 import { normalizarPerfilFoto } from './lib/fotoPerfil';
 import { normalizarRelacion, anadirFotoAlAlbum, quitarFotoDelAlbum, pathDeFoto, crearFotoAlbum } from './lib/albumRelacion';
 import { extractPdfText } from './lib/pdfText';
@@ -166,6 +168,7 @@ import { DEFAULT_ARMARIO, crearPrenda, actualizarPrenda, crearOutfit, actualizar
 import ArmarioView from './views/ArmarioView';
 import RachasView, { ResumenRachaHoy } from './views/RachasView';
 import HorarioView from './views/HorarioView';
+import MisHorariosView, { lineaDeMisHorarios } from './views/MisHorariosView';
 import EstiloHombreView from './views/EstiloHombreView';
 import { DEFAULT_HORARIO_TOP, normalizarHorarioTop, guardiaDeVersionHorario, parcheTocaHorario } from './lib/horario';
 /* 🛡 Horarios A-bis — la guardia del horario (testigo, filas por aparato y comprobación al cargar). */
@@ -173,6 +176,9 @@ import { crearGuardiaDeHorario } from './lib/guardiaHorario';
 /* 🛡 Horarios E1 (TP-15 A y C) — el escritor protegido de `horarioTop` y, para la copia apartada de un conflicto
    (D2-bis), el escritor del historial de versiones. */
 import { mismoContenido, MOTIVO_CONFLICTO_HORARIO } from './lib/escritorHorario';
+/* 🕰 Horarios F3 · paso 8 — el escritor del historial de versiones (DEP-31), el que ya existía, para las versiones
+   manuales de Mis horarios y la copia automática antes de recuperar una. */
+import { crearEscritorDeVersiones } from './lib/historialVersiones';
 /* 🛡 E1-R · R3 — el escritor de la aplicación es el de operaciones protegidas (R2) contra las funciones del servidor (R1):
    el horario y, cuando un cambio toca también Estudios y la papelera, las tres claves en UNA operación (§18.17). */
 import { crearEscritorDeOperaciones } from './lib/escritorOperaciones';
@@ -594,6 +600,9 @@ export default function App() {
      El del historial de versiones se crea solo si hace falta apartar un cambio (D2-bis). Nada en el aparato. */
   const escritorHorarioRef = useRef(null);
   const [escritorHorario, setEscritorHorario] = useState(null);
+  /* 🕰 Paso 8 — el escritor del historial de versiones: uno por usuario y sesión, creado al abrir las versiones. Lo
+     pendiente vive en él, en memoria (MS F16): nada de lo que intenta se guarda en el aparato. */
+  const historialVersionesRef = useRef(null);
   /* 🛡 E1-R · R3 · H-12 — las asignaturas con una operación viva (pendiente, o retenida por un conflicto abierto): solo
      se bloquean los cambios de Estudios que las tocan. Se recalcula de lo que enseña el escritor; no se guarda. */
   const bloqueadasRef = useRef(new Map());
@@ -1451,6 +1460,14 @@ export default function App() {
   if (!loaded || !fuentesListas) return <LoadingScreen />;
 
   const uidUser = session.user.id;
+  /* 🕰 Paso 8 — el escritor del historial (el mismo objeto mientras sea el mismo usuario). */
+  const historialDeVersiones = () => {
+    const h = historialVersionesRef.current;
+    if (h && h.usuario === uidUser) return h.escritor;
+    const escritor = crearEscritorDeVersiones({ transporte: transporteDeVersiones, usuario: uidUser });
+    historialVersionesRef.current = { usuario: uidUser, escritor };
+    return escritor;
+  };
 
   // Fase A3/A5: `saveData` sobrescribe el valor entero de la clave 'ajustes' (upsert, no fusiona)
   // — las funciones deben mandar siempre el paquete completo (accent + apariencia + seguridad) o
@@ -1482,6 +1499,21 @@ export default function App() {
     ok: false, bloqueado: true,
     error: { code: horarioSoloLecturaRef.current || 'solo_lectura', message: 'Tu horario está en solo lectura en esta aplicación: no se ha guardado nada.' },
   });
+  /* 🛡 B-1 (2026-11-30) — LA RED DE N-1. Todo lo que escribe `horarioTop` desde una pantalla pasa por `snapshotAndSave`
+     o por `guardarOperacionProtegida`, y los dos lo comprueban aquí ANTES de tocar nada: si el horario propuesto mete
+     una coincidencia nueva o alarga una (`comprobarCambio`, la misma regla que al activar), no se escribe NADA de esa
+     llamada (tampoco las otras claves del mismo paso: guardar media operación dejaría los módulos contándose cosas
+     distintas). Horario ya lo comprueba antes y lo dice donde se pidió; esto es lo que impide que otra pantalla, un
+     parámetro o un camino nuevo se lo salte. No pasan por aquí, y no se comprueban: Deshacer (devuelve un estado que ya
+     existió, paso a paso) y lo que llega de la cuenta (lo ha escrito otro aparato). */
+  const NO_GUARDA_COINCIDE = (c) => ({
+    ok: false, bloqueado: true, coincidencia: c,
+    error: { code: 'coincide', message: c ? c.mensaje : TEXTOS_CAMBIO.sin_comprobar },
+  });
+  const rechazoDeN1 = (antes, despues) => {
+    const c = comprobarCambio(antes || {}, despues, { hoy: todayISO(), asignaturas: estudios.asignaturas || [] });
+    return c && c.puedeGuardar ? null : NO_GUARDA_COINCIDE(c);
+  };
 
   /* 🛡 E1-R · R3 · H-12 — lo que devuelve un cambio de Estudios bloqueado, y su aviso (con «Ir a Horario» si lo
      retiene un conflicto). */
@@ -2428,6 +2460,9 @@ export default function App() {
     const w = escritorHorarioRef.current;
     if (!w) return Promise.resolve({ ok: false, error: { code: 'sin_escritor', message: 'El horario todavía no se puede guardar.' } });
     if (horarioSoloLecturaRef.current) return Promise.resolve(NO_GUARDA_HORARIO());
+    /* B-1 — la red de N-1 también aquí (editar con una asignatura nueva, borrar una asignatura, recuperar una copia
+       apartada): contra la agenda que hay ahora en este aparato. */
+    { const no = rechazoDeN1(horarioTop, horario); if (no) return Promise.resolve(no); }
     const claves = Array.isArray(clavesDadas) ? clavesDadas.map((c) => ({ ...c })) : [];
     if (!clavesDadas && estudiosDespues) claves.push({ clave: 'estudios', antes: estudios, despues: estudiosDespues, normalizar: normalizarEstudiosCargados });
     if (!clavesDadas && papeleraDespues) claves.push({ clave: 'papelera', antes: papelera, despues: papeleraDespues, normalizar: normalizarPapeleraCargada });
@@ -2471,6 +2506,7 @@ export default function App() {
 
   const snapshotAndSave = (patch, { automatico = false } = {}) => {
     if (parcheTocaHorario(patch) && horarioSoloLecturaRef.current) return Promise.resolve(NO_GUARDA_HORARIO());
+    if (patch.horarioTop) { const no = rechazoDeN1(horarioTop, patch.horarioTop); if (no) return Promise.resolve(no); }
     /* 🛡 E1-R · R3 · H-12 — mientras una operación sobre una asignatura X vive (pendiente o retenida por un conflicto),
        un cambio de Estudios que toca X o lo que cuelga de ella no se guarda, y se dice por qué. Lo demás pasa. Todas
        las pantallas que escriben Estudios llegan aquí, así que lo heredan sin código propio. */
@@ -3133,6 +3169,14 @@ export default function App() {
     if (historyRef.current[historyRef.current.length - 1] !== paso) { setAvisoApp('deshacer_cambiado'); return; }
     const plan = prepararDeshacerOperacion(paso, { estudios, papelera });
     if (!plan.ok) { setAvisoApp('deshacer_cambiado'); return; }
+    /* 🛡 Deshacer con N-1 (2026-11-30) — deshacer una operación protegida también pasa N-1, contra la agenda de ahora.
+       Es UNA unidad: el horario y Estudios (o la papelera) van juntos en la misma operación del servidor, y su inversa
+       (`prepararDeshacerOperacion`) se calcula entera; partirla dejaría clases apuntando a una asignatura que no está, o
+       al revés. Si coincidiría con algo, no se toca nada, se dice y el paso SIGUE en Deshacer. */
+    {
+      const c = comprobarCambio(horarioTop, plan.horario, { hoy: todayISO(), asignaturas: estudios.asignaturas || [] });
+      if (!c || !c.puedeGuardar) { setAvisoApp(avisoDeOperacionNoDeshecha(c)); return; }
+    }
     const rest = historyRef.current.slice(0, -1);
     setHistory(rest); historyRef.current = rest; saveData(uidUser, 'historial', rest);
     const asunto = paso.operacion.asunto ? { ...paso.operacion.asunto, accion: paso.operacion.asunto.accion === 'borrar' ? 'restaurar' : paso.operacion.asunto.accion } : null;
@@ -3179,6 +3223,16 @@ export default function App() {
       /* Mientras se miraba la cuenta pudo guardarse otro cambio: ese paso ya no es el último. */
       if (historyRef.current[historyRef.current.length - 1] !== ultimoPaso) { setAvisoApp('deshacer_cambiado'); return; }
     }
+    /* 🛡 Deshacer con N-1 (2026-11-30, Josué) — volver a la foto del paso TAMBIÉN pasa N-1 (`planDeshacerHorario`, la
+       misma comprobación de cualquier cambio): que ese horario existiera antes no es una excepción, porque lo de ahora
+       ha podido cambiar. Entero si se puede (caso A, lo de siempre); si no, solo las partes (un horario con sus clases y
+       excepciones) que no meten coincidencias nuevas ni agravadas, y el paso SE QUEDA en Deshacer con lo que falta
+       (caso B); si ninguna, no se toca nada y el paso sigue (caso C). Se calcula ANTES de escribir nada. */
+    const planHorario = tocaHorario
+      ? planDeshacerHorario(horarioTop, ultimoPaso.horarioTop, { hoy: todayISO(), asignaturas: estudios.asignaturas || [] })
+      : null;
+    if (planHorario && (planHorario.tipo === 'nada' || planHorario.tipo === 'sin_comprobar')) { setAvisoApp(avisoDeDeshacer(planHorario)); return; }
+    const parcial = !!planHorario && planHorario.tipo === 'parcial';
     const last = ultimoPaso;
     /* 🧯 F-1, F-2, F-3 y C-89 — Deshacer revierte SOLO lo que cambió este paso: en cada clave que tocó (salvo el horario,
        abajo, por su escritor), la inversa de lo apuntado, sobre lo de ahora y con condiciones. Las claves que el paso no
@@ -3207,13 +3261,20 @@ export default function App() {
       if (!r.ok) { setAvisoApp('deshacer_no_seguro'); return; }
       deshechos.push([guardar[0], clave, r.valor]);
     }
-    const rest = historyRef.current.slice(0, -1);
+    /* Caso B — el paso NO desaparece: se queda (arriba) con lo que no se ha podido deshacer. Su foto del horario es la
+       misma (lo ya deshecho ya es igual que ella, así que la próxima vez solo queda lo rechazado), y ya no lleva las
+       otras claves, que sí se han deshecho (deshacerlas otra vez pisaría lo de después). */
+    const pendiente = parcial ? { ...last, claves: ['horarioTop'], cambios: {}, tocaHorario: true, deshacerPendiente: true } : null;
+    const rest = parcial ? [...historyRef.current.slice(0, -1), pendiente] : historyRef.current.slice(0, -1);
     for (const [set, clave, valor] of deshechos) { set(valor); saveData(uidUser, clave, valor); }
     /* 🔎 Horarios · Fase 4, entrega A — en solo lectura, deshacer no vuelve a escribir el horario. */
     /* Y un paso que no lleva el horario (uno guardado en solo lectura) no lo toca: antes lo
        restauraba como vacío. */
     /* 🛡 E1 — y por su escritor protegido, como un cambio tuyo. */
-    if (tocaHorario) { setHorarioTop(last.horarioTop); guardarHorario(last.horarioTop); }
+    /* Caso A: `planHorario.estado` ES la foto del paso (`last.horarioTop`), como siempre. Caso B: lo de ahora con las
+       partes que sí se han podido deshacer. */
+    if (tocaHorario) { const h = planHorario.estado; setHorarioTop(h); guardarHorario(h); }
+    if (parcial) setAvisoApp(avisoDeDeshacer(planHorario));
     setHistory(rest); historyRef.current = rest; saveData(uidUser, 'historial', rest);
   };
 
@@ -3365,7 +3426,57 @@ export default function App() {
      ⚠️ Y por eso los `case` de los seis módulos agrupados **se quedan**: ya no
      tienen pestaña, pero un enlace directo del buscador o de Hoy sigue llegando
      y tiene que resolver. Quitarlos habría dejado esos enlaces en blanco. */
-  const renderModulo = (id) => {
+  /* 🗂 Horarios · Fase 3 — UNA definición de la pantalla de Horario (y de su editor) para «Horario» y para «Editar» de
+     Mis horarios: si hubiera dos copias de estas props, un día una guardaría por un camino y la otra por otro.
+     `extra` solo añade lo de Mis horarios (`editarHorarioId`, `onIrAMisHorarios`); `clave` remonta el editor al
+     cambiar de horario. */
+  const vistaHorario = (extra = {}, clave = undefined) => (
+    <HorarioView
+      key={clave}
+      horarioTop={horarioTop}
+      soloLectura={horarioSoloLectura}
+      horarioCrudo={horarioCrudo}
+      cargaFallida={cargaFallida('horarioTop')}
+      guardia={guardiaHorario}
+      onReintentarGuardia={() => { const g = guardiaHorarioRef.current; if (g) g.reintentar(); }}
+      onEvaluarGuardia={(params) => { const g = guardiaHorarioRef.current; return g ? g.evaluar(params) : Promise.resolve(null); }}
+      asignaturas={estudios.asignaturas || []}
+      estudios={estudios} productividad={productividad} calendario={calendario}
+      notificaciones={notificaciones}
+      onCompletarTarea={toggleTarea}
+      onReprogramarTarea={(id, fecha) => snapshotAndSave({
+        productividad: { ...productividad, tareas: productividad.tareas.map((t) => (t.id === id ? { ...t, fecha } : t)) },
+      })}
+      accent={accent}
+      onCambiar={(nuevo, opciones) => snapshotAndSave({ horarioTop: nuevo }, opciones)}
+      onCrearHorario={(nuevo) => snapshotAndSave({ horarioTop: nuevo })}
+      /* 🛡 E1 — el conflicto de edición (D2) y la entrega corta (D1). */
+      escritor={escritorHorario}
+      cambiosApartados={servicioCambiosApartados}
+      onVerLoDeAhora={() => { const w = escritorHorarioRef.current; if (w) w.verLoDeAhora(); }}
+      onDescartarMiCambio={() => { const w = escritorHorarioRef.current; return w ? w.descartarMiCambio({ confirmado: true }) : Promise.resolve({ ok: false }); }}
+      onRetirarAparato={(aparato, motivo) => { const g = guardiaHorarioRef.current; return g ? g.retirarAparato(aparato, motivo) : Promise.resolve({ ok: false, motivo: 'sin_guardia' }); }}
+      onResolverIncidencias={(ids, decision) => { const g = guardiaHorarioRef.current; return g ? g.resolverIncidencias(ids, decision) : Promise.resolve({ ok: false, motivo: 'sin_guardia' }); }}
+      onReabrirResolucion={(id) => { const g = guardiaHorarioRef.current; return g ? g.reabrirResolucion(id) : Promise.resolve({ ok: false, motivo: 'sin_guardia' }); }}
+      /* 🚨 AS F1 — escribir una clase puede tocar DOS almacenes: el horario
+         y el catálogo compartido de asignaturas, cuando Josué escribe una
+         que todavía no existía. Se guardan en **la misma llamada**: dos
+         `snapshotAndSave` seguidos parten del mismo estado del cierre y el
+         segundo borra lo que acaba de escribir el primero (E3 F26). */
+      /* 🛡 E1-R · R3 — y con una asignatura nueva, en UNA operación protegida: sin ella, una clase podía
+         guardarse apuntando a una asignatura que no llegó (el «Caso 4»). */
+      onCambiarConAsignatura={(nuevo, asignaturaNueva) => (asignaturaNueva
+        ? guardarOperacionProtegida({
+          tipo: 'editar_horario', horario: nuevo,
+          estudiosDespues: { ...estudios, asignaturas: [...(estudios.asignaturas || []), asignaturaNueva] },
+          asunto: { asignaturaId: asignaturaNueva.id, nombre: asignaturaNueva.nombre || null, accion: 'crear' },
+        })
+        : snapshotAndSave({ horarioTop: nuevo }))}
+      {...extra}
+    />
+  );
+
+  const renderModulo = (id, nav = null) => {
     switch (id) {
       case 'hoy':
         return (
@@ -3679,47 +3790,25 @@ export default function App() {
         );
 
       case 'horario':
+        /* 🗂 Horarios · Fase 3 — el acceso directo a Mis horarios (`docs/20` §2.2). Dentro de Organización, por la
+           agrupadora (`nav.abrir`); desde un enlace directo, por la pila de siempre. */
+        return vistaHorario({ onIrAMisHorarios: () => (nav ? nav.abrir('mis_horarios') : setTab('mis_horarios')) });
+      case 'mis_horarios':
+        /* 🗂 Horarios · Fase 3 — «Mis horarios» (`docs/20` §7). «Editar» abre `vistaHorario`, o sea el MISMO editor
+           con las MISMAS props que «Horario» (una sola definición), sobre ese horario.
+           🛡 Paso 4 — Activar, Desactivar, Archivar, Recuperar y Duplicar se guardan por el MISMO camino que cada cambio
+           del editor (`onCambiar` de `vistaHorario`): `snapshotAndSave({ horarioTop })` → el escritor protegido (DEP-35),
+           con su paso de Deshacer y su rechazo en solo lectura. Ningún camino nuevo de escritura. */
         return (
-          <HorarioView
-            horarioTop={horarioTop}
-            soloLectura={horarioSoloLectura}
-            horarioCrudo={horarioCrudo}
-            cargaFallida={cargaFallida('horarioTop')}
-            guardia={guardiaHorario}
-            onReintentarGuardia={() => { const g = guardiaHorarioRef.current; if (g) g.reintentar(); }}
-            onEvaluarGuardia={(params) => { const g = guardiaHorarioRef.current; return g ? g.evaluar(params) : Promise.resolve(null); }}
+          <MisHorariosView
+            horarioTop={horarioTop} hoy={todayISO()} accent={accent} soloLectura={horarioSoloLectura}
+            editor={(horarioId) => vistaHorario({ editarHorarioId: horarioId }, horarioId)}
+            onIrAAgenda={() => (nav ? nav.abrir('horario') : setTab('horario'))}
+            onCambiar={(nuevo) => snapshotAndSave({ horarioTop: nuevo })}
             asignaturas={estudios.asignaturas || []}
-            estudios={estudios} productividad={productividad} calendario={calendario}
-            notificaciones={notificaciones}
-            onCompletarTarea={toggleTarea}
-            onReprogramarTarea={(id, fecha) => snapshotAndSave({
-              productividad: { ...productividad, tareas: productividad.tareas.map((t) => (t.id === id ? { ...t, fecha } : t)) },
-            })}
-            accent={accent}
-            onCambiar={(nuevo, opciones) => snapshotAndSave({ horarioTop: nuevo }, opciones)}
-            onCrearHorario={(nuevo) => snapshotAndSave({ horarioTop: nuevo })}
-            /* 🛡 E1 — el conflicto de edición (D2) y la entrega corta (D1). */
             escritor={escritorHorario}
-            cambiosApartados={servicioCambiosApartados}
-            onVerLoDeAhora={() => { const w = escritorHorarioRef.current; if (w) w.verLoDeAhora(); }}
-            onDescartarMiCambio={() => { const w = escritorHorarioRef.current; return w ? w.descartarMiCambio({ confirmado: true }) : Promise.resolve({ ok: false }); }}
-            onRetirarAparato={(aparato, motivo) => { const g = guardiaHorarioRef.current; return g ? g.retirarAparato(aparato, motivo) : Promise.resolve({ ok: false, motivo: 'sin_guardia' }); }}
-            onResolverIncidencias={(ids, decision) => { const g = guardiaHorarioRef.current; return g ? g.resolverIncidencias(ids, decision) : Promise.resolve({ ok: false, motivo: 'sin_guardia' }); }}
-            onReabrirResolucion={(id) => { const g = guardiaHorarioRef.current; return g ? g.reabrirResolucion(id) : Promise.resolve({ ok: false, motivo: 'sin_guardia' }); }}
-            /* 🚨 AS F1 — escribir una clase puede tocar DOS almacenes: el horario
-               y el catálogo compartido de asignaturas, cuando Josué escribe una
-               que todavía no existía. Se guardan en **la misma llamada**: dos
-               `snapshotAndSave` seguidos parten del mismo estado del cierre y el
-               segundo borra lo que acaba de escribir el primero (E3 F26). */
-            /* 🛡 E1-R · R3 — y con una asignatura nueva, en UNA operación protegida: sin ella, una clase podía
-               guardarse apuntando a una asignatura que no llegó (el «Caso 4»). */
-            onCambiarConAsignatura={(nuevo, asignaturaNueva) => (asignaturaNueva
-              ? guardarOperacionProtegida({
-                tipo: 'editar_horario', horario: nuevo,
-                estudiosDespues: { ...estudios, asignaturas: [...(estudios.asignaturas || []), asignaturaNueva] },
-                asunto: { asignaturaId: asignaturaNueva.id, nombre: asignaturaNueva.nombre || null, accion: 'crear' },
-              })
-              : snapshotAndSave({ horarioTop: nuevo }))}
+            /* 🕰 Paso 8 — las versiones: el historial que ya existía; el horario recuperado, por el mismo `onCambiar`. */
+            historial={historialDeVersiones()}
           />
         );
       case 'negocio':
@@ -4084,6 +4173,9 @@ export default function App() {
           grupo={grupo}
           panelDe={renderModulo}
           protegerPanel={protegerPanel}
+          /* 🗂 Horarios · Fase 3 — la línea de «Mis horarios» en Organización («2 activos», `docs/20` §2.1). Las
+             demás plaquitas siguen con su descripción. */
+          lineas={grupo.id === 'organizacion' ? { mis_horarios: lineaDeMisHorarios(horarioTop, todayISO()) } : {}}
           ocultos={personalizacion.ocultos}
           accent={accent}
         />

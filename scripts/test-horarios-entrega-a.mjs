@@ -183,7 +183,10 @@ console.log('\n── 6 · La guardia, cableada en App.jsx ──');
   ok(!/patch\.horarioTop && horarioSoloLecturaRef/.test(app), 'Ya no decide por si el valor de patch.horarioTop es verdadero');
   ok(/if \(horarioSoloLecturaRef\.current\) delete snapshot\.horarioTop;/.test(app), 'En solo lectura, el paso de Deshacer no lleva el horario');
   /* 🔓 E1 — se da la vuelta: Deshacer guarda el horario por su escritor protegido, y solo si ese paso lo cambió. */
-  ok(/const tocaHorario = !horarioSoloLecturaRef\.current && !!ultimoPaso\.horarioTop/.test(app) && /if \(tocaHorario\) \{ setHorarioTop\(last\.horarioTop\); guardarHorario\(last\.horarioTop\); \}/.test(app),
+  /* 🔄 Deshacer con N-1 (2026-11-30) — Deshacer ya no escribe la foto del paso a ciegas: escribe lo que decide
+     `planDeshacerHorario` a partir de ella (la foto tal cual si todo pasa N-1, o solo las partes que pasan). Lo vigilado
+     sigue: por el escritor protegido y solo si el paso tocó el horario (no en solo lectura). */
+  ok(/const tocaHorario = !horarioSoloLecturaRef\.current && !!ultimoPaso\.horarioTop/.test(app) && (/if \(tocaHorario\) \{ const h = planHorario\.estado; setHorarioTop\(h\); guardarHorario\(h\); \}/.test(app) && /planDeshacerHorario\(horarioTop, ultimoPaso\.horarioTop,/.test(app)),
     'Deshacer no escribe el horario en solo lectura, ni lo restaura vacío desde un paso que no lo lleva');
   ok(!/last\.horarioTop \|\| DEFAULT_HORARIO_TOP/.test(app), 'Deshacer ya no escribe un horario vacío por defecto');
   /* 🔓 E1-R · R3 · H-13 — se da la vuelta, no se borra. Antes, en solo lectura, la asignatura se borraba y sus clases se
@@ -343,7 +346,9 @@ console.log('\n── 10 · Solo lectura de verdad: lo que el diagnóstico y el 
   const usos = vista.match(/<DiagnosticoHorariosEntrada[^>]*>/g) || [];
   eq(usos.length, 2, 'HorarioView pinta el panel en sus dos ramas (con horario y sin ninguno)');
   ok(usos.every((u) => !/onCambiar|onCrear/.test(u)), 'Y no le pasa ninguna función que escriba');
-  ok(/\{!soloLectura && \(\s*<button onClick=\{\(\) => setEdicion/.test(vista), 'En solo lectura no se ofrece «Editar horario»');
+  /* 🔄 Horarios F3 · paso 8 — el botón también lleva a la Semana al entrar a editar (donde está el editor); sigue sin
+     pintarse en solo lectura. */
+  ok(/\{!soloLectura && \(\s*<button onClick=\{\(\) => \{ if \(!edicion\) setVista\('semana'\); setEdicion\(!edicion\); \}\}/.test(vista), 'En solo lectura no se ofrece «Editar horario»');
   ok(/\{!soloLectura && <PrimaryButton[^>]*onClick=\{\(\) => setCreando\(true\)\}/.test(vista), 'En solo lectura no se ofrece crear un horario');
   ok(/AvisoSoloLecturaHorario motivo=\{soloLectura\}/.test(vista), 'El aviso de solo lectura está en la pantalla');
   const texto = leer('src/components/diagnosticoHorarioPanel.jsx');

@@ -43,7 +43,8 @@ export const ARBOL_DIST = {
   dentroDe: {
     // 🎂 2026-10-18 — Josué pidió la cuarta: Cumpleaños, al mismo nivel que las otras tres.
     mente: ['fe', 'relacion', 'bienestar', 'cumpleanos'],
-    organizacion: ['tareas', 'calendario', 'horario'],
+    // 🗂 Horarios · Fase 3 (`docs/20` §2.1, 2026-11-29): «Mis horarios», la segunda línea de Horarios.
+    organizacion: ['tareas', 'calendario', 'horario', 'mis_horarios'],
     numeros: ['estadisticas', 'predicciones', 'logros'],
     productividad: ['rachas'],
   },

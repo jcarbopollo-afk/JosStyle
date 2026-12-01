@@ -33,22 +33,26 @@
 /* 🛡 E1-R · R3 — el motivo y las frases de Horarios sin el protocolo del servidor. */
 import { MOTIVO_PROTOCOLO_HORARIO, TEXTOS_PROTOCOLO } from '../lib/escritorOperaciones';
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar, Plus, ChevronLeft, ChevronRight, ArrowLeft, Trash2, Copy,
   Pencil, Eye, EyeOff, AlertTriangle, Check, MoveRight, X, GripVertical, Star,
 } from 'lucide-react';
-import { LatidoAlMarcar } from '../components/motion';
+import { LatidoAlMarcar, CambioDeContenido } from '../components/motion';
+import { CambiarFecha } from '../components/quickAdd';
+import { lineaDeTiempoDelDia } from '../lib/lineaDeTiempoDia';
+import { semanaDeLaAgenda } from '../lib/semanaHorario';
 import { COLORS } from '../tokens';
 import { hexToRgba, todayISO, addDays } from '../lib/helpers';
 import { Card, SectionTitle, Field, TextInput, Select, PrimaryButton, GhostBtn, ListRow } from '../components/ui';
-import { TIPOS_HORARIO, DIAS_SEMANA, diaDeFecha, duracionMinutos, normalizarHora } from '../lib/horario';
+import { TIPOS_HORARIO, DIAS_SEMANA, diaDeFecha, duracionMinutos, normalizarHora, normalizarHorarioTop } from '../lib/horario';
 import {
-  PLANTILLAS_HORARIO, crearDesdePlantilla, columnasDe, filasDe,
+  PLANTILLAS_HORARIO, columnasDe, filasDe,
   contarEnColumna, contarEnFila, anadirColumna, editarColumna, alternarColumna, moverColumna,
   anadirFila, editarFila, eliminarFila,
   crearBloqueRapido, sugerencias, describirConflicto,
   ALCANCES, editarBloque, moverBloque, duplicarBloque, eliminarBloque,
-  duplicarDia, vaciarDia, VISTAS_HORARIO, rejillaSemana, vistaDia, vistaAgenda,
+  duplicarDia, vaciarDia, VISTAS_HORARIO, rejillaSemana, vistaAgenda,
   resumenEditor, PALETA_ACTIVIDADES,
 } from '../lib/horarioEditor';
 // Entrega 3 · F5 — la separación entre planificación y mis horarios, y el
@@ -56,11 +60,14 @@ import {
 import {
   seccionHorario, impactoEliminarHorario, eliminarDeVerdad, VACIO_HORARIOS,
 } from '../lib/misHorarios';
+// 🗂 Horarios F3 · paso 4 — recuperar del archivo lo deja DESACTIVADO (docs/20 §7.3, C-92 punto 5).
+import { aplicarAccionDeGestion, crearHorarioNuevo, textoDeHecho } from '../lib/gestionHorarios';
+import { comprobarCambio, TEXTOS_CAMBIO } from '../lib/activarHorario';
 import {
   DENSIDADES, densidad, leerVisual, guardarVisual,
   cicloDe, guardarCiclo, semanaDelCiclo, gruposDe,
   INTERVALOS, generarFranjas, impactoRegenerarFranjas, regenerarFranjas,
-  duplicarHorario, archivarHorario, horariosActivos, horariosArchivados,
+  archivarHorario, horariosActivos, horariosArchivados,
   buscarEnHorario, resumenEstructura, describirProblema,
 } from '../lib/horarioEstructura';
 import {
@@ -100,9 +107,12 @@ const fechaCorta = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
    CREAR UN HORARIO (apartados 2 y 3)
    ===========================================================================
    *"Al pulsarla aparecerá una configuración inicial extremadamente sencilla."*
-   Tres campos y una plantilla. Todo lo demás se cambia después. */
-function CrearHorario({ accent, onCrear, onCancelar }) {
+   Tres campos y una plantilla. Todo lo demás se cambia después.
+   🗂 Horarios F3 · paso 5 — se exporta para que «Mis horarios» use ESTE formulario (no uno segundo). Aquí no cambia. */
+export function CrearHorario({ accent, onCrear, onCancelar }) {
   const [nombre, setNombre] = useState('');
+  /* B-2 — si no se ha podido crear (solo lectura, datos), se dice aquí y el formulario sigue abierto. */
+  const [error, setError] = useState('');
   const [tipo, setTipo] = useState('escolar');
   const [plantillaId, setPlantillaId] = useState('colegio');
 
@@ -125,8 +135,9 @@ function CrearHorario({ accent, onCrear, onCancelar }) {
       <p className="text-[11px] mb-3" style={{ color: COLORS.textMuted }}>
         Es solo un punto de partida: los días y las horas se cambian después.
       </p>
+      {error && <p className="text-xs mb-2" role="alert" style={{ color: COLORS.negative }}>{error}</p>}
       <div className="flex gap-2">
-        <PrimaryButton accent={accent} onClick={() => onCrear({ nombre, tipo, plantillaId })}>Crear</PrimaryButton>
+        <PrimaryButton accent={accent} onClick={() => { const r = onCrear({ nombre, tipo, plantillaId }); setError(r && r.error ? r.error : ''); }}>Crear</PrimaryButton>
         <div style={{ width: 110, flexShrink: 0 }}>
           <GhostBtn onClick={onCancelar}>Cancelar</GhostBtn>
         </div>
@@ -280,8 +291,8 @@ function NuevoBloque({ estado, columna, fila, accent, asignaturas, onCrear, onCe
 
   const sugeridas = useMemo(() => sugerencias(estado, texto, { asignaturas }), [estado, texto, asignaturas]);
 
-  const crear = (nombre, forzar = false) => {
-    const r = onCrear(nombre || texto, forzar);
+  const crear = (nombre) => {
+    const r = onCrear(nombre || texto);
     if (r?.error) { setError(r.error); setConflicto(r.conflictos ? describirConflicto(estado, r.conflictos, { asignaturas }) : null); return; }
     onCerrar();
   };
@@ -325,10 +336,9 @@ function NuevoBloque({ estado, columna, fila, accent, asignaturas, onCrear, onCe
               Ya está {c.titulo} de {c.inicio} a {c.fin}.
             </p>
           ))}
-          {/* Apartado 28: se puede forzar, pero hay que pedirlo. */}
-          <button onClick={() => crear(texto, true)} className="text-[11px] font-semibold mt-1" style={{ color: accent }}>
-            Ponerlo igualmente
-          </button>
+          {/* 🛡 B-1 (2026-11-30) — ya no hay «Ponerlo igualmente»: una coincidencia nueva se bloquea sin forma de
+              saltarla (`docs/20` §10.1, C-92 punto 7). Para guardarlo, se cambia la hora o el día. */}
+          <p className="text-[11px] mt-1" style={{ color: COLORS.textMuted }}>Para guardarlo, cambia la hora o el día, o revisa la otra actividad.</p>
         </div>
       )}
 
@@ -474,6 +484,7 @@ function MenuColumna({ columna, estado, horarioId, columnas, accent, onMover, on
   const [confirmando, setConfirmando] = useState(null);
   const [destino, setDestino] = useState(columnas.find((c) => c.id !== columna.id)?.id || '');
   const [aviso, setAviso] = useState('');
+  const [sustituible, setSustituible] = useState(true);
   const n = contarEnColumna(estado, columna.id);
 
   return (
@@ -505,18 +516,26 @@ function MenuColumna({ columna, estado, horarioId, columnas, accent, onMover, on
           <div className="flex gap-2">
             <PrimaryButton accent={accent} onClick={() => {
               const r = onDuplicarDia(columna.id, destino, false);
-              if (r?.error) { setAviso(r.error); return; }
+              /* B-1 — «Sustituir lo que hay» solo si lo que lo impide es que ese día ya tiene clases; una coincidencia
+                 con otra actividad no se sustituye: se dice y no se guarda. */
+              if (r?.error) { setAviso(r.error); setSustituible(!r.coincidencia); return; }
               setConfirmando(null); onCerrar();
             }}>Copiar</PrimaryButton>
             <div style={{ width: 110, flexShrink: 0 }}><GhostBtn onClick={() => { setConfirmando(null); setAviso(''); }}>Cancelar</GhostBtn></div>
           </div>
           {aviso && (
             <div className="mt-2">
-              <p className="text-xs" style={{ color: COLORS.negative }}>{aviso}</p>
-              <button onClick={() => { onDuplicarDia(columna.id, destino, true); setConfirmando(null); onCerrar(); }}
-                className="text-[11px] font-semibold mt-1" style={{ color: accent }}>
-                Sustituir lo que hay
-              </button>
+              <p className="text-xs" role="alert" style={{ color: COLORS.negative }}>{aviso}</p>
+              {sustituible && (
+                <button onClick={() => {
+                  const r = onDuplicarDia(columna.id, destino, true);
+                  if (r?.error) { setAviso(r.error); setSustituible(false); return; }
+                  setConfirmando(null); onCerrar();
+                }}
+                  className="text-[11px] font-semibold mt-1" style={{ color: accent }}>
+                  Sustituir lo que hay
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -743,11 +762,13 @@ function PanelAvisos({ centro, accent, onLeer, onArchivar, onTodosLeidos, onPosp
 
    ⚠️ **Y no castiga** (apartado 19): si el plan hay que rehacerlo, se dice que
    *"necesita reajustarse"*, nunca que se ha fallado. */
-function PanelPlan({ estado, examenes, accent, hoy, asignaturas, sobrecarga, onAplicar }) {
+function PanelPlan({ estado, examenes, accent, hoy, asignaturas, sobrecarga, onAplicar, destino = '' }) {
   const [examenId, setExamenId] = useState(examenes[0]?.id || '');
   const [alternativo, setAlternativo] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [hecho, setHecho] = useState('');
+  /* B-1 — si el plan coincidiría con algo, no se pone ninguna sesión y se dice con qué. */
+  const [fallo, setFallo] = useState('');
 
   const examen = examenes.find((x) => x.id === examenId) || null;
   const opciones = useMemo(() => ({
@@ -818,13 +839,15 @@ function PanelPlan({ estado, examenes, accent, hoy, asignaturas, sobrecarga, onA
                 confirmando ? (
                   <div className="rounded-xl p-2 mt-2" style={{ background: COLORS.surface2 }}>
                     <p className="text-[11px] mb-2" style={{ color: COLORS.text }}>
-                      Se van a crear {plan.sesiones.length} {plural(plan.sesiones.length, 'sesión', 'sesiones')} en tu horario.
+                      {/* 🗂 Paso 9 — dice EN QUÉ horario: con varios, el selector («Horario que editas») ya no está a la vista. */}
+                      Se van a crear {plan.sesiones.length} {plural(plan.sesiones.length, 'sesión', 'sesiones')} en tu horario{destino ? ` «${destino}»` : ''}.
                       Puedes cambiarlas o borrarlas después como cualquier otra clase.
                     </p>
                     <div className="flex gap-2">
                       <PrimaryButton accent={accent} onClick={() => {
                         const r = onAplicar(plan.sesiones);
                         setConfirmando(false);
+                        setFallo(r?.error || '');
                         setHecho(r?.error ? '' : `Listo: ${plan.sesiones.length} ${plural(plan.sesiones.length, 'sesión añadida', 'sesiones añadidas')}.`);
                       }}>
                         Ponlo en mi horario
@@ -839,6 +862,7 @@ function PanelPlan({ estado, examenes, accent, hoy, asignaturas, sobrecarga, onA
                 )
               )}
               {hecho && <p className="text-[11px] mt-2" style={{ color: accent }}>{hecho}</p>}
+              {fallo && <p className="text-xs mt-2" role="alert" data-plan-fallo style={{ color: COLORS.negative }}>{fallo}</p>}
             </>
           )}
         </>
@@ -1301,7 +1325,7 @@ export function HoyView({
         <PanelPlan
           estado={planificador.estado} examenes={planificador.examenes} accent={accent}
           hoy={planificador.hoy} asignaturas={planificador.asignaturas}
-          sobrecarga={planificador.sobrecarga} onAplicar={planificador.aplicar}
+          sobrecarga={planificador.sobrecarga} onAplicar={planificador.aplicar} destino={planificador.destino}
         />
       )}
 
@@ -1820,11 +1844,16 @@ export function PanelAvanzado({ estado, horario, accent, asignaturas, visual, ho
                   {' '}{revisionImportar.cuenta.bloques} {plural(revisionImportar.cuenta.bloques, 'clase', 'clases')}.
                 </p>
                 <p className="text-[10px] mt-1 mb-2" style={{ color: COLORS.textMuted }}>
-                  Se añadirá a lo que ya tienes. Si pegas lo mismo dos veces no se duplica nada.
+                  Se añadirá a lo que ya tienes, desactivado. Si pegas lo mismo dos veces no se duplica nada.
                 </p>
                 <PrimaryButton accent={accent} onClick={() => {
+                  /* B-3 — lo pegado entra desactivado (`importarHorario`), y lo que se suma a un horario que ya está en la
+                     agenda pasa por el embudo (B-1): si coincidiría con algo, no se pega nada. */
                   const r = importarHorario(estado, JSON.parse(pegado));
-                  if (!r.error) { onCambiar(r.estado); setPegado(''); setAviso({ importado: true }); }
+                  if (r.error) { setAviso({ fallo: r.error }); return; }
+                  const g = onCambiar(r.estado);
+                  if (g && g.error) { setAviso({ fallo: g.error }); return; }
+                  setPegado(''); setAviso({ importado: true });
                 }}>
                   Añadirlo a mi horario
                 </PrimaryButton>
@@ -1833,7 +1862,8 @@ export function PanelAvanzado({ estado, horario, accent, asignaturas, visual, ho
               <p className="text-[11px] mb-2" style={{ color: COLORS.negative }}>{revisionImportar.error}</p>
             )
           )}
-          {aviso?.importado && <p className="text-[11px]" style={{ color: accent }}>Añadido.</p>}
+          {aviso?.importado && <p className="text-[11px]" style={{ color: accent }}>Añadido, desactivado: actívalo desde Mis horarios para que salga en tu agenda.</p>}
+          {aviso?.fallo && <p className="text-xs" role="alert" data-pegar-fallo style={{ color: COLORS.negative }}>{aviso.fallo}</p>}
         </>
       )}
 
@@ -1855,11 +1885,15 @@ export function PanelAvanzado({ estado, horario, accent, asignaturas, visual, ho
               ⚠️ **NO sustituye a Archivar**: el enunciado lo prohíbe expresamente,
               son dos acciones distintas y las dos siguen. */}
           <div className="flex flex-wrap gap-1.5 mt-2">
+            {/* 🛡 B-4 (2026-11-30) — la MISMA acción que «Duplicar» de Mis horarios (`aplicarAccionDeGestion`): una copia
+                independiente y DESACTIVADA (C-92 punto 4). Antes `duplicarHorario` la dejaba archivada (GE F2). */}
             <Accion icono={Copy} label="Duplicar para otro curso"
-              onClick={() => onResultado(duplicarHorario(estado, horario.id, { nombre: `${horario.nombre} (copia)`, hoy }))} />
+              onClick={() => { const r = aplicarAccionDeGestion(estado, horario.id, 'duplicar', { hoy }); if (r.aplicado) { const g = onCambiar(r.estado); setAviso(g && g.error ? { fallo: g.error } : { duplicado: textoDeHecho('duplicar', '', { copia: r.horario.nombre }) }); } else setAviso({ fallo: r.texto }); }} />
             <Accion icono={EyeOff} label="Archivar" onClick={() => setConfirmando('archivar')} />
             <Accion icono={Trash2} label="Eliminar" tono={COLORS.negative} onClick={() => setConfirmando('eliminar')} />
           </div>
+          {aviso?.duplicado && <p className="text-xs mt-2" role="status" data-duplicado style={{ color: accent }}>{aviso.duplicado} Actívalo desde Mis horarios cuando quieras que salga en tu agenda.</p>}
+          {abierto === 'horario' && aviso?.fallo && <p className="text-xs mt-2" role="alert" style={{ color: COLORS.negative }}>{aviso.fallo}</p>}
           {confirmando === 'archivar' && (
             <div className="rounded-xl p-2 mt-2" style={{ background: COLORS.surface2 }}>
               <p className="text-[11px] mb-2" style={{ color: COLORS.text }}>
@@ -1908,15 +1942,20 @@ export function PanelAvanzado({ estado, horario, accent, asignaturas, visual, ho
               <p className="text-[10px] font-bold uppercase tracking-wide mt-3 mb-1" style={{ color: COLORS.textMuted }}>
                 Archivados
               </p>
+              {/* 🗂 Horarios F3 · paso 4 — «Restaurar» lo devuelve DESACTIVADO, nunca activo (docs/20 §7.3, C-92 punto 5):
+                  se activa después desde Mis horarios, con su comprobación de coincidencias. */}
+              <p className="text-[11px] mb-1" style={{ color: COLORS.textMuted }}>
+                Al restaurarlo vuelve desactivado: se activa desde Mis horarios.
+              </p>
               {archivados.map((h, i) => (
                 <div key={h.id} className="py-1.5" style={{ borderBottom: i === archivados.length - 1 ? 'none' : `1px solid ${COLORS.border}` }}>
                   <div className="flex items-center gap-2">
                     <span className="text-xs flex-1 truncate" style={{ color: COLORS.text }}>{h.nombre}</span>
-                    <button onClick={() => onCambiar(archivarHorario(estado, h.id, false))}
+                    <button onClick={() => { const r = aplicarAccionDeGestion(estado, h.id, 'recuperar', { hoy }); if (r.aplicado) onCambiar(r.estado); }}
                       className="text-[10px] font-semibold p-1.5 -m-1.5" style={{ color: accent }}>
                       Restaurar
                     </button>
-                    <button onClick={() => onResultado(duplicarHorario(estado, h.id, { nombre: `${h.nombre} (copia)`, hoy }))}
+                    <button onClick={() => { const r = aplicarAccionDeGestion(estado, h.id, 'duplicar', { hoy }); if (r.aplicado) { const g = onCambiar(r.estado); setAviso(g && g.error ? { fallo: g.error } : { duplicado: textoDeHecho('duplicar', '', { copia: r.horario.nombre }) }); } else setAviso({ fallo: r.texto }); }}
                       className="text-[10px] font-semibold p-1.5 -m-1.5" style={{ color: COLORS.textMuted }}>
                       Duplicar
                     </button>
@@ -1954,8 +1993,404 @@ export function PanelAvanzado({ estado, horario, accent, asignaturas, visual, ho
   );
 }
 
+/* ===========================================================================
+   🗂 HORARIOS · FASE 3 · PASO 6 — LA VISTA DÍA (`docs/20` §3, §5.1–§5.3 y §12.3)
+   ===========================================================================
+   Pinta lo que compone `lineaDeTiempoDelDia` (`src/lib/lineaDeTiempoDia.js`), que sale de `resolverDia`: aquí no se
+   decide qué sale ni se calcula nada del horario, solo se coloca. **No escribe nada**: cambiar de día, ir a hoy o
+   elegir otra fecha solo cambian la fecha que se mira (`onCambiarFecha`). Tocar una actividad abre el detalle de
+   siempre (`PanelBloque`), como antes. Lo que `docs/20` deja para más adelante (añadir desde la agenda, quitar un día
+   libre, el `⋯` con lo de Hoy, el gesto de deslizar) no se pinta: ni un control decorativo (regla 8). */
+function TarjetaActividadDia({ ev, accent, onAbrir }) {
+  const color = ev.color || accent;
+  const alto = ev.alto;
+  const ancho = 100 / (ev.carriles || 1);
+  const comun = {
+    'data-horario-dia-actividad': ev.titulo,
+    'aria-label': ev.etiqueta,
+    className: `absolute rounded-lg text-left overflow-hidden ${alto < 44 ? 'toque-44' : ''}`,
+    style: {
+      top: ev.top,
+      height: alto,
+      left: `calc(${ancho * ev.carril}% + 2px)`,
+      width: `calc(${ancho}% - 4px)`,
+      background: hexToRgba(color, 0.16),
+      borderLeft: `3px solid ${color}`,
+      /* `docs/20` §15.1 — la coincidencia no es solo color: un contorno discontinuo. */
+      outline: ev.coincide ? `2px dashed ${COLORS.text}` : undefined,
+      outlineOffset: ev.coincide ? -2 : undefined,
+      padding: alto >= 32 ? '4px 6px' : '0 6px',
+    },
+  };
+  const contenido = (
+    <>
+      <span className="flex items-center gap-1 min-w-0">
+        <span className="text-xs font-semibold leading-4 truncate flex-1" style={{ color: COLORS.text }}>{ev.titulo}</span>
+        {ev.coincide && (
+          <span className="inline-flex items-center gap-0.5 rounded-md px-1 text-xs leading-4 flex-shrink-0"
+            style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text }}>
+            <AlertTriangle size={11} aria-hidden="true" style={{ color: COLORS.warning }} />
+            {ev.carriles === 1 && alto >= 32 ? 'Coincide' : null}
+          </span>
+        )}
+        {ev.chapa && (
+          <span data-horario-chapa={ev.chapa.nombre} aria-hidden="true"
+            className="inline-flex items-center gap-1 rounded-md px-1 text-xs leading-4 font-semibold flex-shrink-0"
+            style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text }}>
+            <span className="inline-block rounded-full" style={{ width: 6, height: 6, background: ev.chapa.color || COLORS.textMuted }} />
+            {ev.chapa.icono || ev.chapa.iniciales}
+          </span>
+        )}
+      </span>
+      {alto >= 32 && (
+        <span className="block text-xs leading-4 truncate" style={{ color: COLORS.textMuted }}>
+          {ev.fin ? `${ev.inicio}–${ev.fin}` : ev.inicio}{ev.ubicacion ? ` · ${ev.ubicacion}` : ''}
+        </span>
+      )}
+      {alto >= 48 && ev.origen !== 'horario' && (
+        <span className="flex items-center gap-1 text-xs leading-4" style={{ color: COLORS.text }}>
+          <Pencil size={10} aria-hidden="true" /> {ev.origen === 'anadido' ? 'Añadido este día' : 'Cambiado este día'}
+        </span>
+      )}
+    </>
+  );
+  /* Lo añadido a mano un día no tiene bloque: no hay detalle que abrir (como antes). */
+  return ev.bloqueId
+    ? <button type="button" onClick={() => onAbrir(ev)} {...comun}>{contenido}</button>
+    : <div role="group" {...comun}>{contenido}</div>;
+}
+
+export function VistaDiaHorario({ linea, accent, onCambiarFecha, onAbrir }) {
+  const [eligiendo, setEligiendo] = useState(false);
+  if (!linea) return null;
+  const { titulo } = linea;
+  const fechaTexto = titulo.etiqueta ? `${titulo.etiqueta} · ${titulo.texto}` : titulo.texto;
+  const sinHorario = linea.horariosDelDia.length === 0;
+  const flecha = { background: COLORS.surface2 };
+  return (
+    <div className="space-y-3" data-horario-dia={linea.fecha}>
+      {/* §3 — ‹ › de 44 px, la fecha que se mira y «Hoy» solo fuera de hoy (§2.2: un botón que no hace nada sería decorativo). */}
+      <Card style={{ padding: '0.85rem 1.1rem' }}>
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={() => onCambiarFecha(addDays(linea.fecha, -1))} aria-label="Día anterior"
+            className="p-2 rounded-full toque-44 flex-shrink-0" style={flecha}>
+            <ChevronLeft size={16} aria-hidden="true" style={{ color: COLORS.text }} />
+          </button>
+          <div className="text-center min-w-0">
+            <button type="button" onClick={() => setEligiendo(true)} aria-label={`${fechaTexto}. Elegir otra fecha`}
+              data-horario-dia-fecha className="text-sm font-bold truncate max-w-full toque-44" style={{ color: COLORS.text }}>
+              {fechaTexto}
+            </button>
+            {!titulo.esHoy && (
+              <button type="button" onClick={() => onCambiarFecha(linea.hoy)} aria-label="Volver a hoy"
+                className="block mx-auto text-xs font-semibold mt-0.5 toque-44" style={{ color: accent }}>
+                Hoy
+              </button>
+            )}
+          </div>
+          <button type="button" onClick={() => onCambiarFecha(addDays(linea.fecha, 1))} aria-label="Día siguiente"
+            className="p-2 rounded-full toque-44 flex-shrink-0" style={flecha}>
+            <ChevronRight size={16} aria-hidden="true" style={{ color: COLORS.text }} />
+          </button>
+        </div>
+      </Card>
+      {eligiendo && (
+        <CambiarFecha elemento={{ titulo: 'Ver otro día' }} valor={linea.fecha} accent={accent}
+          onCerrar={() => setEligiendo(false)}
+          onGuardar={(f) => { setEligiendo(false); if (f) onCambiarFecha(f); }} />
+      )}
+
+      {/* MS F2 — al cambiar de día, un fundido del contenido, sin rehacer la página. */}
+      <CambioDeContenido clave={linea.fecha} className="space-y-3">
+        {/* §5.1 — «Ahora» y «Después», solo hoy y solo si hay algo. */}
+        {linea.esHoy && (linea.ahora || linea.despues) && (
+          <Card style={{ padding: '0.75rem 1.1rem' }}>
+            <div data-horario-dia-ahora className="space-y-1">
+              {linea.ahora && (
+                <p className="text-xs" style={{ color: COLORS.text }}>
+                  <span className="font-bold uppercase mr-1.5" style={{ color: accent }}>Ahora</span>
+                  {linea.ahora.titulo} · hasta {linea.ahora.fin}
+                </p>
+              )}
+              {linea.despues && (
+                <p className="text-xs" style={{ color: COLORS.text }}>
+                  <span className="font-bold uppercase mr-1.5" style={{ color: COLORS.textMuted }}>Después</span>
+                  {linea.despues.titulo} · {linea.despues.inicio} (en {describirMinutos(linea.despues.minutosPara)})
+                </p>
+              )}
+            </div>
+          </Card>
+        )}
+
+        {/* §5.2 — un día libre se dice, no se confunde con un día vacío. */}
+        {linea.diasLibres.length > 0 && (
+          <Card style={{ padding: '0.75rem 1.1rem' }}>
+            <p data-horario-dia-libre className="text-xs font-semibold" style={{ color: COLORS.text }}>
+              Día libre · {linea.diasLibres.join(' · ')}
+            </p>
+          </Card>
+        )}
+
+        {/* §12.3 — un día sin nada no dibuja una línea de tiempo vacía. */}
+        {linea.vacio && linea.diasLibres.length === 0 && (
+          <Card style={{ padding: '0.85rem 1.1rem' }}>
+            <p data-horario-dia-vacio className="text-xs text-center" style={{ color: COLORS.textMuted }}>
+              {sinHorario ? 'Ningún horario activo cuenta este día.' : 'Nada en tu horario este día.'}
+            </p>
+          </Card>
+        )}
+
+        {linea.tramos.length > 0 && (
+          <Card style={{ padding: '0.85rem 0.9rem' }}>
+            <div data-horario-dia-linea>
+              {linea.tramos.map((t) => (t.tipo === 'hueco' ? (
+                <p key={`h-${t.desde}`} data-horario-dia-hueco className="text-xs py-2 flex items-center gap-2" style={{ color: COLORS.textMuted }}>
+                  <span style={{ width: 40 }} className="text-right">{t.desde}</span>
+                  <span>· libre hasta {t.hasta}</span>
+                  {t.ahora && <span className="font-semibold" style={{ color: accent }}>· ahora</span>}
+                </p>
+              ) : (
+                <div key={`t-${t.desde}`} className="relative" style={{ height: t.alto }}>
+                  {[...new Map(t.eventos.map((ev) => [ev.inicio, ev.top])).entries()].map(([hora, top]) => (
+                    <span key={hora} aria-hidden="true" className="absolute left-0 text-xs leading-4 text-right" style={{ top, width: 40, color: COLORS.textMuted }}>{hora}</span>
+                  ))}
+                  <div className="absolute top-0 bottom-0" style={{ left: 48, right: 0 }}>
+                    {t.eventos.map((ev, i) => (
+                      <TarjetaActividadDia key={`${ev.bloqueId || 'anadido'}-${ev.inicio}-${i}`} ev={ev} accent={accent} onAbrir={onAbrir} />
+                    ))}
+                  </div>
+                  {/* §5.2 — la hora de ahora, solo hoy: una línea fina del acento (sin animación). */}
+                  {t.ahoraTop !== null && (
+                    <div data-horario-dia-ahora-linea aria-hidden="true" className="absolute pointer-events-none"
+                      style={{ top: t.ahoraTop, left: 44, right: 0, height: 2, background: accent }} />
+                  )}
+                </div>
+              )))}
+            </div>
+          </Card>
+        )}
+
+        {linea.sinHora.length > 0 && (
+          <Card style={{ padding: '0.85rem 1.1rem' }}>
+            <p className="text-xs font-bold uppercase mb-1" style={{ color: COLORS.textMuted }}>Sin hora</p>
+            {linea.sinHora.map((ev, i) => (
+              <p key={`${ev.bloqueId || 'sin'}-${i}`} data-horario-dia-sin-hora className="text-xs" style={{ color: COLORS.text }}>
+                · {ev.titulo}{ev.chapa ? ` · ${ev.chapa.nombre}` : ''}
+              </p>
+            ))}
+          </Card>
+        )}
+
+        {/* §5.2 — lo cancelado se ve, atenuado y tachado: no desaparece sin más. */}
+        {linea.cancelados.length > 0 && (
+          <Card style={{ padding: '0.85rem 1.1rem' }}>
+            <p className="text-xs font-bold uppercase mb-1" style={{ color: COLORS.textMuted }}>No hay este día</p>
+            {linea.cancelados.map((ev, i) => (
+              <p key={`${ev.bloqueId}-${i}`} data-horario-dia-cancelado className="text-xs" style={{ color: COLORS.textMuted }}>
+                <span className="line-through">{ev.inicio} {ev.titulo}</span>{ev.chapa ? ` · ${ev.chapa.nombre}` : ''}
+              </p>
+            ))}
+          </Card>
+        )}
+      </CambioDeContenido>
+    </div>
+  );
+}
+
+/* ===========================================================================
+   🗂 HORARIOS · FASE 3 · PASO 7 — LA VISTA SEMANA (`docs/20` §3, §4 y §6)
+   ===========================================================================
+   Pinta lo que compone `semanaDeLaAgenda` (`src/lib/semanaHorario.js`): siete veces la vista Día del paso 6, que sale
+   de `resolverDia`. Aquí no se decide qué sale ni se calcula nada del horario, solo se coloca. **No escribe nada**:
+   cambiar de semana o volver a esta solo cambian la fecha que se mira (`onCambiarFecha`); tocar un día lo abre en la
+   vista Día (`onIrADia`); tocar una actividad abre el detalle de siempre (`PanelBloque`), con la fecha de ese día.
+     · Día por día en vertical, con el mapa de la semana arriba (§6.2): nunca siete columnas comprimidas ni
+       desplazamiento horizontal. **También en el escritorio**: la aplicación vive en una columna de `max-w-md` (unos
+       448 px) en todos los tamaños, y ahí la rejilla de siete columnas de §4 saldría a 48 px por día, ilegible.
+       Ensanchar la columna es una decisión de toda la aplicación, no de este paso (C-92 · paso 7).
+     · La leyenda de las chapas no es un filtro (§4): es texto, no botones.
+     · Sin `⋯ → Vista` ni rango de horas que elegir (C-92). */
+function ChapaSemana({ chapa }) {
+  if (!chapa) return null;
+  return (
+    <span data-horario-chapa={chapa.nombre} aria-hidden="true"
+      className="inline-flex items-center gap-1 rounded-md px-1 text-xs leading-4 font-semibold flex-shrink-0"
+      style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text }}>
+      <span className="inline-block rounded-full" style={{ width: 6, height: 6, background: chapa.color || COLORS.textMuted }} />
+      {chapa.icono || chapa.iniciales}
+    </span>
+  );
+}
+
+function FilaActividadSemana({ ev, accent, onAbrir }) {
+  const color = ev.color || accent;
+  const comun = {
+    'data-horario-semana-actividad': ev.titulo,
+    'aria-label': ev.etiqueta,
+    className: 'w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left toque-44',
+    style: {
+      background: hexToRgba(color, 0.12),
+      borderLeft: `3px solid ${color}`,
+      outline: ev.coincide ? `2px dashed ${COLORS.text}` : undefined,
+      outlineOffset: ev.coincide ? -2 : undefined,
+    },
+  };
+  const contenido = (
+    <>
+      <span className="text-xs leading-5 flex-shrink-0 tabular-nums" style={{ color: COLORS.textMuted, width: 84 }}>
+        {ev.fin ? `${ev.inicio}–${ev.fin}` : ev.inicio}
+      </span>
+      {/* §6.2 — el nombre entero, con salto de línea si hace falta: nunca «Mate…». */}
+      <span className="text-xs leading-5 font-semibold flex-1 min-w-0 break-words" style={{ color: COLORS.text }}>
+        {ev.titulo}
+        {ev.origen !== 'horario' && (
+          <span className="font-normal" style={{ color: COLORS.textMuted }}> · {ev.origen === 'anadido' ? 'añadido este día' : 'cambiado este día'}</span>
+        )}
+      </span>
+      {ev.coincide && (
+        <span className="inline-flex items-center gap-0.5 rounded-md px-1 text-xs leading-5 flex-shrink-0"
+          style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text }}>
+          <AlertTriangle size={11} aria-hidden="true" style={{ color: COLORS.warning }} /> Coincide
+        </span>
+      )}
+      <ChapaSemana chapa={ev.chapa} />
+    </>
+  );
+  return ev.bloqueId
+    ? <button type="button" onClick={() => onAbrir(ev)} {...comun}>{contenido}</button>
+    : <div role="group" {...comun}>{contenido}</div>;
+}
+
+export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, onAbrir }) {
+  if (!semana) return null;
+  const sinHorario = semana.dias.every((d) => d.linea.horariosDelDia.length === 0);
+  const flecha = { background: COLORS.surface2 };
+  const cabeceraDia = (d) => `${d.nombre}${d.esHoy ? ' · hoy' : ''}`;
+  return (
+    <div className="space-y-3" data-horario-semana={semana.lunes}>
+      {/* §6.2 — «Semana del … al …» con ‹ › de 44 px, y volver a esta semana solo fuera de ella (§2.2). */}
+      <Card style={{ padding: '0.85rem 1.1rem' }}>
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={() => onCambiarFecha(addDays(semana.lunes, -7))} aria-label="Semana anterior"
+            className="p-2 rounded-full toque-44 flex-shrink-0" style={flecha}>
+            <ChevronLeft size={16} aria-hidden="true" style={{ color: COLORS.text }} />
+          </button>
+          <div className="text-center min-w-0">
+            <p data-horario-semana-titulo className="text-sm font-bold" style={{ color: COLORS.text }}>{semana.titulo}</p>
+            {!semana.esEstaSemana && (
+              <button type="button" onClick={() => onCambiarFecha(semana.hoy)} aria-label="Volver a esta semana"
+                className="block mx-auto text-xs font-semibold mt-0.5 toque-44" style={{ color: accent }}>
+                Esta semana
+              </button>
+            )}
+          </div>
+          <button type="button" onClick={() => onCambiarFecha(addDays(semana.lunes, 7))} aria-label="Semana siguiente"
+            className="p-2 rounded-full toque-44 flex-shrink-0" style={flecha}>
+            <ChevronRight size={16} aria-hidden="true" style={{ color: COLORS.text }} />
+          </button>
+        </div>
+      </Card>
+
+      <CambioDeContenido clave={semana.lunes} className="space-y-3">
+        {/* §6.2 — el mapa de la semana: siete columnitas con la ocupación; tocar una abre ese día; hoy, marcado. */}
+        <Card style={{ padding: '0.75rem 0.9rem' }}>
+          <div className="grid grid-cols-7 gap-1" data-horario-semana-mapa>
+            {semana.dias.map((d) => (
+              <button key={d.fecha} type="button" onClick={() => onIrADia(d.fecha)}
+                aria-label={`${d.mapa}. Abrir este día`} data-horario-semana-mapa-dia={d.fecha}
+                className="flex flex-col items-center gap-0.5 rounded-lg py-1 toque-44 min-w-0"
+                style={d.esHoy ? { border: `2px solid ${accent}` } : { border: '2px solid transparent' }}>
+                <span className="text-xs font-bold" style={{ color: d.esHoy ? accent : COLORS.textMuted }}>{d.corto}</span>
+                <span className="text-xs" style={{ color: COLORS.text }}>{d.numero}</span>
+                <span aria-hidden="true" className="flex items-end justify-center rounded" style={{ height: 24, width: 14, background: COLORS.surface2 }}>
+                  {d.total > 0 && (
+                    <span className="block rounded" style={{ width: 14, height: Math.max(3, Math.round(d.nivel * 24)), background: accent }} />
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+          {semana.mostrarChapa && (
+            <p data-horario-semana-leyenda className="text-xs mt-2 flex flex-wrap items-center gap-x-2 gap-y-1" style={{ color: COLORS.textMuted }}>
+              {semana.leyenda.map((c) => (
+                <span key={c.horarioId} className="inline-flex items-center gap-1"><ChapaSemana chapa={c} /> {c.nombre}</span>
+              ))}
+            </p>
+          )}
+        </Card>
+
+        {sinHorario && (
+          <Card style={{ padding: '0.85rem 1.1rem' }}>
+            <p data-horario-semana-vacia className="text-xs text-center" style={{ color: COLORS.textMuted }}>
+              Ningún horario activo cuenta esta semana.
+            </p>
+          </Card>
+        )}
+
+        {/* §6.2 — cada día es una lista, con la hora completa, el nombre entero y la chapa. En todos los tamaños: la
+            aplicación vive en una columna de `max-w-md` también en el escritorio (ver la cabecera). */}
+        <div className="space-y-3" data-horario-semana-lista>
+          {semana.dias.map((d) => (
+            <Card key={d.fecha} style={{ padding: '0.75rem 0.9rem' }}>
+              <div data-horario-semana-dia={d.fecha} className="space-y-1.5">
+                <button type="button" onClick={() => onIrADia(d.fecha)} aria-label={`${cabeceraDia(d)}. Abrir este día`}
+                  data-horario-semana-abrir-dia={d.fecha}
+                  className="text-xs font-bold uppercase tracking-wide text-left toque-44" style={{ color: d.esHoy ? accent : COLORS.textMuted }}>
+                  {cabeceraDia(d)}
+                  {d.total === 0 && d.cancelados.length === 0 && d.diasLibres.length === 0 && <span className="normal-case font-normal"> · sin actividades</span>}
+                </button>
+                {d.diasLibres.length > 0 && (
+                  <p data-horario-semana-libre className="text-xs font-semibold" style={{ color: COLORS.text }}>Día libre · {d.diasLibres.join(' · ')}</p>
+                )}
+                {d.eventos.map((ev, i) => (
+                  <FilaActividadSemana key={`${ev.bloqueId || 'anadido'}-${ev.inicio}-${i}`} ev={ev} accent={accent} onAbrir={onAbrir} />
+                ))}
+                {d.sinHora.map((ev, i) => (
+                  <p key={`s-${ev.bloqueId || i}`} data-horario-semana-sin-hora className="text-xs" style={{ color: COLORS.text }}>
+                    Sin hora · {ev.titulo}{ev.chapa ? ` · ${ev.chapa.nombre}` : ''}
+                  </p>
+                ))}
+                {d.cancelados.map((ev, i) => (
+                  <p key={`c-${ev.bloqueId}-${i}`} data-horario-semana-cancelado className="text-xs" style={{ color: COLORS.textMuted }}>
+                    <span className="line-through">{ev.inicio} {ev.titulo}</span> · no hay este día
+                  </p>
+                ))}
+              </div>
+            </Card>
+          ))}
+        </div>
+
+      </CambioDeContenido>
+    </div>
+  );
+}
+
+/* 🛡 B-1 (2026-11-30) — el aviso de un cambio que no se ha guardado porque coincidiría con algo (`docs/20` §10.1: lo
+   que coincide, de qué horario y cuándo, y la salida). Se queda hasta que se cierra o hasta el siguiente cambio que sí
+   se guarda: un cambio rechazado no puede pasar sin que se vea, aunque se pidiera desde un panel que no lo pinta. */
+function AvisoCoincidencia({ coincidencia, accent, onCerrar }) {
+  if (!coincidencia || coincidencia.puedeGuardar) return null;
+  return createPortal(
+    <div className="fixed left-0 right-0 z-aviso flex justify-center px-4" style={{ bottom: 'calc(var(--safe-bottom) + 5.5rem)' }}
+      role="alert" aria-live="assertive" data-aviso-coincidencia>
+      <div className="max-w-md w-full rounded-2xl px-4 py-3 shadow-lg aviso-entra" style={{ background: COLORS.surface2, border: `1px solid ${COLORS.negative}` }}>
+        <p className="text-sm font-semibold flex items-start gap-2" style={{ color: COLORS.text }}>
+          <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" style={{ color: COLORS.negative }} aria-hidden="true" />
+          <span>No se ha guardado</span>
+        </p>
+        <p className="text-xs mt-1" style={{ color: COLORS.text }}>{coincidencia.texto}</p>
+        <p className="text-xs mt-1" style={{ color: COLORS.textMuted }}>{TEXTOS_CAMBIO.ayuda}</p>
+        <div className="flex justify-end mt-1">
+          <button onClick={onCerrar} className="text-xs font-semibold toque-44" style={{ color: accent }}>Entendido</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export default function HorarioView({
-  horarioTop, asignaturas = [], accent, hoy = todayISO(), onCambiarConAsignatura = null,
+  horarioTop, asignaturas = [], accent, hoy = todayISO(), onCambiarConAsignatura: onCambiarConAsignaturaSinComprobar = null,
   // HT F5 — se LEEN, nunca se escriben: los exámenes son de Estudios y las
   // tareas de Productividad (apartado 92, "referencia única").
   estudios = null, productividad = null, calendario = null,
@@ -1966,7 +2401,7 @@ export default function HorarioView({
   // HT F6 · apartados 34 y 35 — completar y reprogramar SIN abrir Productividad.
   // La tarea sigue siendo suya: aquí solo se pide el cambio.
   onCompletarTarea = null, onReprogramarTarea = null,
-  onCambiar, onCrearHorario,
+  onCambiar: onCambiarSinComprobar, onCrearHorario: onCrearHorarioSinComprobar,
   // 🔎 Horarios · Fase 4, entrega A — la guardia de versión (`docs/19` §12.3) y el
   // diagnóstico de solo lectura (TP-4). `soloLectura` es el motivo (`version_futura`
   // o `version_ilegible`) o `null`; `horarioCrudo`, lo que llegó de la cuenta sin
@@ -1982,13 +2417,42 @@ export default function HorarioView({
   onRetirarAparato = null, onResolverIncidencias = null, onReabrirResolucion = null,
   // 🛡 E1-R · R4 — Cambios apartados: lo que la pantalla puede pedir al servidor (lo arma App.jsx).
   cambiosApartados = null,
+  /* 🗂 Horarios · Fase 3 — «Mis horarios» (`docs/20` §7). `editarHorarioId`: Mis horarios abre ESTE editor (no otro)
+     sobre ese horario, en la semana y en edición, aunque esté desactivado (C-92, decisión 4: un horario desactivado
+     tiene que poder rellenarse). Un archivado no se edita (`accionesDeEstado`). `onIrAMisHorarios`: el acceso directo
+     de la cabecera (`docs/20` §2.2); sin él, no se pinta. */
+  editarHorarioId = null, onIrAMisHorarios = null,
 }) {
   const estado = horarioTop;
-  const [horarioId, setHorarioId] = useState(null);
+  /* 🛡 B-1 (2026-11-30) — EL EMBUDO DE HORARIO. Todo lo que esta pantalla escribe en el horario —el editor, «Cambiar
+     este día», mover, duplicar, «Copiar día», el plan de estudio, pegar un horario, el ciclo, las franjas, la gestión y
+     crear— sale por `onCambiar`, `onCambiarConAsignatura` u `onCrearHorario`, y los tres son ESTOS: antes de guardar,
+     `comprobarCambio` (N-1, `activarHorario.js`) compara la agenda entera de ahora con la que habría después. Si
+     introduce una coincidencia nueva o alarga una que ya había, NO se llama a App.jsx: no se escribe nada, el horario
+     sigue como estaba y se dice con qué coincidiría (`docs/20` §10.1). App.jsx vuelve a comprobarlo (la red de
+     `snapshotAndSave`): esto es la primera puerta, que además sabe decírselo donde lo pidió. */
+  const [coincidencia, setCoincidencia] = useState(null);
+  const conPuerta = (guardar) => (guardar ? (nuevo, ...resto) => {
+    const c = comprobarCambio(estado, nuevo, { hoy, asignaturas });
+    const rechazo = c ? c : { puedeGuardar: false, texto: TEXTOS_CAMBIO.sin_comprobar, mensaje: TEXTOS_CAMBIO.sin_comprobar };
+    if (!rechazo.puedeGuardar) { setCoincidencia(rechazo); return { error: rechazo.mensaje, coincidencia: rechazo }; }
+    const automatico = resto[resto.length - 1] && resto[resto.length - 1].automatico;
+    if (!automatico) setCoincidencia(null);
+    return { error: null, guardado: guardar(nuevo, ...resto) };
+  } : null);
+  const onCambiar = conPuerta(onCambiarSinComprobar);
+  const onCrearHorario = conPuerta(onCrearHorarioSinComprobar);
+  const onCambiarConAsignatura = conPuerta(onCambiarConAsignaturaSinComprobar);
+  /* 🛡 B-2 — un horario creado desde esta pantalla nace DESACTIVADO (C-92 punto 4), así que no está en la lista de los
+     activos: se edita como desde Mis horarios (`editarHorarioId`), con el mismo editor y en la semana. */
+  const [creadoId, setCreadoId] = useState(null);
+  const [creadoAviso, setCreadoAviso] = useState('');
+  const editarId = editarHorarioId || creadoId;
+  const [horarioId, setHorarioId] = useState(editarHorarioId);
   // HT F6 · apartado 1 — HOY es la vista por defecto: es la pregunta que se
-  // hace al abrir la app.
-  const [vista, setVista] = useState('hoy');
-  const [edicion, setEdicion] = useState(false);
+  // hace al abrir la app. Desde Mis horarios se entra a editar: la semana.
+  const [vista, setVista] = useState(editarHorarioId ? 'semana' : 'hoy');
+  const [edicion, setEdicion] = useState(Boolean(editarHorarioId) && !soloLectura);
   const [creando, setCreando] = useState(false);
   const [celda, setCelda] = useState(null);
   const [bloque, setBloque] = useState(null);
@@ -2014,8 +2478,17 @@ export default function HorarioView({
 
   // Apartado 56 — los archivados no salen en el selector, pero siguen en el
   // estado: se recuperan desde Opciones avanzadas.
-  const horarios = useMemo(() => (estado ? horariosActivos(estado) : []), [estado]);
-  const activo = horarios.find((h) => h.id === horarioId) || horarios[0] || null;
+  /* 🗂 Fase 3 — desde Mis horarios, el horario que se edita entra en la lista aunque esté desactivado (los
+     archivados, no). Es la misma lista de siempre más ese: `horariosActivos` no cambia. */
+  const horarios = useMemo(() => {
+    const activos = estado ? horariosActivos(estado) : [];
+    if (!estado || !editarId || activos.some((h) => h.id === editarId)) return activos;
+    const objetivo = normalizarHorarioTop(estado).horarios.find((h) => h.id === editarId && !h.archivado);
+    /* ⚠️ Si el horario que se pidió editar no existe o está archivado, NO se cae en «el primero»: se editaría otro
+       sin decirlo. Mis horarios no llega a pedirlo (vuelve a la lista), y esto es la segunda puerta. */
+    return objetivo ? [objetivo, ...activos] : [];
+  }, [estado, editarId]);
+  const activo = horarios.find((h) => h.id === horarioId) || (editarId ? null : horarios[0]) || null;
   const columnas = useMemo(() => (activo ? columnasDe(activo) : []), [activo]);
   const rejilla = useMemo(() => (activo ? rejillaSemana(estado, activo.id, { asignaturas }) : { columnas: [], filas: [], celdas: [] }), [estado, activo, asignaturas]);
   const resumen = useMemo(() => (activo ? resumenEditor(estado, activo.id) : null), [estado, activo]);
@@ -2026,7 +2499,7 @@ export default function HorarioView({
   /* 🔎 Entrega A — en solo lectura, ni una operación llega a `onCambiar` (App.jsx la
      bloquearía igualmente: esto es la segunda puerta). */
   const SIN_GUARDAR = { error: 'Tu horario está en solo lectura en esta aplicación.' };
-  const aplicar = (nuevo) => { if (soloLectura) return SIN_GUARDAR; onCambiar(nuevo); return { error: null }; };
+  const aplicar = (nuevo) => { if (soloLectura) return SIN_GUARDAR; return onCambiar(nuevo); };
   /* 🚨 AS F1 — si la operación ha creado una asignatura para el catálogo
      compartido, el horario y el catálogo se guardan en LA MISMA llamada: dos
      `snapshotAndSave` seguidos se pisan (E3 F26). Sin `onCambiarConAsignatura`
@@ -2035,9 +2508,24 @@ export default function HorarioView({
   const aplicarResultado = (r) => {
     if (soloLectura) return SIN_GUARDAR;
     if (r.error) return r;
-    if (r.asignaturaNueva && onCambiarConAsignatura) onCambiarConAsignatura(r.estado, r.asignaturaNueva);
-    else onCambiar(r.estado);
+    const g = r.asignaturaNueva && onCambiarConAsignatura ? onCambiarConAsignatura(r.estado, r.asignaturaNueva) : onCambiar(r.estado);
+    /* B-1 — rechazado por N-1: no se ha escrito nada; el estado que se devuelve es el de antes. */
+    if (g.error) return { ...r, estado, error: g.error, coincidencia: g.coincidencia, conflictos: null };
     return r;
+  };
+  /* B-2 — crear, desde cualquiera de las dos entradas de esta pantalla: la MISMA creación que Mis horarios
+     (`crearHorarioNuevo`: `crearDesdePlantilla` con el horario desactivado), por el mismo guardado, y el editor se abre
+     sobre él. Si no se crea, no cambia nada y el formulario sigue abierto. */
+  const crearDesdeHorario = (datos) => {
+    if (soloLectura) return SIN_GUARDAR;
+    const r = crearHorarioNuevo(estado, { ...datos, hoy });
+    if (!r.aplicado) return { error: r.texto };
+    const g = onCrearHorario(r.estado);
+    if (g.error) return g;
+    setCreadoId(r.horario.id); setHorarioId(r.horario.id); setCreando(false);
+    setEdicion(true); setVista('semana');
+    setCreadoAviso(textoDeHecho('crear', r.horario.nombre));
+    return { error: null };
   };
 
   /* HT F5 — la ficha y su impacto. Los dos son derivados: se recalculan solos
@@ -2129,6 +2617,7 @@ export default function HorarioView({
     hoy,
     asignaturas,
     sobrecarga: detectarSobrecarga(estado, { desde: hoy, dias: 7, hoy, asignaturas, estudios, productividad }),
+    destino: activo ? activo.nombre : '',
     /* ⚠️ ESTE es el único camino por el que un plan llega al horario, y exige
        `confirmado: true`. La pantalla lo pide con un botón que dice qué va a
        pasar (regla 7). */
@@ -2143,8 +2632,9 @@ export default function HorarioView({
         d = aplicarPlan(d, [{ tipo: 'CREAR_BLOQUE_ESTUDIO', fecha: s.fecha, inicio: s.inicio, fin: s.fin, texto: s.titulo }],
           { confirmado: true, horarioId: activo.id, columnaId: col.id, hoy }).estado;
       }
-      onCambiar(d);
-      return { error: null };
+      /* B-1 — todas las sesiones en UNA escritura, por el embudo: o entran todas, o ninguna. */
+      const g = onCambiar(d);
+      return g.error ? g : { error: null };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [estado, examenesProximos, hoy, asignaturas, estudios, productividad, activo, soloLectura]);
@@ -2197,16 +2687,20 @@ export default function HorarioView({
   }, [estado, hoy, asignaturas, productividad, estudios]);
 
   const contexto = useMemo(
-    () => contextoTemporal(estado, { fecha, hoy, asignaturas, estudios, productividad, calendario, horarioId: activo?.id || null }),
+    /* 🗂 Paso 9 — Hoy es la agenda conjunta, como Día y Semana (`docs/20` §3–§5): el horario elegido es el que se EDITA
+       («Horario que editas», paso 8) y ya no filtra lo que enseña Hoy. */
+    () => contextoTemporal(estado, { fecha, hoy, asignaturas, estudios, productividad, calendario, horarioId: null }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [estado, fecha, hoy, asignaturas, estudios, productividad, calendario, activo, minuto],
+    [estado, fecha, hoy, asignaturas, estudios, productividad, calendario, minuto],
   );
 
   // Apartado 25 — sin ningún horario, no una pantalla vacía.
   if (!horarios.length) {
+    // 🗂 Horarios F3 · paso 4 — los desactivados (no salen en la agenda) se nombran aquí, con el camino a Mis horarios.
+    const desactivados = normalizarHorarioTop(estado).horarios.filter((h) => !h.activo && !h.archivado).length;
     return creando && !soloLectura ? (
       <CrearHorario accent={accent} onCancelar={() => setCreando(false)}
-        onCrear={(datos) => { const { estado: nuevo, horario } = crearDesdePlantilla(estado, { ...datos, hoy }); onCrearHorario(nuevo); setHorarioId(horario.id); setCreando(false); setEdicion(true); }} />
+        onCrear={crearDesdeHorario} />
     ) : (
       /* Entrega 3 · F5, apartado 7 — *"mostrar un estado vacío extremadamente
          sencillo […] no mostrar demasiadas opciones simultáneamente"*. Los
@@ -2226,12 +2720,26 @@ export default function HorarioView({
         {!soloLectura && <PrimaryButton accent={accent} icon={Plus} onClick={() => setCreando(true)}>{VACIO_HORARIOS.boton}</PrimaryButton>}
         {/* Si están todos archivados, esta pantalla sería un callejón sin salida:
             el sitio para recuperarlos está dentro del horario que no hay. */}
+        {/* 🗂 Horarios F3 · paso 4 — recuperar lo deja DESACTIVADO (docs/20 §7.3, C-92 punto 5): no sale en esta
+            agenda hasta que se active desde Mis horarios, con su comprobación. Por eso, si hay desactivados, se dice
+            dónde están (antes esta pantalla no los nombraba en ningún sitio). */}
         {!soloLectura && horariosArchivados(estado).map((h) => (
-          <button key={h.id} onClick={() => { onCambiar(archivarHorario(estado, h.id, false)); setHorarioId(h.id); }}
+          <button key={h.id} onClick={() => { const r = aplicarAccionDeGestion(estado, h.id, 'recuperar', { hoy }); if (r.aplicado) onCambiar(r.estado); }}
             className="text-[11px] font-semibold mt-3 block mx-auto" style={{ color: accent }}>
             Recuperar «{h.nombre}»
           </button>
         ))}
+        {desactivados > 0 && (
+          <p className="text-xs mt-3" style={{ color: COLORS.textMuted }} data-horario-desactivados={desactivados}>
+            {desactivados === 1 ? 'Tienes 1 horario desactivado.' : `Tienes ${desactivados} horarios desactivados.`} Se activa desde Mis horarios.
+          </p>
+        )}
+        {desactivados > 0 && onIrAMisHorarios && (
+          <button type="button" onClick={onIrAMisHorarios} aria-label="Ir a Mis horarios"
+            className="text-xs font-semibold mt-2 inline-flex items-center gap-0.5 toque-44" style={{ color: accent }}>
+            Mis horarios <ChevronRight size={13} aria-hidden="true" />
+          </button>
+        )}
       </Card>
       <DiagnosticoHorariosEntrada crudo={horarioCrudo} asignaturas={asignaturas} cargaFallida={cargaFallida} hoy={hoy} accent={accent} />
       <ConsultaGuardiaHorarioEntrada guardia={guardia} onEvaluar={onEvaluarGuardia} accent={accent} onRetirar={onRetirarAparato} onResolver={onResolverIncidencias} onReabrir={onReabrirResolucion} />
@@ -2240,7 +2748,21 @@ export default function HorarioView({
     );
   }
 
-  const diaVista = vistaDia(estado, fecha, { asignaturas });
+  /* 🗂 Fase 3 · paso 6 — la vista Día sale de `resolverDia` por `lineaDeTiempoDelDia` (solo se compone si se mira).
+     La hora de ahora se lee aquí: `minuto` repinta cada minuto, así que la línea y «Ahora» no se congelan. */
+  const ahoraTexto = new Date().toTimeString().slice(0, 5);
+  const lineaDia = vista === 'dia' ? lineaDeTiempoDelDia(estado, fecha, { asignaturas, hoy, ahora: ahoraTexto }) : null;
+  /* 🗂 Fase 3 · paso 7 — la Semana de consulta es la agenda conjunta (`docs/20` §4 y §6). La cuadrícula por franjas
+     de UN horario sigue siendo el editor de siempre: sale al editar y cuando se entra desde Mis horarios a editar ese
+     horario (`editarHorarioId`), para que ningún horario se quede sin poder rellenarse (C-91). */
+  const editandoSemana = Boolean(editarHorarioId) || (edicion && !soloLectura);
+  /* Paso 8 — dónde actúa el horario elegido (`activo`): en el editor, que es la Semana en edición. */
+  const editandoEsteHorario = editandoSemana && vista === 'semana';
+  /* 🗂 Paso 9 — el detalle de una clase ofrece «Mover a…» y «Duplicar en…» con los días de SU horario, no los del horario
+     elegido: desde la agenda conjunta se abre una clase de cualquier horario (y `moverBloque` ya rechaza un día ajeno). */
+  const horarioDelBloque = bloque && bloque.horarioId ? normalizarHorarioTop(estado).horarios.find((h) => h.id === bloque.horarioId) : null;
+  const columnasDelBloque = horarioDelBloque ? columnasDe(horarioDelBloque) : columnas;
+  const semanaAgenda = vista === 'semana' && !editandoSemana ? semanaDeLaAgenda(estado, fecha, { asignaturas, hoy, ahora: ahoraTexto }) : null;
   const agenda = vistaAgenda(estado, { desde: fecha, dias: 7, asignaturas });
 
   return (
@@ -2251,6 +2773,19 @@ export default function HorarioView({
           ? <AvisoGuardiaHorario motivo={soloLectura} guardia={guardia} accent={accent} onReintentar={onReintentarGuardia} />
           : <AvisoSoloLecturaHorario motivo={soloLectura} accent={accent} onRecargar={onRecargar} detalle={soloLectura === MOTIVO_PROTOCOLO_HORARIO && escritor ? TEXTOS_PROTOCOLO[escritor.motivo] || null : null} />}
       <AvisoApartadaPendiente escritor={escritor} />
+      <AvisoCoincidencia coincidencia={coincidencia} accent={accent} onCerrar={() => setCoincidencia(null)} />
+      {/* 🛡 B-2 — lo recién creado está desactivado: se dice, con el camino para activarlo. */}
+      {creadoAviso && (
+        <div data-creado-aviso="" role="status">
+          <Card>
+            <p className="text-xs" style={{ color: COLORS.text }}>{creadoAviso}</p>
+            <div className="flex flex-wrap gap-3 mt-2">
+              {onIrAMisHorarios && <button onClick={onIrAMisHorarios} className="text-xs font-semibold toque-44" style={{ color: accent }}>Ir a Mis horarios</button>}
+              <button onClick={() => setCreadoAviso('')} className="text-xs font-semibold toque-44" style={{ color: COLORS.textMuted }}>Entendido</button>
+            </div>
+          </Card>
+        </div>
+      )}
       {/* ═══ Entrega 3 · F5, apartados 1, 2, 5 y 6 ═══════════════════════════
           *"Debe existir una separación visual y conceptual evidente"* entre las
           vistas de planificación y las estructuras que las generan. Josué lo
@@ -2261,9 +2796,19 @@ export default function HorarioView({
           lo que contesta *"¿estoy viendo mi horario o mi agenda?"* de un
           vistazo. Los botones, las vistas y el selector son los de siempre. */}
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-wide mb-1.5" style={{ color: COLORS.textMuted }}>
-          {seccionHorario('planificacion').titulo}
-        </p>
+        <div className="flex items-center gap-2 mb-1.5">
+          <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: COLORS.textMuted }}>
+            {seccionHorario('planificacion').titulo}
+          </p>
+          {/* 🗂 Fase 3 — el acceso directo a Mis horarios (`docs/20` §2.2): cada una lleva a la otra. Paso 8 — es aquí
+              donde vive ahora el rótulo de la segunda sección (E3 F5): «Mis horarios» es la pantalla de tus horarios. */}
+          {onIrAMisHorarios && (
+            <button type="button" onClick={onIrAMisHorarios} aria-label="Ir a Mis horarios"
+              className="ml-auto inline-flex items-center gap-0.5 text-xs font-semibold toque-44" style={{ color: accent }}>
+              {seccionHorario('mis_horarios').titulo} <ChevronRight size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {/* Vistas + HOY (apartados 49 y 50 de HT, y 6 de esta fase). */}
         <div className="flex items-center gap-1.5">
           {VISTAS_HORARIO.map((v) => (
@@ -2275,25 +2820,31 @@ export default function HorarioView({
               {v.label}
             </button>
           ))}
+          {/* 🗂 Fase 3 · paso 6 — en la vista Día, ir a hoy está en su cabecera, y solo fuera de hoy (`docs/20` §2.2). */}
+          {/* Paso 7 — y en la Semana de la agenda, volver a esta semana está en la suya. */}
+          {vista !== 'dia' && !semanaAgenda && (
           <button onClick={() => { setFecha(hoy); setVista('dia'); }}
             className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold ml-auto"
             style={{ background: COLORS.surface2, color: COLORS.text, border: `1px solid ${COLORS.border}` }}>
             Hoy
           </button>
+          )}
         </div>
       </div>
 
-      {/* Selector de horario activo, solo si hay más de uno (apartado 58 de HT).
-          Va bajo su propio rótulo: es "cuál de mis horarios estoy mirando", no
-          una vista más. */}
-      {horarios.length > 1 && (
-        <div>
+      {/* Selector de horario, solo si hay más de uno (apartado 58 de HT).
+          🗂 Fase 3 · paso 8 — **elige el horario que se EDITA, no filtra la agenda.** Día y Semana de consulta son la
+          agenda conjunta (`docs/20` §4 y §5) y el filtro de la agenda es «Ver solo este» (§7.4), que no existe todavía:
+          por eso sale solo donde actúa —editando, en la Semana, que es donde está el editor— y con un rótulo que dice lo
+          que hace (C-92 · paso 8). Las mismas reglas en Día y en Semana: en ninguna de las dos consultas aparece. */}
+      {horarios.length > 1 && !editarHorarioId && editandoEsteHorario && (
+        <div data-horario-selector-edicion="">
           <p className="text-[10px] font-bold uppercase tracking-wide mb-1.5" style={{ color: COLORS.textMuted }}>
-            {seccionHorario('mis_horarios').titulo}
+            Horario que editas
           </p>
           <div className="flex flex-wrap gap-1.5">
             {horarios.map((h) => (
-              <button key={h.id} onClick={() => setHorarioId(h.id)}
+              <button key={h.id} onClick={() => setHorarioId(h.id)} aria-pressed={h.id === activo?.id}
                 className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold"
                 style={h.id === activo?.id
                   ? { background: accent, color: COLORS.textOnAccent }
@@ -2340,13 +2891,13 @@ export default function HorarioView({
       <div className="flex items-center gap-2">
         {/* 🔎 Entrega A — en solo lectura no se entra a editar: nada se guardaría. */}
         {!soloLectura && (
-        <button onClick={() => setEdicion(!edicion)}
+        <button onClick={() => { if (!edicion) setVista('semana'); setEdicion(!edicion); }}
           className="flex items-center gap-1.5 text-[11px] font-semibold"
           style={{ color: edicion ? accent : COLORS.textMuted }}>
           <Pencil size={12} /> {edicion ? 'Terminar de editar' : 'Editar horario'}
         </button>
         )}
-        {resumen?.conflictos > 0 && (
+        {editandoEsteHorario && resumen?.conflictos > 0 && (
           <span className="flex items-center gap-1 text-[11px] ml-auto" style={{ color: COLORS.negative }}>
             <AlertTriangle size={11} /> {resumen.conflictos} {plural(resumen.conflictos, 'choque', 'choques')}
           </span>
@@ -2357,8 +2908,9 @@ export default function HorarioView({
         <NuevoBloque
           estado={estado} columna={celda.columna} fila={celda.fila} accent={accent} asignaturas={asignaturas}
           onCerrar={() => setCelda(null)}
-          onCrear={(texto, forzar) => aplicarResultado(crearBloqueRapido(estado, {
-            horarioId: activo.id, columnaId: celda.columna.id, filaId: celda.fila.id, texto, asignaturas, forzar, hoy,
+          /* 🛡 B-1 — desde la pantalla no se fuerza nunca: ni «Ponerlo igualmente», ni `forzar` en ninguna llamada. */
+          onCrear={(texto) => aplicarResultado(crearBloqueRapido(estado, {
+            horarioId: activo.id, columnaId: celda.columna.id, filaId: celda.fila.id, texto, asignaturas, hoy,
           }))}
         />
       )}
@@ -2379,11 +2931,11 @@ export default function HorarioView({
 
       {bloque && (
         <PanelBloque
-          bloque={bloque} columnas={columnas} accent={accent}
+          bloque={bloque} columnas={columnasDelBloque} accent={accent}
           onAbrirActividad={(id) => { setBloque(null); setActividadId(id); }}
-          fecha={vista === 'semana' ? null : fecha}
+          fecha={bloque.fechaDelDia || (vista === 'semana' ? null : fecha)}
           onCerrar={() => setBloque(null)}
-          onEditar={(id, cambios, opciones) => aplicarResultado(editarBloque(estado, id, cambios, opciones))}
+          onEditar={(id, cambios, opciones) => aplicarResultado(editarBloque(estado, id, cambios, { ...opciones, forzar: false }))}
           onMover={(id, columnaId) => aplicarResultado(moverBloque(estado, id, { columnaId }))}
           onDuplicar={(id, columnaId) => aplicarResultado(duplicarBloque(estado, id, { columnaId, hoy }))}
           onEliminar={(id) => aplicar(eliminarBloque(estado, id))}
@@ -2397,7 +2949,9 @@ export default function HorarioView({
           onCerrar={() => setMenuColumna(null)}
           onMover={(id, dir) => aplicar(moverColumna(estado, activo.id, id, dir))}
           onOcultar={(id) => aplicar(alternarColumna(estado, activo.id, id))}
-          onDuplicarDia={(origen, destinoId, forzar) => aplicarResultado(duplicarDia(estado, activo.id, origen, destinoId, { hoy, forzar }))}
+          /* «Sustituir lo que hay» (el `forzar` de `duplicarDia` quita lo de ese día y pone la copia): no salta ninguna
+             coincidencia, porque el resultado pasa por el embudo (B-1) como cualquier otro cambio. */
+          onDuplicarDia={(origen, destinoId, sustituir) => aplicarResultado(duplicarDia(estado, activo.id, origen, destinoId, { hoy, forzar: sustituir === true }))}
           onVaciar={(id) => aplicar(vaciarDia(estado, activo.id, id).estado)}
           onEliminar={(id) => aplicar({
             ...estado,
@@ -2422,7 +2976,14 @@ export default function HorarioView({
         />
       )}
 
-      {vista === 'semana' && (
+      {/* 🗂 Fase 3 · paso 7 — la vista Semana de la agenda conjunta. */}
+      {semanaAgenda && (
+        <VistaSemanaHorario semana={semanaAgenda} accent={accent} onCambiarFecha={setFecha}
+          onIrADia={(f) => { setFecha(f); setVista('dia'); }}
+          onAbrir={(ev) => setBloque({ ...ev, id: ev.bloqueId, fechaDelDia: ev.fecha })} />
+      )}
+
+      {vista === 'semana' && !semanaAgenda && (
         <Card>
           <Cuadricula
             rejilla={rejilla} accent={accent} edicion={edicion && !soloLectura} visual={visual}
@@ -2433,34 +2994,10 @@ export default function HorarioView({
         </Card>
       )}
 
+      {/* 🗂 Fase 3 · paso 6 — la vista Día (`docs/20` §5): la línea de tiempo de la agenda conjunta. */}
       {vista === 'dia' && (
-        <>
-          <div className="flex items-center justify-between">
-            <button onClick={() => setFecha(addDays(fecha, -1))} className="p-1.5" aria-label="Día anterior">
-              <ChevronLeft size={16} style={{ color: COLORS.textMuted }} />
-            </button>
-            <p className="text-xs font-semibold" style={{ color: COLORS.text }}>
-              {DIAS_SEMANA[(diaDeFecha(fecha) || 1) - 1]?.label} {fechaCorta(fecha)}
-            </p>
-            <button onClick={() => setFecha(addDays(fecha, 1))} className="p-1.5" aria-label="Día siguiente">
-              <ChevronRight size={16} style={{ color: COLORS.textMuted }} />
-            </button>
-          </div>
-          <Card>
-            {diaVista.eventos.length === 0 ? (
-              <p className="text-xs text-center py-2" style={{ color: COLORS.textMuted }}>Nada este día.</p>
-            ) : diaVista.eventos.map((ev, i) => (
-              <ListRow key={`${ev.bloqueId || i}`} last={i === diaVista.eventos.length - 1}
-                onClick={() => ev.bloqueId && setBloque({ ...ev, id: ev.bloqueId })}>
-                <span className="text-[11px] font-semibold" style={{ color: COLORS.textMuted, width: 42 }}>{ev.inicio}</span>
-                <span className="text-xs font-semibold flex-1 truncate" style={{ color: COLORS.text }}>{ev.titulo}</span>
-                {ev.origen !== 'horario' && (
-                  <span className="text-[10px]" style={{ color: accent }}>cambiado</span>
-                )}
-              </ListRow>
-            ))}
-          </Card>
-        </>
+        <VistaDiaHorario linea={lineaDia} accent={accent} onCambiarFecha={setFecha}
+          onAbrir={(ev) => setBloque({ ...ev, id: ev.bloqueId })} />
       )}
 
       {vista === 'agenda' && (
@@ -2487,7 +3024,9 @@ export default function HorarioView({
           <div className="flex flex-wrap gap-1.5">
             <Accion icono={Plus} label="Añadir día" onClick={() => aplicar(anadirColumna(estado, activo.id, { nombre: `Columna ${columnas.length + 1}` }))} />
             <Accion icono={Plus} label="Franjas" onClick={() => setFranjas(!franjas)} />
-            <Accion icono={Plus} label="Otro horario" onClick={() => setCreando(true)} />
+            {/* 🗂 Fase 3 — desde Mis horarios se edita UN horario: crear otro desde aquí cambiaría de horario bajo
+                el título «Editar «…»». Desde el paso 5 se crea con «+ Crear un horario» de Mis horarios. */}
+            {!editarHorarioId && <Accion icono={Plus} label="Otro horario" onClick={() => setCreando(true)} />}
             {/* Apartado 63 — toda la potencia detrás de un botón, para no
                 complicar la cuadrícula de todos los días. */}
             <Accion icono={GripVertical} label={avanzado ? 'Cerrar opciones' : 'Opciones avanzadas'} onClick={() => setAvanzado(!avanzado)} />
@@ -2509,7 +3048,7 @@ export default function HorarioView({
           )}
           {creando && (
             <CrearHorario accent={accent} onCancelar={() => setCreando(false)}
-              onCrear={(datos) => { const { estado: nuevo, horario } = crearDesdePlantilla(estado, { ...datos, hoy }); onCrearHorario(nuevo); setHorarioId(horario.id); setCreando(false); }} />
+              onCrear={crearDesdeHorario} />
           )}
         </>
       )}

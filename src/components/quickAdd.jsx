@@ -261,7 +261,8 @@ export function AvisoAccion({ accion, accent, onDeshacer, onCerrar, onIr = null 
   const aviso = avisoActual || ultimo;
   useEffect(() => {
     if (!avisoActual) return undefined;
-    const t = setTimeout(onCerrar, SEGUNDOS_AVISO * 1000);
+    /* Un aviso redactado (Deshacer a medias) puede pedir más tiempo para leerse: `segundos`. */
+    const t = setTimeout(onCerrar, (avisoActual.segundos || SEGUNDOS_AVISO) * 1000);
     return () => clearTimeout(t);
   }, [accion]);
 

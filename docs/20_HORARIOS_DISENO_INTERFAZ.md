@@ -48,6 +48,14 @@
 >   algo desde la agenda (§5.5) y la coincidencia nueva al editar (§10.1).
 > - **TP-4 sigue abierta** (C-91).
 >
+> 🔎 **Decisiones de Josué del 2026-11-28 (`docs/03` C-92)**. Mandan sobre lo anterior donde difieran:
+> - **Versiones** (§11.4): en la Fase 3, las manuales; «Recuperar esta versión» es una operación protegida con una copia
+>   automática antes, **sin borrador** (no pasa por el editor del borrador).
+> - **Papelera** (§11.5 y «▸ Eliminados» de §7.1): **aplazada hasta E1-P**.
+> - **Crear y Duplicar** (§7.3, §8.2): el horario nace **desactivado**.
+> - **Fuera de la Fase 3**: `⋯ → Vista` (§4, §5.4), la revisión de coincidencias antiguas con «Mantener así» (§7.5, §10.2)
+>   y las categorías (§5.3, §9.1, §11.2). Su destino, en C-92.
+>
 > Fecha: 2026-11-08 · Rama `claude/horarios-rediseno` · Base `bf9bb46`.
 
 **Cómo leer los esquemas**: son de texto, para que se lean en el móvil. `[ … ]` es un botón, `( … )` una opción elegible,

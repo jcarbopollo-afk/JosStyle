@@ -95,6 +95,13 @@ export function DiagnosticoHorarios({ diagnostico }) {
             {r ? (
               <>
                 <Fila nombre="Horarios" valor={r.horarios.total === null ? NO_SE_LEE : `${r.horarios.total} · ${r.horarios.activos} activos · ${r.horarios.archivados} archivados${r.horarios.inactivos ? ` · ${r.horarios.inactivos} desactivados` : ''}`} />
+                {/* 🔎 R-3 (2026-11-30) — las fechas, sin juicio: con fecha, sin fecha (lo normal: son opcionales) y no válidas
+                    (las que se señalan abajo, en «Lo que conviene mirar»). */}
+                {r.fechas && [['inicio', 'Fecha de inicio'], ['fin', 'Fecha de fin']].map(([k, nombre]) => {
+                  const f = r.fechas[k];
+                  const noValidas = f.imposible + f.mal_formada + f.nula + f.otro_tipo;
+                  return <Fila key={k} nombre={nombre} valor={`${f.valida} con fecha · ${f.vacia + f.ausente} sin fecha${noValidas ? ` · ${noValidas} no válidas` : ''}`} />;
+                })}
                 <Fila nombre="Columnas" valor={r.columnas.total === null ? NO_SE_LEE : `${r.columnas.total}${r.columnas.sinDia ? ` · ${r.columnas.sinDia} sin día` : ''}${r.columnas.ocultas ? ` · ${r.columnas.ocultas} ocultas` : ''}`} />
                 <Fila nombre="Clases" valor={n(r.reglas)} />
                 <Fila nombre="Cambios de un día" valor={n(r.excepciones)} />
