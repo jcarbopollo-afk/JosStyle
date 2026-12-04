@@ -15,8 +15,9 @@ fe, calendario, estadísticas, predicciones y logros. La IA **analiza y sugiere,
 **El nombre oficial es JosStyle.** *JC Fitness*, *JC Lifestyle* y *JC STYLE* son históricos (`CHANGELOG.md`,
 `especificaciones/`): no se usan en código, documentación ni interfaz nuevos.
 
-**Estado (2026-11-28):** `main` en **v3.162.0** (Horarios: entregas A y A-bis, PR #6, publicado);
-`claude/horarios-rediseno` en **v3.164.3** (12 commits más, sin integrar ni publicar). Manda el `package.json` de la
+**Estado (2026-12-04):** `main` en **v3.162.0** (Horarios: entregas A y A-bis, PR #6, publicado);
+`claude/horarios-rediseno` en **v3.164.3** (12 commits más, sin integrar ni publicar); `claude/horarios-fase3-compacto` en
+**v3.165.0** (la Fase 3 de Horarios, sin integrar ni publicar). Manda el `package.json` de la
 rama en la que se trabaje. Vite + React 18 + Tailwind + Supabase + función serverless en Vercel que hace de proxy a
 Anthropic.
 
@@ -30,8 +31,8 @@ Anthropic.
   **`claude/imagen-personal-integracion`** (B1–B9; **fusionarla en `main` lo autoriza Josué**) y
   **`claude/horarios-rediseno`** (línea técnica de Horarios; **integrarla en `main` lo autoriza Josué**). Imagen
   personal no se toca desde Fitness (D-01).
-- Pendiente: **Horarios Fase 3** (implementación de la nueva interfaz, cuando Josué la autorice), AXION (aplazado) y lo
-  que Josué abra. Detalle: `docs/claude/07_estado_actual_y_pendientes.md` y `docs/claude/11_horarios.md`.
+- Pendiente: lo que Josué decida de Horarios (revisión de la Fase 3 en el iPhone, R-1 a R-3, instalación e integración en
+  `main`, Fase 4), AXION (aplazado) y lo que Josué abra. Detalle: `docs/claude/07_estado_actual_y_pendientes.md` y `docs/claude/11_horarios.md`.
 - 🚨 **Antes de construir, mirar qué existe ya en `src/views/` y `src/lib/`** (Fitness: `MAPEO_EXISTENTE` en
   `src/lib/fitness.js`). **Antes de crear un archivo o un nombre exportado, buscarlo en todo el proyecto.**
 
@@ -117,11 +118,12 @@ cuenta al cerrar. Solo se para lo que no se puede hacer sin él (SQL que ejecuta
 
 ## Horarios — rediseño en 8 fases (detalle y fuentes: `docs/claude/11_horarios.md`)
 
-- **Fases (C-91):** las ocho de `docs/17` §13. 1 y 2, parciales; **3 = diseño (hecho, `docs/20`) + implementación de la
-  nueva interfaz (pendiente)**; 4–8 sin empezar. **Una entrega técnica (A, A-bis, E1, E1-R, bloque 1, E2-0, B…) no completa
+- **Fases (C-91):** las ocho de `docs/17` §13. 1 y 2, parciales; **3 terminada con limitaciones documentadas** (diseño en
+  `docs/20`; implementación en `claude/horarios-fase3-compacto`, `26dfd1e`, auditoría con conclusión B, sin probar en el
+  iPhone ni publicada; R-1 a R-3 sin corregir); 4–8 sin empezar. **Una entrega técnica (A, A-bis, E1, E1-R, bloque 1, E2-0, B…) no completa
   ninguna fase funcional.** La Fase 3 no puede terminar dejando horarios que no se puedan rellenar (el editor actual sigue).
-- **Hasta cerrar la Fase 3 se trabaja en manual** (C-91, `docs/17` §15): un paso por encargo y nada de encadenar fases ni
-  bloques de Horarios; ni commit, push, merge, `main` ni despliegue sin su autorización expresa. Prevalece sobre
+- **En Horarios se sigue trabajando en manual** (C-91, `docs/17` §15) hasta que exista el sistema de trabajo autónomo, que
+  es el requisito de entrada de la Fase 4: un paso por encargo y nada de encadenar fases ni bloques de Horarios; ni commit, push, merge, `main` ni despliegue sin su autorización expresa. Prevalece sobre
   «Encadenar sin parar».
 - 🛡 **`horarioTop` solo lo escribe su escritor protegido** (`src/lib/escritorOperaciones.js`, DEP-35): `saveData` y su cola
   rechazan `horarioTop` y `horarioBorradores`; un cambio que toque el horario **y** Estudios o la papelera va en **una**

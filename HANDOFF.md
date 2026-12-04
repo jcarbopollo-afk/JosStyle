@@ -2,6 +2,16 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-04 — 🗂 Horarios · Fase 3 terminada con limitaciones documentadas, v3.165.0; rama
+> `claude/horarios-fase3-compacto`, sin integrar en `main` ni publicar):** la Fase 3 (Mis horarios, la agenda conjunta, la
+> gestión de cada horario y sus versiones) está hecha en código, auditada (**conclusión B**) y subida (`26dfd1e`, con la
+> autorización de Josué del 2026-12-01). 🛡 N-1 protege cualquier cambio del horario, Deshacer incluido. **R-1 a R-3** siguen
+> en el código sin corregir; el diagnóstico de solo lectura en producción no encontró datos afectados. **Sin probar:**
+> PostgREST, Supabase real con esta rama, Safari y el iPhone (la revisión en el aparato, pendiente de Josué). **Siguiente, lo
+> decide Josué:** revisar en el iPhone; corregir R-1 a R-3 (encargo aparte); la instalación en producción y la integración en
+> `main`; o la entrada en la Fase 4, que exige antes el sistema de trabajo autónomo (C-91). Detalle en el CHANGELOG, en
+> `docs/03` C-92 · cierre y en `docs/claude/11_horarios.md`.
+>
 > **📅 ACTUALIZACIÓN (2026-11-22 — 📋 Horarios · E2-0 y C-91; solo documentación, sin integrar en `main` ni publicar):** **E2-0 está
 > hecho** en un Supabase independiente de pruebas (no en producción): **45/45**, sin fallos. Su evidencia está en el
 > scratchpad de la sesión y en las copias descargadas por Josué, **no en el repositorio** (registrarla, pendiente). **No se

@@ -56,6 +56,19 @@ function ok(cond, msg) {
 const seccion = (t) => console.log(`\n\x1b[1m${t}\x1b[0m`);
 
 const HOY = '2026-09-19';
+/* 🐛 (2026-12-04) Los escenarios se fechan desde `HOY`, pero `resumenDeRangos` no recibe fecha: la F13
+   (`resumenMuscular`) usa `todayISO()` y deja de comparar lo entrenado hace más de 90 días
+   (`RECENCIA_DIAS`). Con el reloj real, desde el 2026-12-03 la última sesión de `TRES()` (2026-09-03)
+   ya era «antigua» y la tendencia desaparecía. Toda la prueba corre con el reloj fijo en `HOY`, el mismo
+   patrón de reloj de mentira que `test-correlaciones-metricas.mjs`. */
+{
+  const RealDate = Date;
+  const fijo = new RealDate(`${HOY}T12:00:00`).getTime();
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { if (args.length === 0) super(fijo); else super(...args); }
+    static now() { return fijo; }
+  };
+}
 const LIB = leer('src/lib/resumenRangos.js');
 const VISTA = leer('src/views/RangosView.jsx');
 const COMP = leer('src/components/resumenRangos.jsx');

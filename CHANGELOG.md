@@ -1,5 +1,44 @@
 # CHANGELOG.md
 
+## 2026-12-04 — 🗂 Horarios · Fase 3 terminada con limitaciones documentadas (v3.165.0; rama `claude/horarios-fase3-compacto`, sin integrar ni publicar)
+
+> Cierre documental de la Fase 3 del rediseño de Horarios (`docs/17` §13: «Horario · Mis horarios · vista semanal ·
+> gestión de cada horario»). El código está en el commit `26dfd1e` de `claude/horarios-fase3-compacto`, subido con la
+> autorización expresa de Josué del 2026-12-01. **Sin integrar en `main` ni publicar**: `main` sigue en v3.162.0.
+
+### ✅ Qué trae la Fase 3
+- **Mis horarios** (segunda línea de Organización → Horario, `docs/20` §2.1): los cinco estados, activar con
+  coincidencias, desactivar, archivar, duplicar, crear (nace desactivado), «Cambiar nombre y fechas», «Eliminar»
+  (permanente, con su impacto) y las **versiones** manuales, con recuperar, renombrar y eliminar.
+- **La agenda conjunta** (Hoy, Día y Semana) sobre un solo motor, `resolverDia`; el editor actual sigue disponible y el
+  selector «Horario que editas» elige cuál se edita.
+- 🛡 **N-1 en cualquier cambio del horario** (`comprobarCambio`, `src/lib/activarHorario.js`): el embudo de `HorarioView` y la
+  red de `App.jsx`; **Deshacer también pasa N-1**, completo, a medias o nada (`src/lib/deshacerHorario.js`).
+- **Diagnóstico de fechas** de solo lectura (inicio, fin y excepciones, P12) en el panel de diagnóstico, y una consulta SQL
+  de solo lectura filtrada por UUID (`docs/claude/diagnostico-fechas-horarios-solo-lectura-2026-11-30.sql`).
+- 🐛 Chromium 158 (`flow-end`) en `profundidad.js`, y la prueba FIT 7/8, que fallaba cada día 1 de mes.
+
+### 🔎 Auditoría y riesgos
+- **Auditoría definitiva: conclusión B**, Fase 3 terminada con limitaciones documentadas
+  (`docs/claude/horarios-fase3-auditoria-definitiva-2026-11-30.md`).
+- **R-1, R-2 y R-3** (fechas mal formadas o imposibles): siguen en el código, **sin corregir**. El diagnóstico ejecutado
+  por Josué en producción el 2026-12-01 (solo lectura) no encontró datos afectados: 1 fila, 5 horarios con las fechas
+  vacías y 0 excepciones (`docs/claude/horarios-fase3-cierre-riesgos-R1-R3-2026-12-01.md`). Su corrección es un encargo
+  aparte.
+
+### ⚠️ Lo que falta y no se da por bueno
+- **Sin probar:** PostgREST (omitido), Supabase real con esta rama, Safari y el **iPhone** (R1). La revisión en el aparato
+  queda pendiente de Josué.
+- **Para publicar:** la instalación en producción (`supabase/horarios-instalacion.sql`, la ejecuta Josué) y la autorización
+  de integrar en `main`.
+- **La Fase 4** (constructor manual) no se empieza sin su autorización; el sistema de trabajo autónomo es su requisito de
+  entrada (C-91).
+
+**Verificación:** `bash scripts/verificar.sh` — TODO CORRECTO (2026-12-01, sobre `26dfd1e`): Chromium 4967, Motion SEALED,
+PostgREST omitido. Tras este cierre (solo documentación y la versión), vuelto a pasar el 2026-12-04: TODO CORRECTO
+(Chromium 4967, Motion SEALED, PostgREST omitido), después de corregir la prueba FIT F25 (`scripts/test-resumen-rangos.mjs`)
+fijando el reloj de la prueba: fallaba desde el 3 de diciembre por usar la fecha real con escenarios fechados el 19/09/2026.
+
 ## 2026-11-22 — 📋 Horarios · E2-0 en el Supabase de pruebas, C-91 y el estado real de las fases (solo documentación, sin versión nueva)
 
 > Con la autorización expresa de Josué del 2026-11-22. **Solo documentación** (`docs/03`, `docs/18`, `docs/19`, `docs/20`,

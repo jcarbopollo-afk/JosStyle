@@ -2406,3 +2406,30 @@ O-3). **No es el cierre de la Fase 3**: después habrá una auditoría final ind
 - el informe `docs/claude/horarios-fase3-funciones-finales-2026-11-30.md`;
 - las pruebas `scripts/test-funciones-finales-horarios.mjs` y la sección «Horarios F3 · funciones finales» de
   `scripts/test-app-real.mjs`.
+
+#### C-92 · cierre de la Fase 3 — 🗂 TERMINADA CON LIMITACIONES DOCUMENTADAS (2026-12-04) · Conclusión B, sin integrar ni publicar
+
+**Qué se cierra:** la Fase 3 de `docs/17` §13 (Horario · Mis horarios · vista semanal · gestión de cada horario), con los
+pasos 1 a 9, B-1 a B-4, Deshacer con N-1 y las funciones finales de las entradas anteriores de C-92.
+
+**Por qué se puede cerrar:**
+- la auditoría definitiva da **conclusión B** (`docs/claude/horarios-fase3-auditoria-definitiva-2026-11-30.md`);
+- no queda ningún requisito obligatorio sin hacer ni ningún defecto bloqueante;
+- el código está a salvo en `claude/horarios-fase3-compacto` (`26dfd1e`, autorizado por Josué el 2026-12-01), con
+  `verificar.sh` en verde.
+
+**Lectura que respeta las dos partes** (regla 49): «una fase está hecha cuando se ve y se usa en la aplicación» y «la Fase 3
+termina con conclusión B». Se cierra **en código y documentación**, y se dice lo que falta sin darlo por bueno:
+- la revisión en el iPhone (R1), que es de Josué;
+- PostgREST, Supabase real con esta rama y Safari, sin probar;
+- la publicación, que exige antes la instalación en producción y la autorización de integrar en `main`.
+
+**R-1 a R-3:** riesgos latentes en el código, **sin corregir**. El diagnóstico de solo lectura en producción del 2026-12-01
+no encontró datos afectados (`docs/claude/horarios-fase3-cierre-riesgos-R1-R3-2026-12-01.md`). No cambia ninguna decisión:
+P12 y `docs/19` §2.7 y §12.4 siguen como están.
+
+**Lo que no cambia:** C-91 (el sistema de trabajo autónomo es requisito de entrada de la Fase 4, y hasta entonces se trabaja
+en manual), las decisiones D1–D5, DEP-31, DEP-34 y DEP-35, y la prohibición de `horarios-protegido-deshacer.sql` e
+`horarios-regla-revision.sql` en producción.
+
+**Versión:** 3.164.3 → **3.165.0** (documentación y versión, más la corrección de la prueba FIT F25 `scripts/test-resumen-rangos.mjs`, que ahora fija su reloj; ningún cambio en el código de la aplicación).

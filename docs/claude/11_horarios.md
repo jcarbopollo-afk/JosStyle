@@ -129,6 +129,17 @@ Y en «Seis cosas» (Horario Top), en lugar de «…no va a Supabase (HT F2, apa
   - **La Fase 3 no está cerrada:** queda la auditoría final independiente.
   - El motor sigue leyendo como texto una fecha imposible ya guardada; solo se corrige desde el formulario.
   - Lo vigila `scripts/test-funciones-finales-horarios.mjs`.
+- 🗂 **Fase 3 TERMINADA CON LIMITACIONES DOCUMENTADAS (2026-12-04, v3.165.0).** Sustituye a las líneas «La Fase 3 no está
+  cerrada» de arriba, que se conservan como historia.
+  - Auditoría definitiva: **conclusión B** (`docs/claude/horarios-fase3-auditoria-definitiva-2026-11-30.md`).
+  - Código en `claude/horarios-fase3-compacto`, commit `26dfd1e` (autorizado por Josué el 2026-12-01), con
+    `verificar.sh` en verde. **Sin integrar en `main` ni publicar.**
+  - **R-1 a R-3** siguen en el código, sin corregir; el diagnóstico de solo lectura en producción (2026-12-01) no encontró
+    datos afectados (`docs/claude/horarios-fase3-cierre-riesgos-R1-R3-2026-12-01.md`). Corregirlos es un encargo aparte.
+  - **Sin probar:** PostgREST, Supabase real con esta rama, Safari y el iPhone. La revisión en el aparato es de Josué.
+  - **Lo siguiente lo decide Josué**: la revisión en el iPhone, R-1 a R-3, la instalación en producción y la integración en
+    `main`, o entrar en la Fase 4, que exige antes el sistema de trabajo autónomo (C-91). Hasta entonces se sigue en manual.
+  - Detalle: `docs/03` C-92 · cierre de la Fase 3.
 
 ## 4. Reglas de código que no se rompen
 
@@ -154,6 +165,7 @@ Y en «Seis cosas» (Horario Top), en lugar de «…no va a Supabase (HT F2, apa
 |---|---|---|
 | `main` (`dcb649e`) | v3.162.0 | Entregas A y A-bis (PR #6). Es lo publicado |
 | `claude/horarios-rediseno` (`f5f8dfe`) | v3.164.3 | 12 commits más: E1, E1-R R1–R5, F-1…F-3, C-89, bloque 1 y el cierre documental del 2026-11-22. **Sin integrar ni publicar** |
+| `claude/horarios-fase3-compacto` (`26dfd1e`, 2026-12-01) | v3.164.3 → v3.165.0 con el cierre | Lo de `claude/horarios-rediseno` + el `CLAUDE.md` compacto + **la Fase 3 entera**. **Sin integrar ni publicar** |
 
 Al llevar el `CLAUDE.md` compacto a `claude/horarios-rediseno`, **su `CLAUDE.md` largo se sustituye por el compacto**. Ni un
 merge ni un rebase lo debe reponer: con él vuelven unos 206 000 tokens a cada arranque.
