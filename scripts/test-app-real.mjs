@@ -21574,6 +21574,43 @@ await esperarTexto(/ACTIVOS \(2\)/i);
 await page.waitForTimeout(600);
 ok(foto_mh13() === guardado7b_mh13 && intentosProtegidos.length === intentos7b_mh13, '🚨 MH13 — las franjas no han escrito nada');
 
+/* 7 ter · F4-6 — el primer paso de «Crear a mano» (`docs/20` §8.2): «¿Desde dónde?» con las plantillas como botones y
+   «Copiar uno de mis horarios». La copia llega desactivada, con ids nuevos y las mismas clases; el original no cambia. */
+{
+  const original_mh13 = (almacen.horarioTop?.horarios || []).find((x) => x && x.nombre === 'Instituto MH13');
+  const forma_mh13 = () => JSON.stringify(original_mh13 && [(almacen.horarioTop?.horarios || []).find((x) => x && x.id === original_mh13.id), bloquesDe_mh4(original_mh13.id)]);
+  const formaAntes_mh13 = forma_mh13();
+  const clasesOriginal_mh13 = bloquesDe_mh4(original_mh13?.id).map((b) => [b.inicio, b.fin, b.titulo]).sort().join('|');
+  ok(await pulsar('Crear un horario') && await esperarQue_abis(formulario_mh5, 5000), 'MH13 — «Crear un horario» abre el primer paso');
+  const plantillas_mh13 = await page.evaluate(() => [...document.querySelectorAll('[data-crear-plantilla]')].map((b) => [b.getAttribute('data-crear-plantilla'), b.getAttribute('aria-pressed')]));
+  ok(plantillas_mh13.map((x) => x[0]).join(',') === 'colegio,semana,tarde,vacio' && plantillas_mh13.filter((x) => x[1] === 'true').map((x) => x[0]).join() === 'colegio',
+    `MH13 — «¿Desde dónde?»: las cuatro plantillas como botones, Colegio elegida (${JSON.stringify(plantillas_mh13)})`);
+  ok(/Desde cero/.test(await ver()) && !/Una plantilla tuya/.test(await ver()), 'MH13 — …«Desde cero» está; «Una plantilla tuya» no (todavía no se pueden guardar)');
+  ok(await page.evaluate(() => !!document.querySelector('[data-crear-copiar]')), 'MH13 — …y «Copiar uno de mis horarios»');
+  await page.click('[data-crear-plantilla="tarde"]');
+  ok(await page.evaluate(() => document.querySelector('[data-crear-plantilla="tarde"]')?.getAttribute('aria-pressed')) === 'true', 'MH13 — tocar «Tardes» la elige');
+  await page.click('[data-crear-copiar]');
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => !!document.querySelector('[data-crear-copiar-de]') && !document.querySelector('[data-crear-plantilla][aria-pressed="true"]')),
+    'MH13 — «Copiar uno de mis horarios» enseña cuál copiar y ninguna plantilla queda elegida');
+  ok(!/De qué es/.test(await texto_mh8('[data-mis-horarios-formulario]')) && /el que copias no cambia/.test(await ver()), 'MH13 — …sin «De qué es» (es el del copiado) y dice que el original no cambia');
+  await page.selectOption('[data-crear-copiar-de]', original_mh13?.id || '');
+  await page.fill('[data-mis-horarios-formulario] input', 'Copia MH13');
+  const intentos_mh13c = intentosProtegidos.length;
+  ok(await pulsar('Crear'), 'MH13 — «Crear»');
+  ok(await esperarQue_abis(() => !!porNombre_mh5('Copia MH13'), 10000), '🚨 MH13 — la copia LLEGA A LA CUENTA');
+  const copia_mh13 = porNombre_mh5('Copia MH13');
+  ok(copia_mh13 && copia_mh13.activo === false && copia_mh13.archivado === false && !copia_mh13.desde && !copia_mh13.hasta, '🚨 MH13 — …DESACTIVADA y sin fechas (C-92 punto 4)');
+  ok(intentosProtegidos.slice(intentos_mh13c).some((i) => i.llegada), 'MH13 — …por el escritor protegido');
+  ok(copia_mh13 && copia_mh13.id !== original_mh13?.id && bloquesDe_mh4(copia_mh13.id).map((b) => [b.inicio, b.fin, b.titulo]).sort().join('|') === clasesOriginal_mh13
+    && bloquesDe_mh4(copia_mh13.id).every((b) => !bloquesDe_mh4(original_mh13.id).some((o) => o.id === b.id)),
+    'MH13 — …con las mismas clases (ids nuevos)');
+  ok(forma_mh13() === formaAntes_mh13, '🚨 MH13 — el original no ha cambiado');
+  ok(await esperarQue_abis(async () => (await enEditor_mh5()) === copia_mh13?.id, 8000) && /Borrador · Copia MH13/.test(await ver()), 'MH13 — se abre el editor del borrador sobre la copia');
+  ok(await pulsar('Volver a Mis horarios') && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'MH13 — vuelve a Mis horarios (los activos, los mismos)');
+  await page.waitForTimeout(400);
+}
+
 /* 8 · Tamaños de pantalla. */
 ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — (el borrador, para medirlo)');
 ok(await pulsar('Añadir actividad'), 'MH13 — (con la hoja abierta)');

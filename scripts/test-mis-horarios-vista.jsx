@@ -180,13 +180,14 @@ comprobar('Mis horarios no llama a ningún guardado por su cuenta (ni saveData, 
 /* 🔄 Funciones finales — las acciones de la tarjeta (gestión, «Cambiar nombre y fechas», «Eliminar») salen por UN sitio,
    `guardarConAviso`; siguen siendo tres llamadas a onCambiar, y cada estado que llega lo ha calculado una función de la
    lógica (que comprueba lo que toca: N-1, fechas, confirmación). */
-comprobar('…y solo entrega a onCambiar lo que calculan aplicarAccionDeGestion, cambiarNombreYFechas, eliminarDesdeMisHorarios, crearHorarioNuevo y recuperar una versión, en tres sitios',
+comprobar('…y solo entrega a onCambiar lo que calculan aplicarAccionDeGestion, cambiarNombreYFechas, eliminarDesdeMisHorarios, crearHorarioNuevo o crearCopiaDeHorario y recuperar una versión, en tres sitios',
   (leer('src/views/MisHorariosView.jsx').replace(/\/\*[\s\S]*?\*\//g, '').match(/onCambiar\(/g) || []).length === 3 && /onCambiar\(r\.estado\)/.test(leer('src/views/MisHorariosView.jsx'))
   && /\.then\(\(\) => onCambiar\(siguiente\)\)/.test(leer('src/views/MisHorariosView.jsx'))
   && /const r = cambiarNombreYFechas\(horarioTop, horario\.id, campos, \{ hoy, asignaturas \}\);\s*if \(!r\.aplicado\) return r;/.test(leer('src/views/MisHorariosView.jsx'))
   && /const r = eliminarDesdeMisHorarios\(horarioTop, horario\.id, \{ confirmado: true, hoy \}\);/.test(leer('src/views/MisHorariosView.jsx'))
   && /guardar=\{\(estado\) => onCambiar\(estado\)\}/.test(leer('src/views/MisHorariosView.jsx'))
-  && /const r = crearHorarioNuevo\(/.test(leer('src/views/MisHorariosView.jsx')) && /const r = aplicarAccionDeGestion\(/.test(leer('src/views/MisHorariosView.jsx')));
+  /* 🔄 F4-6 — crear calcula con crearCopiaDeHorario (copiar uno de mis horarios) o con crearHorarioNuevo, y nada más. */
+  && /const r = campos && campos\.copiarDe\s*\? crearCopiaDeHorario\(horarioTop, [^)]*\)\s*: crearHorarioNuevo\(horarioTop, \{ \.\.\.campos, hoy \}\);/.test(leer('src/views/MisHorariosView.jsx')) && /const r = aplicarAccionDeGestion\(/.test(leer('src/views/MisHorariosView.jsx')));
 
 console.log('\n── 5. Lo de antes, igual ──');
 const normal = html(<HorarioView {...props} />);
@@ -280,8 +281,13 @@ comprobar('🚨 motivoParaNoCrear: con un conflicto abierto o bloqueado, no (se 
 const fuente5 = leer('src/views/MisHorariosView.jsx').replace(/\/\*[\s\S]*?\*\//g, '');
 const fuenteH = leer('src/views/HorarioView.jsx');
 comprobar('🚨 es el formulario de siempre: Mis horarios importa CrearHorario de HorarioView y no tiene otro',
-  /import \{ CrearHorario \} from '\.\/HorarioView'/.test(fuente5) && /<CrearHorario accent=\{accent\} onCancelar=\{\(\) => setCreando\(false\)\} onCrear=\{crear\} \/>/.test(fuente5)
-  && /export function CrearHorario\(\{ accent, onCrear, onCancelar \}\)/.test(fuenteH) && !/function CrearHorario|Nuevo horario/.test(fuente5));
+  /* 🔄 F4-6 (DC-24): el formulario recibe además `copiables` («Copiar uno de mis horarios»); sigue siendo EL MISMO. */
+  /import \{ CrearHorario \} from '\.\/HorarioView'/.test(fuente5) && /<CrearHorario accent=\{accent\} onCancelar=\{\(\) => setCreando\(false\)\} onCrear=\{crear\} copiables=\{horariosParaCopiar\(horarioTop\)\} \/>/.test(fuente5)
+  && /export function CrearHorario\(\{ accent, onCrear, onCancelar, copiables = null \}\)/.test(fuenteH) && !/function CrearHorario|Nuevo horario/.test(fuente5));
+comprobar('🚨 F4-6 · copiar uno de mis horarios es crearCopiaDeHorario (duplicarHorario, desactivado), no una copia a mano',
+  /crearCopiaDeHorario\(horarioTop, \{ horarioId: campos\.copiarDe, nombre: campos\.nombre, hoy \}\)/.test(fuente5) && !/duplicarHorario/.test(fuente5));
+comprobar('F4-6 · en Horario el formulario no ofrece copiar (no se le pasan `copiables`): solo Mis horarios',
+  !/<CrearHorario[^>]*copiables/.test(fuenteH));
 comprobar('🚨 la creación es crearHorarioNuevo (crearDesdePlantilla), no crearHorario ni crearDesdePlantilla a mano',
   /crearHorarioNuevo\(horarioTop/.test(fuente5) && !/crearDesdePlantilla|crearHorario\(|uid\(/.test(fuente5));
 comprobar('🚨 el editor se abre SOLO cuando el guardado llegó (hecho) o, si quedó pendiente, cuando llegue',

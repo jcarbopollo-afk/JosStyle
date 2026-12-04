@@ -44,7 +44,7 @@ import { Plegable } from '../components/layoutMotion';
 import { normalizarHorarioTop } from '../lib/horario';
 import { gruposDeMisHorarios, estadoDeHorario, accionesDeEstado } from '../lib/estadosHorario';
 import {
-  ACCIONES_DE_GESTION, aplicarAccionDeGestion, textoDeHecho, crearHorarioNuevo,
+  ACCIONES_DE_GESTION, aplicarAccionDeGestion, textoDeHecho, crearHorarioNuevo, crearCopiaDeHorario, horariosParaCopiar,
   cambiarNombreYFechas, eliminarDesdeMisHorarios, impactoDeEliminar, fechaParaFormulario,
 } from '../lib/gestionHorarios';
 import { CrearHorario } from './HorarioView';
@@ -483,7 +483,10 @@ export default function MisHorariosView({
     if (ocupado.current || !puedeCrear) return;
     const no = motivoParaNoCrear(escritor);
     if (no) { setCreando(false); setAviso({ tipo: 'error', texto: no }); return; }
-    const r = crearHorarioNuevo(horarioTop, { ...campos, hoy });
+    /* F4-6 (DC-24) — «Copiar uno de mis horarios»: la copia de siempre (`duplicarHorario`), desactivada y sin fechas. */
+    const r = campos && campos.copiarDe
+      ? crearCopiaDeHorario(horarioTop, { horarioId: campos.copiarDe, nombre: campos.nombre, hoy })
+      : crearHorarioNuevo(horarioTop, { ...campos, hoy });
     if (!r.aplicado) { setCreando(false); setAviso({ tipo: 'error', texto: r.texto }); return; }
     setBloqueo(null);
     setCreando(false);
@@ -592,7 +595,7 @@ export default function MisHorariosView({
       )}
       {puedeCrear && creando && (
         <div data-mis-horarios-formulario="">
-          <CrearHorario accent={accent} onCancelar={() => setCreando(false)} onCrear={crear} />
+          <CrearHorario accent={accent} onCancelar={() => setCreando(false)} onCrear={crear} copiables={horariosParaCopiar(horarioTop)} />
           <p className="text-xs px-1 mt-2" style={{ color: COLORS.textMuted }}>
             Nace desactivado: no sale en tu agenda hasta que lo actives.
           </p>

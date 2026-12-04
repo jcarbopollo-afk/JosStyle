@@ -87,7 +87,7 @@ La entrega B no puede empezar: TP-4 y TP-12 abiertas, `versionMinima` sin fijar 
 | **F4-3** | Confirmación protegida: copia `confirmacion` + guardado (`confirmarBorrador`, mismo patrón que recuperar una versión) | ✅ Conectada (`guardarBorradorDeHorario`, `App.jsx`) |
 | **F4-4** | Pantalla del editor del borrador (`src/views/BorradorHorarioView.jsx`), la hoja de actividad, copiar y vaciar días, Revisar y guardar, y su entrada desde Mis horarios | ✅ |
 | **F4-5** | Arrastrar una actividad (asa) y cambiar su duración (borde de abajo) en el borrador, con la hora nueva en directo y deshacer; los botones equivalentes siguen en la hoja (`horasTrasArrastre`, `useArrastrarEnVertical`) | ✅ |
-| **F4-6** | Lo que faltaba del editor: **franjas horarias** en el borrador (lista, editar, quitar, añadir, «Generar franjas» con su aviso, y crear rápido tocando una libre), **duplicar** una actividad y **«Vincular con…»** una asignatura de Estudios. Revisar y guardar ya estaba (F4-4) y «Crear un horario» ya abre el editor (DC-16) | 🟡 Hecho lo de arriba; queda el primer paso de «Crear a mano» (`docs/20` §8.2, DC-19) |
+| **F4-6** | Lo que faltaba del editor: **franjas horarias** en el borrador (lista, editar, quitar, añadir, «Generar franjas» con su aviso, y crear rápido tocando una libre), **duplicar** una actividad y **«Vincular con…»** una asignatura de Estudios. Revisar y guardar ya estaba (F4-4) y «Crear un horario» ya abre el editor (DC-16) | ✅ Más el primer paso de «Crear a mano» (`docs/20` §8.2, DC-24): plantillas como botones y «Copiar uno de mis horarios». Sigue pendiente lo que espera decisiones (DC-23: el tipo, «Una plantilla tuya») |
 | F4-7 | Exportación visual (PNG/PDF, D-H7) | Pendiente |
 | F4-8 | Recorrido de Chromium, `verificar.sh`, cierre documental | Pendiente |
 
@@ -193,6 +193,17 @@ Se anotan aquí con su motivo a medida que se toman.
   (sin eso sería un control decorativo, regla 8); «Copiar uno de mis horarios» ya existe como «Duplicar» en Mis horarios
   (nace desactivado). Siguiente paso de F4-6: las plantillas como botones y «Copiar uno de mis horarios» en el formulario.
 
+- **DC-24 · El primer paso de «Crear a mano»** (F4-6, `docs/20` §8.2): el formulario de siempre (`CrearHorario`, el mismo
+  en Horario y en Mis horarios) enseña «¿Desde dónde?» con las cuatro plantillas como **botones** (`aria-pressed`) en vez de
+  una lista desplegable, y, **solo en Mis horarios** (prop `copiables`), «Copiar uno de mis horarios» con un desplegable de
+  cuál. La copia es `duplicarHorario` (la de «Duplicar»), envuelta en `crearCopiaDeHorario` (`gestionHorarios.js`):
+  nombre puesto por él (vacío → «X (copia)»), **desactivada y sin fechas** aunque el original tuviera fechas o estuviera
+  archivado, ids nuevos, actividades compartidas, excepciones sin copiar; el original no cambia y la agenda tampoco (N-1).
+  Con la copia no se pregunta «De qué es» (es el del copiado). Se guarda por el mismo `onCambiar` y después abre el
+  editor del borrador, como crear. **Lo que no cambia (DC-23):** el tipo se sigue preguntando al crear desde plantilla
+  (hasta la pregunta «en el momento» de §9.3), «Una plantilla tuya» no sale (no hay pantalla para guardarlas) y el botón
+  sigue siendo «Crear» (§8.2 dice «Empezar»; cambiarlo rompe el nombre que ya conoce en Horario, sin aportar nada).
+
 ## 8. Registro de verificación
 
 Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecutables y lo no probado en aparatos reales.
@@ -234,14 +245,29 @@ Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecut
   Motion F20 SEALED 100/100, borrador 224 en esa pasada, `vite build` correcto); **omitidas** las pruebas contra PostgREST
   local (sin `HV_PGRST_URL`). No probado: el iPhone, Supabase real.
 
+- **2026-12-04 · F4-6 bloque 2 (DC-24, primer paso de «Crear a mano»):** `scripts/test-gestion-horarios.mjs` **234/234**
+  (sección 11: `horariosParaCopiar` y `crearCopiaDeHorario`: desactivada y sin fechas también desde uno archivado o con
+  fechas, la agenda no cambia, el original y sus clases no cambian, excepciones sin copiar, activarla después pasa N-1,
+  rechazos con el mismo estado). Mutación «la copia no se fuerza a desactivada»: **detectada** (5 fallos).
+  `scripts/test-mis-horarios-vista.jsx` **96/96** (dos comprobaciones de fuente dadas la vuelta al formulario con
+  `copiables`, sin aflojar «un solo formulario» ni «solo lo que calcula una función pura»; +2 nuevas). Chromium parcial
+  (MH13 · 7 ter: las cuatro plantillas como botones, elegir, copiar con su nombre, llega desactivada por el escritor
+  protegido con las mismas clases e ids nuevos, el original igual, abre el borrador de la copia): **123/123**; su primera
+  pasada cazó un aviso de React (`key` dentro de un objeto esparcido), corregido. **`verificar.sh` completo: TODO
+  CORRECTO** (Chromium 5097, gestión 235 en esa pasada); **omitidas** las pruebas contra PostgREST local (sin
+  `HV_PGRST_URL`). No probado: el iPhone, Supabase real.
+
 ## 9. Estado de continuidad y próximo paso exacto
 
-- **Último punto hecho (2026-12-04):** F4-5 subido (`a4577dc`, `claude/horarios-fase4-constructor`). F4-6 en parte:
-  franjas, duplicar y «Vincular con…» hechos y verificados (§5, DC-19 a DC-23, §8). **Sin commit**: solo en el árbol de trabajo.
-- **Archivos sin commit de F4-6:** `src/lib/borradorHorario.js`, `src/views/BorradorHorarioView.jsx`,
-  `scripts/test-borrador-horario.mjs`, `scripts/test-app-real.mjs` (MH13 · 7 bis), este documento.
-- **Siguiente:** pedir a Josué la autorización del commit y push de este bloque de F4-6; después, el primer paso de
-  «Crear a mano» (`docs/20` §8.2, DC-23), F4-7 (exportar PNG/PDF, D-H7) y F4-8 (cierre).
-- **Decisiones:** las de §6 y §7 (DC-19 a DC-23); ninguna funcional nueva pendiente.
+- **Último punto hecho (2026-12-04):** F4-6 bloque 1 subido (`1ab6175`). F4-6 bloque 2 (DC-24, primer paso de «Crear a
+  mano») hecho y verificado (`verificar.sh` TODO CORRECTO, §8). **Sin commit**: solo en el árbol de trabajo.
+- **Archivos sin commit:** `src/lib/gestionHorarios.js` (`horariosParaCopiar`, `crearCopiaDeHorario`),
+  `src/views/HorarioView.jsx` (`CrearHorario`), `src/views/MisHorariosView.jsx`, `scripts/test-gestion-horarios.mjs`
+  (sección 11), `scripts/test-mis-horarios-vista.jsx` (comprobaciones dadas la vuelta), `scripts/test-app-real.mjs`
+  (MH13 · 7 ter), este documento.
+- **Siguiente:** con `verificar.sh` en verde, pedir a Josué la autorización del commit y push; después F4-7 (exportar
+  PNG/PDF, D-H7) y F4-8 (cierre).
+- **Decisiones:** las de §6 y §7 (hasta DC-24); ninguna funcional nueva pendiente. Anotado para Josué (no bloquea): la
+  regla de AS F1 al crear una actividad con el nombre de una asignatura (DC-21).
 - **Riesgos y bloqueos:** bloque sin commit (se pierde si el contenedor se recicla); sin probar en el iPhone ni contra
   Supabase real; PostgREST local omitido; `verificar.sh` completo tarda más de 30 min (en segundo plano con límite largo).

@@ -135,6 +135,35 @@ export function crearHorarioNuevo(estado, { nombre = '', tipo = 'escolar', plant
   return { estado: siguiente, aplicado: true, motivo: '', texto: '', horario };
 }
 
+/* ===========================================================================
+   🗂 F4-6 — «COPIAR UNO DE MIS HORARIOS» EN EL PRIMER PASO DE «CREAR A MANO» (`docs/20` §8.2)
+   ===========================================================================
+   🚨 **No es una tercera creación.** Es `duplicarHorario` (HT F4), la misma que usa «Duplicar» de Mis horarios: ids
+   nuevos, actividades compartidas, excepciones sin copiar. Lo que cambia es que él pone el nombre (vacío → «X
+   (copia)», como Duplicar), y la copia nace **desactivada** y sin fechas (C-92 punto 4): no puede introducir ninguna
+   coincidencia hasta que la active (y entonces pasa N-1). Se puede copiar uno de cualquier estado, también archivado
+   (el curso pasado es el punto de partida típico del siguiente); el original no se toca. Pura: no escribe. */
+
+/** Los horarios que se pueden copiar, con su nombre (lo que enseña el formulario). Datos raros, fuera. */
+export function horariosParaCopiar(estado) {
+  const lista = esObjeto(estado) && Array.isArray(estado.horarios) ? estado.horarios : [];
+  return lista.filter((h) => esObjeto(h) && typeof h.id === 'string' && h.id)
+    .map((h) => ({ id: h.id, nombre: normalizarHorarioObj(h).nombre || 'Horario' }));
+}
+
+export function crearCopiaDeHorario(estado, { horarioId, nombre = '', hoy } = {}) {
+  const rechazo = (motivo) => ({ estado, aplicado: false, motivo, texto: TEXTOS_RECHAZO[motivo] || TEXTOS_RECHAZO.no_permitida });
+  if (!esObjeto(estado) || !diaQueExiste(hoy)) return rechazo('datos');
+  const guardado = (Array.isArray(estado.horarios) ? estado.horarios : []).find((h) => esObjeto(h) && h.id === horarioId);
+  if (typeof horarioId !== 'string' || !horarioId || !guardado) return rechazo('no_existe');
+  const limpio = String(nombre || '').trim();
+  const r = duplicarHorario(estado, horarioId, { nombre: limpio || `${normalizarHorarioObj(guardado).nombre} (copia)`, hoy });
+  if (r.error || !r.horario) return rechazo('no_existe');
+  const horario = { ...r.horario, activo: false, archivado: false };
+  const siguiente = { ...r.estado, horarios: r.estado.horarios.map((h) => (h.id === horario.id ? horario : h)) };
+  return { estado: siguiente, aplicado: true, motivo: '', texto: '', horario, copiados: r.copiados };
+}
+
 /** Lo que se le dice cuando la acción se ha hecho (`docs/20`: lo que pasa, en una frase, sin palabras técnicas). */
 export function textoDeHecho(accion, nombre, { copia = '' } = {}) {
   switch (accion) {

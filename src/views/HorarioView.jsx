@@ -108,13 +108,28 @@ const fechaCorta = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
    ===========================================================================
    *"Al pulsarla aparecerá una configuración inicial extremadamente sencilla."*
    Tres campos y una plantilla. Todo lo demás se cambia después.
-   🗂 Horarios F3 · paso 5 — se exporta para que «Mis horarios» use ESTE formulario (no uno segundo). Aquí no cambia. */
-export function CrearHorario({ accent, onCrear, onCancelar }) {
+   🗂 Horarios F3 · paso 5 — se exporta para que «Mis horarios» use ESTE formulario (no uno segundo).
+   🗂 F4-6 (`docs/20` §8.2, DC-24) — «¿Desde dónde?»: las plantillas de siempre (`PLANTILLAS_HORARIO`) como botones, no
+   en una lista desplegable, y, solo si quien lo usa pasa `copiables` (Mis horarios), «Copiar uno de mis horarios». Con
+   la copia no se pregunta «De qué es»: es el del horario copiado. `onCrear` recibe `{ nombre, tipo, plantillaId }` o
+   `{ nombre, copiarDe }`; crear y guardar siguen siendo de quien lo usa. «Una plantilla tuya» no sale: todavía no hay
+   pantalla para guardarlas (regla 8, DC-23). */
+export function CrearHorario({ accent, onCrear, onCancelar, copiables = null }) {
   const [nombre, setNombre] = useState('');
   /* B-2 — si no se ha podido crear (solo lectura, datos), se dice aquí y el formulario sigue abierto. */
   const [error, setError] = useState('');
   const [tipo, setTipo] = useState('escolar');
   const [plantillaId, setPlantillaId] = useState('colegio');
+  const lista = Array.isArray(copiables) ? copiables : [];
+  const [copiarDe, setCopiarDe] = useState(null);
+  const copiando = copiarDe !== null && lista.some((h) => h.id === copiarDe);
+  const opcion = (clave, activa, onClick, contenido, datos) => (
+    <button key={clave} type="button" onClick={onClick} aria-pressed={activa} {...datos}
+      className="px-3 py-2 rounded-xl text-left toque-44 active:opacity-70"
+      style={{ background: activa ? hexToRgba(accent, 0.16) : hexToRgba(COLORS.border, 0.3), border: `1px solid ${activa ? accent : 'transparent'}`, color: COLORS.text }}>
+      {contenido}
+    </button>
+  );
 
   return (
     <Card>
@@ -122,22 +137,39 @@ export function CrearHorario({ accent, onCrear, onCancelar }) {
       <Field label="Nombre">
         <TextInput value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Instituto, Gimnasio, Estudio…" />
       </Field>
-      <Field label="De qué es">
-        <Select value={tipo} onChange={(e) => setTipo(e.target.value)}>
-          {TIPOS_HORARIO.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-        </Select>
-      </Field>
-      <Field label="Empezar con">
-        <Select value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
-          {PLANTILLAS_HORARIO.map((p) => <option key={p.id} value={p.id}>{p.label} — {p.sub}</option>)}
-        </Select>
-      </Field>
+      {!copiando && (
+        <Field label="De qué es">
+          <Select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            {TIPOS_HORARIO.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </Select>
+        </Field>
+      )}
+      <p className="text-xs font-semibold mb-1.5" style={{ color: COLORS.textMuted }} id="crear-horario-desde">¿Desde dónde?</p>
+      <div className="flex flex-wrap gap-2 mb-2" role="group" aria-labelledby="crear-horario-desde">
+        {PLANTILLAS_HORARIO.map((p) => opcion(p.id, !copiando && plantillaId === p.id, () => { setPlantillaId(p.id); setCopiarDe(null); },
+          <><span className="block text-xs font-semibold">{p.label}</span><span className="block text-[10px]" style={{ color: COLORS.textMuted }}>{p.sub}</span></>,
+          { 'data-crear-plantilla': p.id }))}
+        {lista.length > 0 && opcion('copiar', copiando, () => setCopiarDe(copiando ? copiarDe : lista[0].id),
+          <span className="block text-xs font-semibold">Copiar uno de mis horarios</span>, { 'data-crear-copiar': '' })}
+      </div>
+      {copiando && (
+        <Field label="Cuál">
+          <Select value={copiarDe} onChange={(e) => setCopiarDe(e.target.value)} data-crear-copiar-de="">
+            {lista.map((h) => <option key={h.id} value={h.id}>{h.nombre}</option>)}
+          </Select>
+        </Field>
+      )}
       <p className="text-[11px] mb-3" style={{ color: COLORS.textMuted }}>
-        Es solo un punto de partida: los días y las horas se cambian después.
+        {copiando
+          ? 'Se copian sus días, franjas y actividades; el que copias no cambia. Las fechas y los días sueltos no se copian.'
+          : 'Es solo un punto de partida: los días y las horas se cambian después.'}
       </p>
       {error && <p className="text-xs mb-2" role="alert" style={{ color: COLORS.negative }}>{error}</p>}
       <div className="flex gap-2">
-        <PrimaryButton accent={accent} onClick={() => { const r = onCrear({ nombre, tipo, plantillaId }); setError(r && r.error ? r.error : ''); }}>Crear</PrimaryButton>
+        <PrimaryButton accent={accent} onClick={() => {
+          const r = onCrear(copiando ? { nombre, copiarDe } : { nombre, tipo, plantillaId });
+          setError(r && r.error ? r.error : '');
+        }}>Crear</PrimaryButton>
         <div style={{ width: 110, flexShrink: 0 }}>
           <GhostBtn onClick={onCancelar}>Cancelar</GhostBtn>
         </div>
