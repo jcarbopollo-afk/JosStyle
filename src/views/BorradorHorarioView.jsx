@@ -17,18 +17,20 @@
    para ellos. Los cambios de un solo día siguen en la agenda, que es donde hay una fecha.
    =========================================================================== */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check, GripVertical } from 'lucide-react';
+import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check, GripVertical, Clock } from 'lucide-react';
 import { useArrastrarEnVertical } from '../components/gestosMotion';
 import { COLORS } from '../tokens';
 import { hexToRgba, addDays } from '../lib/helpers';
 import { Card, SectionTitle, Field, TextInput, Textarea, Select, PrimaryButton, GhostBtn } from '../components/ui';
 import { DIAS_SEMANA, normalizarHorarioTop, duracionMinutos, tocaEsaSemana, lunesDe } from '../lib/horario';
 import { sugerencias, sumarMinutos, filasDe, eliminarBloque, vaciarDia, PALETA_ACTIVIDADES } from '../lib/horarioEditor';
-import { validarEstructura, describirProblema } from '../lib/horarioEstructura';
+import { validarEstructura, describirProblema, INTERVALOS } from '../lib/horarioEstructura';
 import {
   abrirBorrador, aplicarEnBorrador, deshacerEnBorrador, rehacerEnBorrador, puedeDeshacer, puedeRehacer,
   hayCambiosEnBorrador, diferenciasDelBorrador, diferenciasEntreContenidos, semanaDelBorrador, guardarHojaEnBorrador,
-  copiarDiaEnBorrador, confirmarBorradorEnEstado, confirmarBorrador, materialDeTexto, horasTrasArrastre, arrastrarEnBorrador,
+  copiarDiaEnBorrador, confirmarBorradorEnEstado, confirmarBorrador, materialDeTexto, horasTrasArrastre, arrastrarEnBorrador, duplicarEnBorrador,
+  franjasDelBorrador, anadirFranjaEnBorrador, editarFranjaEnBorrador, quitarFranjaEnBorrador, generarFranjasEnBorrador,
+  franjasLibresDelDia,
 } from '../lib/borradorHorario';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -70,7 +72,7 @@ function BotonPequeno({ children, onClick, tono, disabled, ...resto }) {
 
 /* ── LA HOJA DE UNA ACTIVIDAD (`docs/20` §11.2) ──────────────────────────────────────────────────────────────────── */
 
-function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onGuardar, onEliminar, onCancelar }) {
+function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onGuardar, onEliminar, onCancelar, onDuplicar }) {
   const [nombre, setNombre] = useState(inicial.nombre);
   const [dias, setDias] = useState(inicial.dias);
   const [inicio, setInicio] = useState(inicial.inicio);
@@ -83,6 +85,7 @@ function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onG
   const [notas, setNotas] = useState(inicial.notas);
   const [repeticion, setRepeticion] = useState(inicial.repeticion);
   const [empieza, setEmpieza] = useState(inicial.empieza);
+  const [vinculo, setVinculo] = useState(inicial.asignaturaId || null);
   const [borrar, setBorrar] = useState(false);
   const [error, setError] = useState('');
 
@@ -101,6 +104,7 @@ function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onG
     if (profesor !== inicial.profesor) cambios.profesor = profesor;
     if (materialDeTexto(material).join('\n') !== materialDeTexto(inicial.material).join('\n')) cambios.material = materialDeTexto(material);
     if (notas !== inicial.notas) cambios.notas = notas;
+    if ((vinculo || null) !== (inicial.asignaturaId || null)) cambios.asignaturaId = vinculo || null;
     if (repeticion !== inicial.repeticion || (repeticion === 'alternas' && empieza !== inicial.empieza)) {
       cambios.repeticion = repeticion;
       cambios.ancla = repeticion === 'alternas' ? (empieza === 'siguiente' ? addDays(lunesDe(hoy), 7) : lunesDe(hoy)) : '';
@@ -177,6 +181,21 @@ function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onG
             <Field label="Profesor o profesora"><TextInput value={profesor} onChange={(e) => setProfesor(e.target.value)} /></Field>
             <Field label="Material (separado por comas)"><TextInput value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="Regla, compás" /></Field>
             <Field label="Notas"><Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} /></Field>
+            {/* «Vincular con…» (`docs/20` §9.3): solo con Estudios; solo al elegirlo, nunca por coincidir el nombre. */}
+            {vinculo && vinculo === inicial.asignaturaId && !inicial.vinculoExiste ? (
+              <div className="mb-3" data-borrador-vinculo="huerfano">
+                <p className="text-xs mb-1" style={{ color: COLORS.text }}>Ya no existe en Estudios. Se guarda con su último nombre.</p>
+                <BotonPequeno onClick={() => setVinculo(null)} data-borrador-desvincular="">Desvincular</BotonPequeno>
+              </div>
+            ) : (asignaturas.length > 0 || vinculo) && (
+              <Field label="Vincular con…">
+                <Select value={vinculo || ''} onChange={(e) => { setVinculo(e.target.value || null); setError(''); }} data-borrador-campo="vinculo">
+                  <option value="">Nada (actividad independiente)</option>
+                  {asignaturas.map((a) => <option key={a.id} value={a.id}>{`${a.nombre} · de Estudios`}</option>)}
+                </Select>
+                {vinculo && <span className="block text-[11px] mt-1" style={{ color: COLORS.textMuted }}>El nombre lo pone Estudios: al cambiarlo allí, cambia aquí.</span>}
+              </Field>
+            )}
             <Field label="Repetición">
               <Select value={repeticion} onChange={(e) => setRepeticion(e.target.value)} data-borrador-campo="repeticion">
                 <option value="siempre">Cada semana</option>
@@ -207,6 +226,12 @@ function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onG
 
         {!esNueva && onEliminar && (
           <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${COLORS.border}` }}>
+            {!borrar && onDuplicar && (
+              <button type="button" onClick={() => { const r = onDuplicar(); if (r && r.error) setError(r.error); }}
+                className="text-xs font-semibold toque-44 mr-4" style={{ color: accent }} data-borrador-duplicar="">
+                Duplicar en este día
+              </button>
+            )}
             {!borrar ? (
               <button type="button" onClick={() => setBorrar(true)} className="text-xs font-semibold toque-44" style={{ color: COLORS.negative }}>
                 Quitar esta actividad de este día
@@ -342,7 +367,7 @@ function ClaseDelBorrador({ clase: c, accent, onAbrir, onArrastre }) {
   );
 }
 
-function DiaDelBorrador({ dia, accent, menuAbierto, menu, onMenu, onClase, onAnadir, onArrastre }) {
+function DiaDelBorrador({ dia, accent, menuAbierto, menu, onMenu, onClase, onAnadir, onArrastre, libres = [], onAnadirEnFranja }) {
   return (
     <div data-borrador-dia={dia.clave}>
       <div className="flex items-center justify-between gap-2 mb-1">
@@ -367,7 +392,123 @@ function DiaDelBorrador({ dia, accent, menuAbierto, menu, onMenu, onClase, onAna
           ))}
         </div>
       )}
+      {/* Crear rápido (`docs/20` §11.2): las franjas libres de este día; tocar una propone una actividad con sus horas. */}
+      {dia.dia && libres.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 mt-1" data-borrador-libres={dia.clave}>
+          <span className="text-[10px]" style={{ color: COLORS.textMuted }}>Libre:</span>
+          {libres.map((f) => (
+            <button key={f.id} type="button" onClick={() => onAnadirEnFranja(f)} data-borrador-libre={f.id}
+              aria-label={`Añadir actividad el ${dia.nombre.toLowerCase()} de ${f.inicio} a ${f.fin}${f.etiqueta ? ` (${f.etiqueta})` : ''}`}
+              className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold toque-44"
+              style={{ color: accent, border: `1px dashed ${hexToRgba(accent, 0.5)}` }}>
+              {f.etiqueta ? `${f.etiqueta} ${f.inicio}` : `${f.inicio}–${f.fin}`}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+/* ── FRANJAS HORARIAS (`docs/20` §11.2: lista, editar, quitar, «Añadir franja» y «Generar franjas») ──────────── */
+
+function PanelFranjas({ franjas, accent, onAnadir, onEditar, onQuitar, onGenerar, onCerrar }) {
+  const [editando, setEditando] = useState(null); // { id, inicio, fin, etiqueta }
+  const [quitar, setQuitar] = useState(null);
+  const [error, setError] = useState('');
+  const [gen, setGen] = useState({ desde: '08:00', hasta: '14:00', intervalo: 60, descanso: 0 });
+  const [generando, setGenerando] = useState(false);
+  const [pregunta, setPregunta] = useState(null);
+  const conError = (r, alAcabar) => { if (r && r.error) { setError(r.error); return; } setError(''); if (alAcabar) alAcabar(); };
+  const generar = (confirmado) => {
+    const r = onGenerar({ ...gen, confirmado });
+    if (r && r.error) { setError(r.error); return; }
+    if (r && r.pregunta) { setPregunta(r.pregunta); return; }
+    setError(''); setPregunta(null); setGenerando(false);
+  };
+  return (
+    <Card style={{ border: `1px solid ${COLORS.border}` }}>
+      <div data-borrador-franjas="">
+        <SectionTitle sub="Guías para crear rápido: una actividad fuera de ellas se ve igual">Franjas horarias</SectionTitle>
+        {franjas.length === 0 && <p className="text-xs mb-2" style={{ color: COLORS.textMuted }}>Este horario no tiene franjas.</p>}
+        <div className="space-y-1 mb-2">
+          {franjas.map((f) => (editando && editando.id === f.id ? (
+            <div key={f.id} className="rounded-lg p-2" style={{ background: COLORS.surface2 }} data-borrador-franja-editar={f.id}>
+              {f.conHora && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Empieza"><TextInput type="time" value={editando.inicio} onChange={(e) => { setEditando({ ...editando, inicio: e.target.value }); setError(''); }} data-borrador-franja-campo="inicio" /></Field>
+                  <Field label="Termina"><TextInput type="time" value={editando.fin} onChange={(e) => { setEditando({ ...editando, fin: e.target.value }); setError(''); }} data-borrador-franja-campo="fin" /></Field>
+                </div>
+              )}
+              <Field label="Nombre (opcional)"><TextInput value={editando.etiqueta} onChange={(e) => setEditando({ ...editando, etiqueta: e.target.value })} placeholder="Recreo" data-borrador-franja-campo="etiqueta" /></Field>
+              <div className="flex flex-wrap gap-2">
+                <BotonPequeno onClick={() => conError(onEditar(f.id, f.conHora ? { inicio: editando.inicio, fin: editando.fin, etiqueta: editando.etiqueta } : { etiqueta: editando.etiqueta }), () => setEditando(null))} data-borrador-franja-aplicar="">Aplicar</BotonPequeno>
+                <BotonPequeno onClick={() => { setEditando(null); setError(''); }}>Cancelar</BotonPequeno>
+              </div>
+            </div>
+          ) : quitar === f.id ? (
+            <div key={f.id} className="rounded-lg p-2" style={{ background: COLORS.surface2 }}>
+              <p className="text-xs mb-2" style={{ color: COLORS.text }}>
+                {f.actividades > 0
+                  ? `${f.actividades} ${f.actividades === 1 ? 'actividad cae' : 'actividades caen'} en esta franja. No se borran ni se mueven: conservan su hora.`
+                  : '¿Quitas esta franja?'}
+              </p>
+              <div className="flex gap-2">
+                <BotonPequeno tono="negativo" onClick={() => conError(onQuitar(f.id), () => setQuitar(null))} data-borrador-franja-quitar-si="">Quitar la franja</BotonPequeno>
+                <BotonPequeno onClick={() => setQuitar(null)}>Cancelar</BotonPequeno>
+              </div>
+            </div>
+          ) : (
+            <div key={f.id} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5" style={{ background: COLORS.surface2 }} data-borrador-franja-fila={f.id}>
+              <span className="text-xs font-semibold" style={{ color: COLORS.text }}>{f.conHora ? `${f.inicio}–${f.fin}` : '—'}</span>
+              {f.etiqueta && <span className="text-xs" style={{ color: COLORS.textMuted }}>{f.etiqueta}</span>}
+              <span className="text-[11px] ml-auto" style={{ color: COLORS.textMuted }}>{f.conHora ? `${f.minutos} min` : ''}</span>
+              <BotonPequeno onClick={() => { setQuitar(null); setError(''); setEditando({ id: f.id, inicio: f.inicio, fin: f.fin, etiqueta: f.etiqueta }); }} aria-label={`Editar la franja ${f.etiqueta || `${f.inicio}–${f.fin}`}`}>Editar</BotonPequeno>
+              <BotonPequeno tono="negativo" onClick={() => { setEditando(null); setQuitar(f.id); }} aria-label={`Quitar la franja ${f.etiqueta || `${f.inicio}–${f.fin}`}`}>Quitar</BotonPequeno>
+            </div>
+          )))}
+        </div>
+        <div className="flex flex-wrap gap-2 mb-2">
+          <BotonPequeno onClick={() => conError(onAnadir())} data-borrador-franja-anadir="">Añadir franja</BotonPequeno>
+          <BotonPequeno onClick={() => { setGenerando((x) => !x); setPregunta(null); setError(''); }} aria-expanded={generando} data-borrador-franjas-generar="">Generar franjas</BotonPequeno>
+        </div>
+        {generando && (
+          <div className="rounded-lg p-2 mb-2" style={{ background: COLORS.surface2 }} data-borrador-generar="">
+            <p className="text-[11px] mb-2" style={{ color: COLORS.textMuted }}>Crea de golpe todas las franjas del día. Sustituye las que hay; las actividades no se mueven.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Desde"><TextInput type="time" value={gen.desde} onChange={(e) => { setGen({ ...gen, desde: e.target.value }); setPregunta(null); setError(''); }} data-borrador-generar-campo="desde" /></Field>
+              <Field label="Hasta"><TextInput type="time" value={gen.hasta} onChange={(e) => { setGen({ ...gen, hasta: e.target.value }); setPregunta(null); setError(''); }} data-borrador-generar-campo="hasta" /></Field>
+            </div>
+            <Field label="Cada">
+              <Select value={gen.intervalo} onChange={(e) => { setGen({ ...gen, intervalo: Number(e.target.value) }); setPregunta(null); }} data-borrador-generar-campo="intervalo">
+                {INTERVALOS.map((n) => <option key={n} value={n}>{n} minutos</option>)}
+              </Select>
+            </Field>
+            <Field label="Descanso entre franjas">
+              <Select value={gen.descanso} onChange={(e) => { setGen({ ...gen, descanso: Number(e.target.value) }); setPregunta(null); }}>
+                {[0, 5, 10, 15, 20].map((n) => <option key={n} value={n}>{n === 0 ? 'Sin descanso' : `${n} minutos`}</option>)}
+              </Select>
+            </Field>
+            {pregunta ? (
+              <div data-borrador-generar-pregunta="">
+                <p className="text-xs mb-2" style={{ color: COLORS.text }}>
+                  {`${pregunta.huerfanos} ${pregunta.huerfanos === 1 ? 'actividad se quedaría' : 'actividades se quedarían'} fuera de las franjas nuevas. No se borran ni se mueven: conservan su hora.`}
+                </p>
+                <div className="flex gap-2">
+                  <BotonPequeno onClick={() => generar(true)} data-borrador-generar-si="">Generarlas igualmente</BotonPequeno>
+                  <BotonPequeno onClick={() => setPregunta(null)}>Cancelar</BotonPequeno>
+                </div>
+              </div>
+            ) : (
+              <BotonPequeno onClick={() => generar(false)} data-borrador-generar-aplicar="">Crear las franjas</BotonPequeno>
+            )}
+          </div>
+        )}
+        {error && <p role="alert" className="text-xs mb-2" style={{ color: COLORS.negative }}>{error}</p>}
+        <p className="text-[11px] mb-1" style={{ color: COLORS.textMuted }}>Queda en el borrador: tu agenda no cambia hasta que guardes.</p>
+        <button type="button" onClick={onCerrar} className="text-xs font-semibold toque-44" style={{ color: accent }} data-borrador-franjas-cerrar="">Cerrar</button>
+      </div>
+    </Card>
   );
 }
 
@@ -471,11 +612,13 @@ export default function BorradorHorarioView({
   const [salir, setSalir] = useState(false);
   const [aviso, setAviso] = useState(avisoAlAbrir && avisoAlAbrir.texto ? { tipo: 'hecho', texto: avisoAlAbrir.texto } : null);
   const [guardando, setGuardando] = useState(false);
+  const [franjasAbiertas, setFranjasAbiertas] = useState(false);
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
 
   const todas = useMemo(() => [...asignaturas, ...(borrador ? borrador.asignaturasNuevas : [])], [asignaturas, borrador]);
   const semana = useMemo(() => semanaDelBorrador(borrador, { asignaturas }), [borrador, asignaturas]);
+  const franjas = useMemo(() => franjasDelBorrador(borrador), [borrador]);
   const diferencias = useMemo(() => diferenciasDelBorrador(borrador, { asignaturas }), [borrador, asignaturas]);
   const hayCambios = hayCambiosEnBorrador(borrador);
   const horario = borrador ? normalizarHorarioTop(borrador.estado).horarios.find((h) => h.id === horarioId) : null;
@@ -512,9 +655,9 @@ export default function BorradorHorarioView({
     return r;
   };
 
-  const abrirNueva = (dia) => {
+  const abrirNueva = (dia, horas = null) => {
     const d = semana.dias.find((x) => x.dia === dia);
-    const h = horasPropuestas(horario, d ? d.clases : []);
+    const h = horas || horasPropuestas(horario, d ? d.clases : []);
     setMenuDia(null);
     setHoja({ bloqueId: null, inicial: { nombre: '', dias: dia ? [dia] : [], ...h, color: '', aula: '', profesor: '', material: '', notas: '', repeticion: 'siempre', empieza: 'esta' } });
   };
@@ -527,6 +670,7 @@ export default function BorradorHorarioView({
       inicial: {
         nombre: c.nombre, dias: dia && dia.dia ? [dia.dia] : [], inicio: c.inicio, fin: c.fin, color: c.color || '',
         aula: c.aula || '', profesor: c.profesor || '', material: (c.material || []).join(', '), notas: c.notas || '',
+        asignaturaId: c.asignaturaId || null, vinculoExiste: Boolean(c.vinculoExiste),
         repeticion: alternas ? 'alternas' : 'siempre',
         empieza: alternas && c.recurrencia.ancla && !tocaEsaSemana(c.recurrencia, hoy) ? 'siguiente' : 'esta',
       },
@@ -632,15 +776,40 @@ export default function BorradorHorarioView({
       {hoja ? (
         <HojaActividad key={hoja.bloqueId || 'nueva'} inicial={hoja.inicial} esNueva={!hoja.bloqueId} estado={borrador.estado}
           asignaturas={todas} accent={accent} hoy={hoy} onGuardar={guardarHoja} onCancelar={() => setHoja(null)}
-          onEliminar={hoja.bloqueId ? () => { aplicar((s) => eliminarBloque(s, hoja.bloqueId)); setHoja(null); } : null} />
+          onEliminar={hoja.bloqueId ? () => { aplicar((s) => eliminarBloque(s, hoja.bloqueId)); setHoja(null); } : null}
+          onDuplicar={hoja.bloqueId ? () => {
+            const r = aplicar((s) => duplicarEnBorrador(s, { bloqueId: hoja.bloqueId, hoy }));
+            if (r.error) return { error: r.error };
+            const c = r.resultado && r.resultado.bloque;
+            setHoja(null);
+            if (c) setAviso({ tipo: 'hecho', texto: `Duplicada en el mismo día, de ${c.inicio} a ${c.fin}. Tócala para cambiarla.` });
+            return r;
+          } : null} />
       ) : (
         <>
           <PrimaryButton accent={accent} icon={Plus} onClick={() => abrirNueva(null)}>Añadir actividad</PrimaryButton>
+          {franjasAbiertas ? (
+            <PanelFranjas franjas={franjas} accent={accent} onCerrar={() => setFranjasAbiertas(false)}
+              onAnadir={() => aplicar((s) => anadirFranjaEnBorrador(s, { horarioId }))}
+              onEditar={(filaId, datos) => aplicar((s) => editarFranjaEnBorrador(s, { horarioId, filaId, ...datos }))}
+              onQuitar={(filaId) => aplicar((s) => quitarFranjaEnBorrador(s, { horarioId, filaId }))}
+              onGenerar={(datos) => {
+                const r = aplicar((s) => generarFranjasEnBorrador(s, { horarioId, ...datos }));
+                return r.error ? { error: r.error } : { pregunta: r.resultado && r.resultado.pregunta };
+              }} />
+          ) : (
+            <button type="button" onClick={() => { setMenuDia(null); setFranjasAbiertas(true); }} data-borrador-franjas-abrir=""
+              className="inline-flex items-center gap-1 text-xs font-semibold toque-44" style={{ color: accent }}>
+              <Clock size={13} aria-hidden="true" /> {franjas.length ? `Franjas horarias (${franjas.length})` : 'Franjas horarias'}
+            </button>
+          )}
           <div className="space-y-4">
             {semana.dias.map((d) => (
               <DiaDelBorrador key={d.clave} dia={d} accent={accent} menuAbierto={menuDia === d.clave}
                 onMenu={() => setMenuDia((x) => (x === d.clave ? null : d.clave))}
                 onClase={abrirClase} onAnadir={() => abrirNueva(d.dia)}
+                libres={franjasLibresDelDia(franjas, d.clases)}
+                onAnadirEnFranja={(f) => abrirNueva(d.dia, { inicio: f.inicio, fin: f.fin })}
                 onArrastre={(c, dy, modo) => aplicar((st) => arrastrarEnBorrador(st, { bloqueId: c.id, dy, modo }))}
                 menu={(
                   <MenuDia dia={d} accent={accent} onCerrar={() => setMenuDia(null)}

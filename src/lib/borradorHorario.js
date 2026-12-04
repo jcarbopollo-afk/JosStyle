@@ -37,7 +37,11 @@ import {
   versionesDelHorario, resumenDeContenido,
 } from './versionesHorario';
 import { textoCanonico } from './guardiaHorario';
-import { crearBloqueRapido, anadirColumna, columnasDe, conflictosCon, moverBloque, editarBloque, ALCANCES } from './horarioEditor';
+import {
+  crearBloqueRapido, anadirColumna, columnasDe, conflictosCon, moverBloque, editarBloque, ALCANCES, duplicarBloque,
+  anadirFila, editarFila, eliminarFila, contarEnFila, filasDe,
+} from './horarioEditor';
+import { generarFranjas, impactoRegenerarFranjas, regenerarFranjas } from './horarioEstructura';
 
 const esObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const lista = (x) => (Array.isArray(x) ? x : []);
@@ -230,10 +234,22 @@ export const materialDeTexto = (t) => String(t || '').split(/[\n,]/).map((x) => 
  *   · aula y notas → los BLOQUES de esta hoja (el aula puede cambiar de un día a otro).
  *   · repetición → los bloques: «siempre» o «alternas» con la semana en que empieza (`ancla`, `normalizarRecurrencia`).
  */
-function aplicarMasOpciones(e, { actividadId, bloqueIds, mas }) {
+function aplicarMasOpciones(e, { actividadId, bloqueIds, mas, asignaturas = [] }) {
   if (!esObjeto(mas)) return e;
   const def = (k) => Object.prototype.hasOwnProperty.call(mas, k) && mas[k] !== undefined;
   let actividades = e.actividades;
+  /* «Vincular con…» (`docs/20` §9.3): la actividad pasa a ser ESA asignatura de Estudios (por `asignaturaId`; el nombre lo
+     pone Estudios), o deja de serlo («Desvincular») y se queda con el nombre que tenía. Solo al elegirlo: nunca por
+     coincidir el nombre aquí. Es de la actividad, así que cambia en todos sus horarios (el resumen lo dice). */
+  if (actividadId && def('asignaturaId')) {
+    const id = mas.asignaturaId || null;
+    const asig = id ? lista(asignaturas).find((x) => x && x.id === id) : null;
+    actividades = actividades.map((a) => (a.id !== actividadId ? a : normalizarActividad({
+      ...a,
+      nombre: asig ? asig.nombre : (nombreDeActividad(a, asignaturas) || a.nombre || ''),
+      asignaturaId: asig ? asig.id : null,
+    })));
+  }
   if (actividadId && (def('color') || def('profesor') || def('material'))) {
     actividades = actividades.map((a) => (a.id !== actividadId ? a : normalizarActividad({
       ...a,
@@ -260,6 +276,7 @@ export const TEXTOS_HOJA = Object.freeze({
   sin_nombre: 'Escribe un nombre.',
   horas: 'Esas horas no son válidas: la hora de fin tiene que ser después de la de inicio.',
   sin_ancla: 'Elige la semana en que empieza.',
+  vinculo: 'Esa asignatura ya no está en Estudios.',
   no_existe: 'Esa actividad ya no está en el borrador.',
   otro_horario: 'Esa actividad es de otro horario.',
 });
@@ -284,6 +301,7 @@ export function guardarHojaEnBorrador(estado, { horarioId, bloqueId = null, nomb
   if (!texto) return fallo('sin_nombre');
   if (!i || !f || !duracionMinutos(i, f)) return fallo('horas');
   if (esObjeto(mas) && mas.repeticion === 'alternas' && !diaQueExiste(mas.ancla)) return fallo('sin_ancla');
+  if (esObjeto(mas) && mas.asignaturaId && !lista(asignaturas).some((x) => x && x.id === mas.asignaturaId)) return fallo('vinculo');
   if (!e0.horarios.some((h) => h.id === horarioId)) return { estado: e0, error: TEXTOS_BORRADOR.no_existe, motivo: 'no_existe' };
 
   if (!bloqueId) {
@@ -291,7 +309,7 @@ export function guardarHojaEnBorrador(estado, { horarioId, bloqueId = null, nomb
     const r = anadirActividadEnDias(e0, { horarioId, dias: elegidos, inicio: i, fin: f, texto, asignaturas, hoy });
     if (r.error) return { ...r, estado: e0 };
     const ids = r.bloques.map((b) => b.id);
-    const estadoFinal = aplicarMasOpciones(r.estado, { actividadId: r.bloques[0] && r.bloques[0].actividadId, bloqueIds: ids, mas });
+    const estadoFinal = aplicarMasOpciones(r.estado, { actividadId: r.bloques[0] && r.bloques[0].actividadId, bloqueIds: ids, mas, asignaturas });
     return { estado: estadoFinal, bloques: estadoFinal.bloques.filter((b) => ids.includes(b.id)), asignaturaNueva: r.asignaturaNueva || null, error: null };
   }
 
@@ -336,7 +354,7 @@ export function guardarHojaEnBorrador(estado, { horarioId, bloqueId = null, nomb
   const copias = copiasEn.map((columnaId) => normalizarBloque({ ...editado, id: uid(), columnaId, creadoEn: hoy, actualizadoEn: hoy }));
   e = { ...e, bloques: [...e.bloques.map((b) => (b.id === bloqueId ? editado : b)), ...copias] };
   const ids = [editado.id, ...copias.map((c) => c.id)];
-  e = aplicarMasOpciones(e, { actividadId, bloqueIds: ids, mas });
+  e = aplicarMasOpciones(e, { actividadId, bloqueIds: ids, mas, asignaturas });
   return { estado: e, bloques: e.bloques.filter((b) => ids.includes(b.id)), asignaturaNueva, error: null };
 }
 
@@ -388,6 +406,110 @@ export function arrastrarEnBorrador(estado, { bloqueId, dy = 0, modo = 'mover' }
     : moverBloque(e, bloque.id, { inicio: h.inicio, fin: h.fin, forzar: true });
 }
 
+/**
+ * Duplicar una actividad en el borrador (`docs/17` §4 B, punto 4): la copia va al MISMO día, justo detrás de la original
+ * y con su misma duración; si detrás ya no cabe en el día, a la misma hora (y se marca «Coincide»: se mueve después). Con
+ * `forzar` dentro del motor, como las demás; N-1 al guardar. Devuelve la copia para decir dónde ha quedado.
+ *   { estado, bloque, error }
+ */
+export function duplicarEnBorrador(estado, { bloqueId, hoy } = {}) {
+  const e = normalizarHorarioTop(estado);
+  const b = e.bloques.find((x) => x.id === bloqueId);
+  if (!b) return { estado: e, error: 'Ese bloque ya no existe.' };
+  const dur = duracionMinutos(b.inicio, b.fin);
+  const f = minutosDe(b.fin);
+  const cabeDetras = dur > 0 && f !== null && f !== undefined && f + dur <= 23 * 60 + 59;
+  return duplicarBloque(e, b.id, { inicio: cabeDetras ? b.fin : b.inicio, forzar: true, hoy });
+}
+
+/* ── 2 bis³ · FRANJAS HORARIAS (`docs/20` §11.2: «se conserva entera», incluido «Generar franjas») ───────────── */
+
+export const TEXTOS_FRANJAS = Object.freeze({
+  horas: 'La franja tiene que acabar después de empezar.',
+  no_existe: 'Esa franja ya no existe.',
+  ninguna: 'Con esas horas no sale ninguna franja.',
+  horario: 'Ese horario ya no está en el borrador.',
+});
+
+const horarioDe = (e, horarioId) => e.horarios.find((h) => h.id === horarioId) || null;
+const horasValidas = (inicio, fin) => {
+  const i = normalizarHora(inicio); const f = normalizarHora(fin);
+  return Boolean(i && f && duracionMinutos(i, f) > 0);
+};
+
+/**
+ * Las franjas del horario del borrador, en su orden, con cuántas actividades caen en cada una. Derivado; no se guarda.
+ *   [{ id, inicio, fin, etiqueta, tipo, conHora, minutos, actividades }]
+ */
+export function franjasDelBorrador(borrador) {
+  if (!esObjeto(borrador) || !esObjeto(borrador.estado)) return [];
+  const e = normalizarHorarioTop(borrador.estado);
+  const h = horarioDe(e, borrador.horarioId);
+  if (!h) return [];
+  return filasDe(h).map((f) => {
+    const conHora = f.tipo === 'hora';
+    return {
+      id: f.id, inicio: f.inicio, fin: f.fin, etiqueta: f.etiqueta || '', tipo: f.tipo, conHora,
+      minutos: conHora ? duracionMinutos(f.inicio, f.fin) : 0,
+      actividades: conHora ? contarEnFila(e, h.id, f) : 0,
+    };
+  });
+}
+
+/** Añadir una franja (sin horas, continúa a la última, como siempre). Con horas imposibles, se dice: no se añade. */
+export function anadirFranjaEnBorrador(estado, { horarioId, inicio = '', fin = '', etiqueta = '' } = {}) {
+  const e = normalizarHorarioTop(estado);
+  if (!horarioDe(e, horarioId)) return { estado: e, error: TEXTOS_FRANJAS.horario };
+  if ((inicio || fin) && !horasValidas(inicio, fin)) return { estado: e, error: TEXTOS_FRANJAS.horas };
+  return { estado: anadirFila(e, horarioId, { inicio, fin, etiqueta }), error: null };
+}
+
+/** Cambiar las horas o el nombre de una franja. 🐛 P15: con horas imposibles AVISA (antes se ignoraba en silencio). */
+export function editarFranjaEnBorrador(estado, { horarioId, filaId, inicio, fin, etiqueta } = {}) {
+  const e = normalizarHorarioTop(estado);
+  const h = horarioDe(e, horarioId);
+  if (!h) return { estado: e, error: TEXTOS_FRANJAS.horario };
+  const f = h.filas.find((x) => x.id === filaId);
+  if (!f) return { estado: e, error: TEXTOS_FRANJAS.no_existe };
+  if (f.tipo === 'hora' && (inicio !== undefined || fin !== undefined)
+    && !horasValidas(inicio !== undefined ? inicio : f.inicio, fin !== undefined ? fin : f.fin)) {
+    return { estado: e, error: TEXTOS_FRANJAS.horas };
+  }
+  return { estado: editarFila(e, horarioId, filaId, { inicio, fin, etiqueta }), error: null };
+}
+
+/** Quitar una franja. Las actividades que caían en ella NO se borran ni se mueven: conservan su hora (HT F2). */
+export function quitarFranjaEnBorrador(estado, { horarioId, filaId } = {}) {
+  const e = normalizarHorarioTop(estado);
+  const h = horarioDe(e, horarioId);
+  if (!h) return { estado: e, error: TEXTOS_FRANJAS.horario };
+  if (!h.filas.some((x) => x.id === filaId)) return { estado: e, error: TEXTOS_FRANJAS.no_existe };
+  return { estado: eliminarFila(e, horarioId, filaId), error: null };
+}
+
+/**
+ * «Generar franjas»: sustituye las del horario por unas regulares (desde, hasta, cada y descanso). Antes de aplicar se
+ * mira el impacto (`impactoRegenerarFranjas`, el aviso de siempre): si alguna actividad quedaría fuera de todas, no se
+ * aplica sin `confirmado` y se devuelve la `pregunta` (con el mismo estado: no es un paso). Las actividades no se tocan.
+ *   { estado, error, pregunta?: { bloques, huerfanos }, franjas }
+ */
+export function generarFranjasEnBorrador(estado, { horarioId, desde, hasta, intervalo = 60, descanso = 0, confirmado = false } = {}) {
+  const e = normalizarHorarioTop(estado);
+  if (!horarioDe(e, horarioId)) return { estado: e, error: TEXTOS_FRANJAS.horario, franjas: [] };
+  if (!horasValidas(desde, hasta)) return { estado: e, error: TEXTOS_FRANJAS.horas, franjas: [] };
+  const franjas = generarFranjas({ desde: normalizarHora(desde), hasta: normalizarHora(hasta), intervalo, descanso });
+  if (!franjas.length) return { estado: e, error: TEXTOS_FRANJAS.ninguna, franjas };
+  const impacto = impactoRegenerarFranjas(e, horarioId, franjas);
+  if (!impacto.seguro && !confirmado) return { estado: e, error: null, pregunta: { bloques: impacto.bloques, huerfanos: impacto.huerfanos }, franjas };
+  return { estado: regenerarFranjas(e, horarioId, franjas), error: null, franjas };
+}
+
+/** Las franjas con hora de un día que están libres en el borrador (para «crear rápido» tocándolas, `docs/20` §11.2). */
+export function franjasLibresDelDia(franjas, clases) {
+  const ocupada = (f) => lista(clases).some((c) => c.inicio < f.fin && f.inicio < c.fin);
+  return lista(franjas).filter((f) => f.conHora && f.minutos > 0 && !ocupada(f));
+}
+
 /* ── 2 ter · LO QUE SE VE EN EL EDITOR ─────────────────────────────────── */
 
 /**
@@ -416,6 +538,9 @@ export function semanaDelBorrador(borrador, { asignaturas = [] } = {}) {
       material: act ? act.material : [],
       notas: b.notas || '',
       actividadId: b.actividadId,
+      /* El vínculo con Estudios (`docs/20` §9.3): su asignatura, y si todavía existe. */
+      asignaturaId: (act && act.asignaturaId) || null,
+      vinculoExiste: Boolean(act && act.asignaturaId && todas.some((x) => x && x.id === act.asignaturaId)),
       recurrencia: b.recurrencia,
       coincide: choques.length > 0,
     };

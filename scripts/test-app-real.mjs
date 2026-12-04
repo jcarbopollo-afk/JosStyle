@@ -21328,7 +21328,9 @@ for (const [k, v] of Object.entries(deAntes_mh12)) { if (v === undefined) delete
      · salir con cambios pregunta; «Salir sin guardar» no escribe nada;
      · a 320, 768 y 1280 px nada se sale de lado; ni un error en la consola.
    ⚠️ Sufijo `_mh13`. Es la última sección: deja `almacen` como estaba (también las filas del historial). */
-const deAntes_mh13 = Object.fromEntries(Object.keys(almacen).filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+const deAntes_mh13 = Object.fromEntries([...new Set(['estudios', ...Object.keys(almacen)])].filter((k) => k === 'horarioTop' || k === 'estudios' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+/* Una asignatura de Estudios para «Vincular con…» (F4-6). */
+almacen.estudios = { ...(almacen.estudios || {}), programas: (almacen.estudios && almacen.estudios.programas) || [], asignaturas: [{ id: 'mh13-as-fq', nombre: 'Física y Química MH13' }] };
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 const erroresAntes_mh13 = errores.length;
 almacen.horarioTop = {
@@ -21508,6 +21510,69 @@ ok(await pulsar('Volver a Mis horarios') && await pulsar('Salir sin guardar'), '
 await esperarTexto(/ACTIVOS \(2\)/i);
 await page.waitForTimeout(600);
 ok(foto_mh13() === guardado7_mh13 && intentosProtegidos.length === intentos7_mh13, '🚨 MH13 — …no se escribe nada: el lunes sigue con Mates');
+
+/* 7 bis · F4-6: las franjas horarias dentro del borrador (lista, generar, crear rápido en una libre, editar con horas
+   imposibles, quitar) y que nada se escribe sin guardar. */
+ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — (el borrador, para las franjas)');
+const guardado7b_mh13 = foto_mh13(); const intentos7b_mh13 = intentosProtegidos.length;
+const clic_mh13 = (sel) => page.evaluate((x) => { const b = document.querySelector(x); if (!b) return false; b.click(); return true; }, sel);
+const franjasFilas_mh13 = () => page.evaluate(() => [...document.querySelectorAll('[data-borrador-franja-fila]')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+ok(await clic_mh13('[data-borrador-franjas-abrir]') && !!(await page.waitForSelector('[data-borrador-franjas]', { timeout: 5000 }).catch(() => null)), 'MH13 — «Franjas horarias» abre su panel');
+const antes7b_mh13 = (await franjasFilas_mh13()).length;
+ok(await clic_mh13('[data-borrador-franjas-generar]'), 'MH13 — «Generar franjas»');
+await page.fill('[data-borrador-generar-campo="desde"]', '08:00');
+await page.fill('[data-borrador-generar-campo="hasta"]', '10:00');
+await page.selectOption('[data-borrador-generar-campo="intervalo"]', '60');
+ok(await clic_mh13('[data-borrador-generar-aplicar]'), 'MH13 — 8:00–10:00 cada 60 min, «Crear las franjas»');
+await page.waitForTimeout(300);
+ok(/^4 actividades se quedarían fuera de las franjas nuevas/.test(await texto_mh8('[data-borrador-generar-pregunta]')) && (await franjasFilas_mh13()).length === antes7b_mh13,
+  `MH13 — Mates (lu. y ma.) y Física (mi. y vi.) quedarían fuera: lo dice ANTES de aplicar, y no aplica (${antes7b_mh13} franja de antes)`);
+ok(await clic_mh13('[data-borrador-generar-si]'), 'MH13 — «Generarlas igualmente»');
+await page.waitForTimeout(300);
+ok(JSON.stringify(await franjasFilas_mh13()) === JSON.stringify(['08:00–09:00 60 min Editar Quitar', '09:00–10:00 60 min Editar Quitar']), `MH13 — dos franjas, 8–9 y 9–10 (${(await franjasFilas_mh13()).join(' | ')})`);
+ok(/^1 cambio$/.test(await cuenta_mh13()), `MH13 — cuenta como un cambio del borrador (${await cuenta_mh13()})`);
+/* Editar con horas imposibles: lo dice y no cambia (P15). */
+ok(await pulsar('Editar la franja 09:00–10:00'), 'MH13 — editar la de 9');
+await page.fill('[data-borrador-franja-campo="inicio"]', '11:00');
+ok(await clic_mh13('[data-borrador-franja-aplicar]'), 'MH13 — inicio a las 11 (después del fin), «Aplicar»');
+ok(/La franja tiene que acabar después de empezar/.test(await texto_mh8('[data-borrador-franjas]')) && !!(await page.evaluate(() => document.querySelector('[data-borrador-franja-editar]'))), '🐛 MH13 — P15: lo dice, y sigue abierta para corregirla');
+await page.fill('[data-borrador-franja-campo="inicio"]', '09:00');
+await page.fill('[data-borrador-franja-campo="etiqueta"]', 'Tutoría');
+ok(await clic_mh13('[data-borrador-franja-aplicar]') && (await franjasFilas_mh13()).some((t) => /09:00–10:00 Tutoría/.test(t)), 'MH13 — con un nombre, «Tutoría»');
+ok(await clic_mh13('[data-borrador-franjas-cerrar]'), 'MH13 — se cierra el panel');
+/* Crear rápido: el miércoles (vacío) ofrece las dos libres; tocar una abre la hoja con sus horas. */
+ok(await page.evaluate(() => [...document.querySelectorAll('[data-borrador-libres="dia-3"] [data-borrador-libre]')].map((e) => e.innerText.trim()).join('|')) === '08:00–09:00|Tutoría 09:00', 'MH13 — el miércoles: «Libre: 08:00–09:00 · Tutoría 09:00»');
+ok(await pulsar('Añadir actividad el miércoles de 09:00 a 10:00 (Tutoría)'), 'MH13 — se toca «Tutoría 09:00»');
+ok(await page.evaluate(() => document.querySelector('[data-borrador-campo="inicio"]').value === '09:00' && document.querySelector('[data-borrador-campo="fin"]').value === '10:00' && document.querySelector('[data-borrador-dia-boton="3"]').getAttribute('aria-pressed') === 'true'), 'MH13 — …la hoja nueva llega con 9:00–10:00 y el miércoles marcado');
+ok(await pulsar('Cancelar'), 'MH13 — (se cancela)');
+/* Quitar una franja. */
+ok(await clic_mh13('[data-borrador-franjas-abrir]') && await pulsar('Quitar la franja 08:00–09:00') && await clic_mh13('[data-borrador-franja-quitar-si]'), 'MH13 — quitar la de 8');
+await page.waitForTimeout(300);
+ok((await franjasFilas_mh13()).length === 1, 'MH13 — …queda una');
+ok(await pulsar('Deshacer en el borrador') && (await franjasFilas_mh13()).length === 2, 'MH13 — y «Deshacer» la devuelve');
+ok(await clic_mh13('[data-borrador-franjas-cerrar]'), 'MH13 — se cierra el panel');
+/* F4-6 · Duplicar una actividad: al mismo día, justo detrás. */
+ok(await tocarClase_mh13(1, 'Mates MH13') && await clic_mh13('[data-borrador-duplicar]'), 'MH13 — Mates del lunes: «Duplicar en este día»');
+ok(/Duplicada en el mismo día, de 11:00 a 12:00/.test(await texto_mh8('[data-borrador-aviso]')), 'MH13 — …dice dónde ha quedado (11:00–12:00)');
+ok(JSON.stringify((await clasesDia_mh13(1)).map((t) => (t.match(/\d\d:\d\d–\d\d:\d\d/) || [''])[0])) === JSON.stringify(['10:00–11:00', '11:00–12:00']) && (await clasesDia_mh13(1)).every((t) => /Mates MH13/.test(t)), 'MH13 — …el lunes tiene Mates de 10 a 11 y su copia de 11 a 12');
+/* F4-6 · «Vincular con…» una asignatura de Estudios, desde «Más opciones» (solo al elegirla). */
+ok(await tocarClase_mh13(3, 'Física MH13') && await clic_mh13('[data-borrador-mas]'), 'MH13 — Física del miércoles: «Más opciones»');
+const opciones_mh13 = await page.evaluate(() => [...(document.querySelector('[data-borrador-campo="vinculo"]')?.options || [])].map((o) => [o.value, o.text]));
+ok(opciones_mh13.length === 2 && opciones_mh13[1][1] === 'Física y Química MH13 · de Estudios' && opciones_mh13[0][1] === 'Nada (actividad independiente)' && opciones_mh13[0][0] === '', `MH13 — «Vincular con…»: sin vincular por defecto, y las asignaturas de Estudios (${opciones_mh13.length - 1})`);
+{
+  const [id_mh13, texto_mh13] = opciones_mh13[1] || ['', ''];
+  const nombreAsig_mh13 = texto_mh13.replace(/ · de Estudios$/, '');
+  await page.selectOption('[data-borrador-campo="vinculo"]', id_mh13);
+  ok(/El nombre lo pone Estudios/.test(await texto_mh8('[data-borrador-hoja]')), 'MH13 — …elegida una: «El nombre lo pone Estudios»');
+  ok(await pulsar('Aplicar'), 'MH13 — «Aplicar»');
+  await page.waitForTimeout(300);
+  ok((await clasesDia_mh13(3)).some((t) => t.includes(nombreAsig_mh13)) && (await clasesDia_mh13(5)).some((t) => t.includes(nombreAsig_mh13)), `MH13 — …la actividad pasa a llamarse «${nombreAsig_mh13}» (miércoles y viernes: es la misma actividad)`);
+  ok(await pulsar('Deshacer en el borrador') && (await clasesDia_mh13(3)).some((t) => /Física MH13/.test(t)), 'MH13 — y «Deshacer» la deja como estaba');
+}
+ok(await pulsar('Volver a Mis horarios') && await pulsar('Salir sin guardar'), 'MH13 — «Salir sin guardar»');
+await esperarTexto(/ACTIVOS \(2\)/i);
+await page.waitForTimeout(600);
+ok(foto_mh13() === guardado7b_mh13 && intentosProtegidos.length === intentos7b_mh13, '🚨 MH13 — las franjas no han escrito nada');
 
 /* 8 · Tamaños de pantalla. */
 ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — (el borrador, para medirlo)');

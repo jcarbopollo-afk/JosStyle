@@ -12,6 +12,8 @@ import {
   TEXTOS_BORRADOR, LIMITE_PASOS_BORRADOR, textoParaComparar, confirmarBorrador, TEXTOS_CONFIRMAR,
   guardarHojaEnBorrador, semanaDelBorrador, copiarDiaEnBorrador, TEXTOS_HOJA, materialDeTexto,
   horasTrasArrastre, PASO_ARRASTRE_MINUTOS, MINUTOS_POR_PIXEL_ARRASTRE, arrastrarEnBorrador,
+  franjasDelBorrador, anadirFranjaEnBorrador, editarFranjaEnBorrador, quitarFranjaEnBorrador, generarFranjasEnBorrador,
+  franjasLibresDelDia, TEXTOS_FRANJAS, duplicarEnBorrador,
 } from '../src/lib/borradorHorario.js';
 import { crearEscritorDeVersiones, CLAVES_LOCALES_HISTORIAL } from '../src/lib/historialVersiones.js';
 import { versionesDelHorario } from '../src/lib/versionesHorario.js';
@@ -593,6 +595,109 @@ seccion('14. Arrastrar y cambiar la duración (F4-5)');
   const largo = conOp(abrir(eMismo), (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 30, modo: 'duracion' }));
   ok(largo.aplicado && bl(largo.borrador, 'm').fin === '11:30', 'estirar Mates hasta pisar a Lengua, lo mismo: se deja y se marca');
   ok(!cc.aplicado && cc.motivo === 'coincide' && cc.estado === e, '🚨 …pero no se puede guardar: N-1, la agenda entera');
+}
+
+seccion('15. Franjas horarias en el borrador (F4-6)');
+{
+  const F = (id, inicio, fin, posicion, extra = {}) => ({ id, inicio, fin, etiqueta: '', posicion, visible: true, tipo: 'hora', color: '', ...extra });
+  const conFranjas = () => {
+    const e = BASE();
+    e.horarios[0] = { ...e.horarios[0], filas: [F('f1', '09:00', '10:00', 0), F('f2', '10:00', '11:00', 1), F('f3', '11:00', '11:30', 2, { etiqueta: 'Recreo' })] };
+    return e;
+  };
+  const e = conFranjas();
+  const b = abrir(e);
+  const fr = franjasDelBorrador(b);
+  ok(fr.map((f) => f.id).join() === 'f1,f2,f3' && fr[2].etiqueta === 'Recreo' && fr[2].minutos === 30, 'las franjas del horario, en su orden, con nombre y duración');
+  ok(fr.find((f) => f.id === 'f2').actividades === 1 && fr.find((f) => f.id === 'f1').actividades === 1, '…y cuántas actividades caen en cada una (Mates 10–11 en f2; Lengua 9–10 en f1)');
+  ok(franjasDelBorrador(abrir(e, 'con')).length === 0 && franjasDelBorrador(null).length === 0, 'un horario sin franjas, o sin borrador: ninguna');
+
+  /* Añadir. */
+  const a1 = conOp(b, (s) => anadirFranjaEnBorrador(s, { horarioId: 'ins' }));
+  const nuevas = franjasDelBorrador(a1.borrador);
+  ok(a1.aplicado && nuevas.length === 4 && nuevas[3].inicio === '11:30' && nuevas[3].fin === '12:00', '«Añadir franja» sin horas continúa a la última (11:30–12:00)');
+  const a2 = conOp(b, (s) => anadirFranjaEnBorrador(s, { horarioId: 'ins', inicio: '12:00', fin: '13:00', etiqueta: 'Comida' }));
+  ok(a2.aplicado && franjasDelBorrador(a2.borrador).some((f) => f.inicio === '12:00' && f.etiqueta === 'Comida'), 'con horas y nombre');
+  const a3 = conOp(b, (s) => anadirFranjaEnBorrador(s, { horarioId: 'ins', inicio: '13:00', fin: '12:00' }));
+  ok(!a3.aplicado && a3.error === TEXTOS_FRANJAS.horas, '🐛 P15: horas imposibles se dicen y no se añade');
+
+  /* Editar. */
+  const e1 = conOp(b, (s) => editarFranjaEnBorrador(s, { horarioId: 'ins', filaId: 'f3', inicio: '11:00', fin: '11:20', etiqueta: 'Patio' }));
+  ok(e1.aplicado && franjasDelBorrador(e1.borrador).find((f) => f.id === 'f3').fin === '11:20' && franjasDelBorrador(e1.borrador).find((f) => f.id === 'f3').etiqueta === 'Patio', 'editar horas y nombre');
+  const e2 = conOp(b, (s) => editarFranjaEnBorrador(s, { horarioId: 'ins', filaId: 'f3', inicio: '12:00' }));
+  ok(!e2.aplicado && e2.error === TEXTOS_FRANJAS.horas, '🐛 P15: un inicio después del fin AVISA (antes se ignoraba en silencio)');
+  ok(conOp(b, (s) => editarFranjaEnBorrador(s, { horarioId: 'ins', filaId: 'nada', inicio: '08:00' })).error === TEXTOS_FRANJAS.no_existe, 'una franja que no existe');
+  ok(conOp(b, (s) => editarFranjaEnBorrador(s, { horarioId: 'ins', filaId: 'f1', etiqueta: 'Primera' })).aplicado, 'solo el nombre, sin tocar las horas');
+
+  /* Quitar: las actividades se quedan con su hora. */
+  const q = conOp(b, (s) => quitarFranjaEnBorrador(s, { horarioId: 'ins', filaId: 'f2' }));
+  const mq = q.borrador.estado.bloques.find((x) => x.id === 'm');
+  ok(q.aplicado && franjasDelBorrador(q.borrador).length === 2 && mq.inicio === '10:00' && mq.fin === '11:00', 'quitar una franja no borra ni mueve la actividad que caía en ella');
+  ok(conOp(b, (s) => quitarFranjaEnBorrador(s, { horarioId: 'ins', filaId: 'nada' })).error === TEXTOS_FRANJAS.no_existe, 'quitar una que no existe: error');
+
+  /* Generar. */
+  const g1 = conOp(b, (s) => generarFranjasEnBorrador(s, { horarioId: 'ins', desde: '08:00', hasta: '12:00', intervalo: 60 }));
+  ok(g1.aplicado && franjasDelBorrador(g1.borrador).map((f) => `${f.inicio}-${f.fin}`).join() === '08:00-09:00,09:00-10:00,10:00-11:00,11:00-12:00', '«Generar franjas» 8–12 cada 60 min: cuatro franjas, sustituyen a las de antes');
+  ok(JSON.stringify(g1.borrador.estado.bloques.map((x) => [x.id, x.inicio, x.fin])) === JSON.stringify(b.estado.bloques.map((x) => [x.id, x.inicio, x.fin])), '…y ninguna actividad cambia de hora');
+  const g2 = conOp(b, (s) => generarFranjasEnBorrador(s, { horarioId: 'ins', desde: '15:00', hasta: '18:00', intervalo: 60 }));
+  ok(!g2.aplicado && !g2.error && g2.resultado.pregunta && g2.resultado.pregunta.huerfanos === 2, 'si dejaría actividades fuera de todas las franjas, pregunta antes (2 fuera) y no aplica');
+  const g3 = conOp(b, (s) => generarFranjasEnBorrador(s, { horarioId: 'ins', desde: '15:00', hasta: '18:00', intervalo: 60, confirmado: true }));
+  ok(g3.aplicado && franjasDelBorrador(g3.borrador).length === 3, '…y con «Hacerlo igualmente», se aplica');
+  ok(conOp(b, (s) => generarFranjasEnBorrador(s, { horarioId: 'ins', desde: '12:00', hasta: '08:00' })).error === TEXTOS_FRANJAS.horas, 'desde después de hasta: error');
+  ok(conOp(b, (s) => generarFranjasEnBorrador(s, { horarioId: 'ins', desde: '08:00', hasta: '08:30', intervalo: 60 })).error === TEXTOS_FRANJAS.ninguna, 'un intervalo que no cabe: «no sale ninguna franja»');
+  ok(!hayCambiosEnBorrador(deshacerEnBorrador(g1.borrador).borrador), 'generar es un paso que se deshace');
+
+  /* Las franjas solo son del horario del borrador, y cuentan en el resumen; no cambian la agenda (N-1 no se queja). */
+  ok(JSON.stringify(g1.borrador.estado.horarios.filter((h) => h.id !== 'ins')) === JSON.stringify(b.estado.horarios.filter((h) => h.id !== 'ins')), 'los demás horarios no se tocan');
+  ok(diferenciasDelBorrador(g1.borrador).lineas.includes('~ Cambian las franjas horarias'), 'el resumen dice «Cambian las franjas horarias»');
+  const cf = confirmarBorradorEnEstado(e, g1.borrador, opc);
+  ok(cf.aplicado === true, `cambiar franjas no es una coincidencia: se puede guardar (${cf.motivo || 'ok'})`);
+
+  /* Crear rápido: las franjas libres de un día. */
+  const lunes = semanaDelBorrador(b).dias.find((x) => x.dia === 1);
+  ok(franjasLibresDelDia(fr, lunes.clases).map((f) => f.id).join() === 'f1,f3', 'el lunes (Mates 10–11) tiene libres la de 9 y el recreo');
+  ok(franjasLibresDelDia([{ id: 'x', conHora: false, minutos: 0 }], []).length === 0 && franjasLibresDelDia(null, null).length === 0, 'las filas sin hora no son franjas libres');
+}
+
+seccion('16. Duplicar una actividad en el borrador (F4-6)');
+{
+  const e = BASE();
+  const b = abrir(e);
+  const d = conOp(b, (s) => duplicarEnBorrador(s, { bloqueId: 'm', hoy: HOY }));
+  const copia = d.resultado && d.resultado.bloque;
+  ok(d.aplicado && copia && copia.id !== 'm' && copia.columnaId === 'i1' && copia.inicio === '11:00' && copia.fin === '12:00', 'la copia de Mates (lu. 10–11) va al mismo día, justo detrás: 11–12');
+  ok(copia && copia.actividadId === 'a-mat' && d.borrador.estado.bloques.filter((x) => x.horarioId === 'ins').length === 3, '…es la misma actividad, y la original sigue');
+  ok(diferenciasDelBorrador(d.borrador).anadidas.length === 1, '…el resumen la cuenta como añadida');
+  ok(!hayCambiosEnBorrador(deshacerEnBorrador(d.borrador).borrador), '…y se deshace');
+  const tarde = { ...BASE(), bloques: [B('t', 'ins', 1, '22:00', '23:30', 'a-mat')] };
+  const dt = conOp(abrir(tarde), (s) => duplicarEnBorrador(s, { bloqueId: 't', hoy: HOY }));
+  ok(dt.aplicado && dt.resultado.bloque.inicio === '22:00' && semanaDelBorrador(dt.borrador).dias.find((x) => x.dia === 1).clases.every((c) => c.coincide), 'si detrás no cabe en el día, a la misma hora, marcada «Coincide» (se deja hacer en el borrador)');
+  ok(!confirmarBorradorEnEstado(tarde, dt.borrador, opc).aplicado, '🚨 …y así no se guarda (N-1)');
+  ok(conOp(b, (s) => duplicarEnBorrador(s, { bloqueId: 'nada', hoy: HOY })).error === 'Ese bloque ya no existe.', 'una que no existe: error, nada cambia');
+}
+
+seccion('17. «Vincular con…» una asignatura de Estudios (F4-6)');
+{
+  const ASIG = [{ id: 'as-fis', nombre: 'Física y Química' }, { id: 'as-his', nombre: 'Historia' }];
+  const e = BASE();
+  const b = abrir(e);
+  const hoja = (bor, mas, extra = {}) => conOp(bor, (s) => guardarHojaEnBorrador(s, { horarioId: 'ins', bloqueId: 'm', nombre: 'Mates', dias: [1], inicio: '10:00', fin: '11:00', mas, asignaturas: ASIG, hoy: HOY, ...extra }));
+  const v = hoja(b, { asignaturaId: 'as-fis' });
+  const act = (bor) => bor.estado.actividades.find((a) => a.id === 'a-mat');
+  ok(v.aplicado && act(v.borrador).asignaturaId === 'as-fis', 'vincular Mates con «Física y Química»: la actividad apunta a esa asignatura');
+  const clase = (bor) => semanaDelBorrador(bor, { asignaturas: ASIG }).dias.find((x) => x.dia === 1).clases.find((c) => c.id === 'm');
+  ok(clase(v.borrador).nombre === 'Física y Química' && clase(v.borrador).asignaturaId === 'as-fis' && clase(v.borrador).vinculoExiste, '…y se ve con el nombre que pone Estudios');
+  ok(diferenciasDelBorrador(v.borrador, { asignaturas: ASIG }).lineas.some((l) => /cambia en todos tus horarios/.test(l)), '…el resumen avisa de que cambia en todos sus horarios');
+  ok(!hayCambiosEnBorrador(deshacerEnBorrador(v.borrador).borrador), '…y se deshace');
+  const d = conOp(v.borrador, (s) => guardarHojaEnBorrador(s, { horarioId: 'ins', bloqueId: 'm', nombre: 'Física y Química', dias: [1], inicio: '10:00', fin: '11:00', mas: { asignaturaId: null }, asignaturas: ASIG, hoy: HOY }));
+  ok(d.aplicado && act(d.borrador).asignaturaId === null && act(d.borrador).nombre === 'Física y Química', '«Desvincular»: deja de ser la asignatura y se queda con su nombre');
+  ok(hoja(b, { asignaturaId: 'as-nada' }).error === TEXTOS_HOJA.vinculo, 'una asignatura que no está en Estudios: se dice, no se vincula');
+  const sinMas = hoja(b, { aula: '2B' });
+  ok(sinMas.aplicado && act(sinMas.borrador).asignaturaId === null, 'sin elegirlo no se vincula (aunque haya asignaturas)');
+  const parecida = conOp(b, (s) => guardarHojaEnBorrador(s, { horarioId: 'ins', bloqueId: 'm', nombre: 'Mates', dias: [1], inicio: '10:00', fin: '11:00', asignaturas: [{ id: 'as-mat', nombre: 'Mates' }], hoy: HOY }));
+  ok(!parecida.aplicado || act(parecida.borrador).asignaturaId === null, 'una actividad que ya existe no se vincula sola por llamarse igual que una asignatura');
+  const huerfana = { ...BASE(), actividades: BASE().actividades.map((a) => (a.id === 'a-mat' ? { ...a, asignaturaId: 'as-borrada' } : a)) };
+  ok(clase(abrir(huerfana)).asignaturaId === 'as-borrada' && !clase(abrir(huerfana)).vinculoExiste, 'si la asignatura ya no existe en Estudios, se sabe (para decirlo)');
 }
 
 console.log(`\n${fallos ? `✗ ${fallos} de ${n} comprobaciones fallidas` : `✓ ${n} comprobaciones`}`);

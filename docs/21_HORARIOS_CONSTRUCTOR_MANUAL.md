@@ -87,7 +87,7 @@ La entrega B no puede empezar: TP-4 y TP-12 abiertas, `versionMinima` sin fijar 
 | **F4-3** | Confirmación protegida: copia `confirmacion` + guardado (`confirmarBorrador`, mismo patrón que recuperar una versión) | ✅ Conectada (`guardarBorradorDeHorario`, `App.jsx`) |
 | **F4-4** | Pantalla del editor del borrador (`src/views/BorradorHorarioView.jsx`), la hoja de actividad, copiar y vaciar días, Revisar y guardar, y su entrada desde Mis horarios | ✅ |
 | **F4-5** | Arrastrar una actividad (asa) y cambiar su duración (borde de abajo) en el borrador, con la hora nueva en directo y deshacer; los botones equivalentes siguen en la hoja (`horasTrasArrastre`, `useArrastrarEnVertical`) | ✅ |
-| F4-6 | Revisar y guardar; Crear a mano → editor | Pendiente |
+| **F4-6** | Lo que faltaba del editor: **franjas horarias** en el borrador (lista, editar, quitar, añadir, «Generar franjas» con su aviso, y crear rápido tocando una libre), **duplicar** una actividad y **«Vincular con…»** una asignatura de Estudios. Revisar y guardar ya estaba (F4-4) y «Crear un horario» ya abre el editor (DC-16) | 🟡 Hecho lo de arriba; queda el primer paso de «Crear a mano» (`docs/20` §8.2, DC-19) |
 | F4-7 | Exportación visual (PNG/PDF, D-H7) | Pendiente |
 | F4-8 | Recorrido de Chromium, `verificar.sh`, cierre documental | Pendiente |
 
@@ -164,6 +164,35 @@ Se anotan aquí con su motivo a medida que se toman.
   `test-motion-f8` que contaba dos gestos con guarda se dio la vuelta a tres (y se añadió que ningún `pointerdown` del
   archivo se la salte); no se aflojó.
 
+- **DC-19 · Franjas en el borrador** (F4-6): las funciones de siempre (`anadirFila`, `editarFila`, `eliminarFila`,
+  `generarFranjas`, `impactoRegenerarFranjas`, `regenerarFranjas`) envueltas en el motor (`anadirFranjaEnBorrador`,
+  `editarFranjaEnBorrador`, `quitarFranjaEnBorrador`, `generarFranjasEnBorrador`). Lo nuevo: **editar o añadir con horas
+  imposibles lo dice** (P15; antes `editarFila` lo ignoraba en silencio) y «Generar franjas» que dejaría actividades fuera
+  **pregunta antes** («Generarlas igualmente» / «Cancelar»; no es «Ponerlo igualmente»: no tiene que ver con
+  coincidencias). Quitar o regenerar franjas **no mueve ni borra actividades**. Crear rápido: cada día enseña sus franjas
+  libres («Libre: 08:00–09:00 · Recreo 10:30») y tocar una abre la hoja con esas horas y ese día. Cambiar franjas no
+  cambia la agenda (N-1 no se queja) y el resumen dice «Cambian las franjas horarias».
+- **DC-20 · Duplicar** (F4-6, `duplicarEnBorrador`): la copia va al mismo día, justo detrás y con la misma duración (si
+  detrás no cabe en el día, a la misma hora y marcada «Coincide»); se dice dónde ha quedado. A otros días se copia con
+  los días de la hoja o «Copiar este día a…».
+- **DC-21 · «Vincular con…» solo con Estudios** (F4-6): en `▸ Más opciones`, una lista con «Nada (actividad
+  independiente)» y las asignaturas de Estudios; al elegir una, la actividad apunta a ella (`asignaturaId`) y el nombre lo
+  pone Estudios; «Nada» la desvincula y se queda con su nombre; si la asignatura ya no existe, «Ya no existe en Estudios.
+  Se guarda con su último nombre.» · «Desvincular». Es de la actividad: cambia en todos sus horarios (el resumen lo dice).
+  **Fitness e Imagen personal no** (D-H6 y TP-7 pendientes, `docs/20` §9.3): no se ofrece lo que no se puede hacer
+  (regla 8). ⚠️ Se mantiene, sin tocarla, la regla de AS F1 al **crear** una actividad nueva cuyo nombre es el de una
+  asignatura (nace apuntando a ella): `docs/20` §9.3 dice «nunca por coincidir el nombre», pero cambiarlo es otra
+  decisión (afecta a Estudios, PRUEBA B de AS F1); queda anotado para Josué, no se cambia por iniciativa propia.
+- **DC-22 · El editor de siempre se queda** en Horario → «Editar» (decide lo pendiente de DC-16): el borrador todavía no
+  tiene lo que es de la entrega B (días ocultos, categorías), ni Semanas A/B (TP-5), ni Ver, Copia o Importar del panel
+  avanzado; quitarlo dejaría horarios sin poder rellenarse (CLAUDE.md, Horarios). Desde Mis horarios se edita en el
+  borrador; desde Horario, como siempre.
+- **DC-23 · El primer paso de «Crear a mano»** (`docs/20` §8.2) sigue con el formulario de siempre (`CrearHorario`): no
+  pregunta el tipo (§8.2) solo cuando exista la pregunta «en el momento» de §9.3, porque el tipo decide si se crean
+  asignaturas en Estudios; «Una plantilla tuya» espera a que se puedan guardar plantillas propias desde una pantalla
+  (sin eso sería un control decorativo, regla 8); «Copiar uno de mis horarios» ya existe como «Duplicar» en Mis horarios
+  (nace desactivado). Siguiente paso de F4-6: las plantillas como botones y «Copiar uno de mis horarios» en el formulario.
+
 ## 8. Registro de verificación
 
 Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecutables y lo no probado en aparatos reales.
@@ -196,16 +225,23 @@ Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecut
   en segundo plano (no por un fallo: 2771 ✓ y ningún ✗ hasta ahí). No probado: el gesto con el dedo en el iPhone (el
   borde de la duración mide 8 px de alto: si cuesta acertarle, se agranda), Supabase real.
 
+- **2026-12-04 · F4-6 (franjas, duplicar, «Vincular con…»):** `scripts/test-borrador-horario.mjs` **223/223**
+  (secciones 15 franjas, 16 duplicar, 17 vincular: horas imposibles rechazadas (P15), «Generar franjas» pregunta antes de
+  dejar actividades huérfanas, franjas libres por día, duplicar en el mismo día sin pisar, vincular y desvincular con el
+  nombre de Estudios, vínculo huérfano). Chromium parcial (MH13 con el apartado «7 bis»: panel de franjas, generar con el
+  aviso de 4 huérfanas, error P15, «Tutoría», crear desde una franja libre, quitar y deshacer, duplicar, vincular y
+  deshacer, «Salir sin guardar» no escribe nada): **108/108**. **`verificar.sh` completo: TODO CORRECTO** (Chromium 5082,
+  Motion F20 SEALED 100/100, borrador 224 en esa pasada, `vite build` correcto); **omitidas** las pruebas contra PostgREST
+  local (sin `HV_PGRST_URL`). No probado: el iPhone, Supabase real.
+
 ## 9. Estado de continuidad y próximo paso exacto
 
-- **Último punto hecho (2026-12-04):** F4-5 cerrado y verificado (§5, DC-17, DC-18, §8). Sin commit: el trabajo de F4-5
-  está solo en el árbol de trabajo de `claude/horarios-fase4-constructor` (el último commit subido es `ba0ccf2`).
-- **Archivos de F4-5:** `src/lib/borradorHorario.js` (`horasTrasArrastre`, `arrastrarEnBorrador`),
-  `src/components/gestosMotion.jsx` (`useArrastrarEnVertical`, `pasarEstadoGesto` compartido), `src/views/BorradorHorarioView.jsx`
-  (asas en `ClaseDelBorrador`), `src/lib/motionMapa.js` + `docs/MOTION_MAP.md` (generado), `scripts/test-borrador-horario.mjs`,
-  `scripts/test-motion-f8.mjs`, `scripts/test-app-real.mjs` (MH13 · 4 bis), `scripts/verificar.sh` (rótulo), este documento.
-- **Siguiente:** pedir a Josué la autorización del commit y push de F4-5; después F4-6 (qué hacer con el editor de siempre
-  en Horario → «Editar», DC-16; franjas en el borrador; «Vincular con…»), F4-7 (exportar PNG/PDF) y F4-8 (cierre).
-- **Riesgos y bloqueos:** F4-5 sin commit (se pierde si el contenedor se recicla); sin probar en el iPhone ni contra
-  Supabase real; PostgREST local omitido en `verificar.sh`; `verificar.sh` completo tarda más de 30 min: lanzarlo en
-  segundo plano con el límite largo.
+- **Último punto hecho (2026-12-04):** F4-5 subido (`a4577dc`, `claude/horarios-fase4-constructor`). F4-6 en parte:
+  franjas, duplicar y «Vincular con…» hechos y verificados (§5, DC-19 a DC-23, §8). **Sin commit**: solo en el árbol de trabajo.
+- **Archivos sin commit de F4-6:** `src/lib/borradorHorario.js`, `src/views/BorradorHorarioView.jsx`,
+  `scripts/test-borrador-horario.mjs`, `scripts/test-app-real.mjs` (MH13 · 7 bis), este documento.
+- **Siguiente:** pedir a Josué la autorización del commit y push de este bloque de F4-6; después, el primer paso de
+  «Crear a mano» (`docs/20` §8.2, DC-23), F4-7 (exportar PNG/PDF, D-H7) y F4-8 (cierre).
+- **Decisiones:** las de §6 y §7 (DC-19 a DC-23); ninguna funcional nueva pendiente.
+- **Riesgos y bloqueos:** bloque sin commit (se pierde si el contenedor se recicla); sin probar en el iPhone ni contra
+  Supabase real; PostgREST local omitido; `verificar.sh` completo tarda más de 30 min (en segundo plano con límite largo).
