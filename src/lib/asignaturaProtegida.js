@@ -174,10 +174,16 @@ export function bloqueosDeEstudios(asuntos) {
   for (const a of asuntos || []) {
     if (!a || !a.asignaturaId) continue;
     const motivo = a.estado === 'conflicto' ? 'conflicto' : 'pendiente';
-    const previo = m.get(a.asignaturaId);
-    if (previo && previo.motivo === 'conflicto') continue;
     const textos = TEXTOS_BLOQUEO_ESTUDIOS[a.accion] || TEXTOS_BLOQUEO_ESTUDIOS.borrar;
-    m.set(a.asignaturaId, { motivo, accion: a.accion || 'borrar', nombre: a.nombre || null, marca: textos[motivo] });
+    /* Horarios F4 — una operación puede crear varias asignaturas (el borrador): la primera en `asignaturaId` y las
+       demás en `otras`. Todas quedan bloqueadas igual. */
+    const todas = [{ asignaturaId: a.asignaturaId, nombre: a.nombre }, ...(Array.isArray(a.otras) ? a.otras : [])];
+    for (const x of todas) {
+      if (!x || !x.asignaturaId) continue;
+      const previo = m.get(x.asignaturaId);
+      if (previo && previo.motivo === 'conflicto') continue;
+      m.set(x.asignaturaId, { motivo, accion: a.accion || 'borrar', nombre: x.nombre || null, marca: textos[motivo] });
+    }
   }
   return m;
 }

@@ -2276,6 +2276,15 @@ else
   fallo "Fallan las funciones finales de Horarios F3"; grep '✗' /tmp/jc_funciones_finales.log
 fi
 
+# Horarios · Fase 4 · F4-1 (2026-12-04) — el motor del borrador del constructor manual: copia, pasos con las operaciones
+# de siempre, deshacer y rehacer, solo ese horario, lo que cambia en palabras, componer sobre lo de ahora y confirmar con
+# lo que bloquea (cambió mientras, horas imposibles y N-1 de la agenda entera). Puro: no escribe nada.
+if node --import ./scripts/resolver-vite.mjs scripts/test-borrador-horario.mjs >/tmp/jc_borrador_horario.log 2>&1; then
+  ok "Borrador del constructor manual (Horarios F4 · F4-1 y F4-4) — $(grep -c '✓' /tmp/jc_borrador_horario.log) comprobaciones"
+else
+  fallo "Falla el borrador del constructor manual (Horarios F4)"; grep '✗' /tmp/jc_borrador_horario.log
+fi
+
 # Horarios · diagnóstico de solo lectura de fechas (2026-11-30) — inicio y fin de cada horario (R-3: válidas, en blanco,
 # imposibles, sin forma, nulas, de otro tipo, rango invertido) y P12 (R-1) con el detalle de qué hace la carga; sin
 # falsos positivos y sin cambiar lo que recibe.

@@ -1,0 +1,620 @@
+/* ===========================================================================
+   🗂 HORARIOS · FASE 4 — EL EDITOR DEL BORRADOR (`docs/20` §11.2 y §11.3, `docs/21`)
+   ===========================================================================
+
+   Se abre desde «Editar» (y desde «Crear un horario») de Mis horarios. Es una subpantalla, como «Versiones anteriores».
+
+   🚨 **La agenda no cambia hasta «Guardar en mi horario».** Todo lo que se hace aquí cambia el BORRADOR, que vive en
+   memoria mientras la pantalla está abierta (C-93, decisión A de Josué del 2026-12-04): ni Supabase, ni el aparato (C-84).
+   Si se sale con cambios sin guardar, se pregunta antes, porque se perderían.
+
+   🚨 **Aquí no se escribe nada por cuenta propia.** El motor es `borradorHorario.js` (puro). Guardar va por
+   `confirmarBorrador`: la copia automática `confirmacion` en el historial (DEP-31) y después el guardado protegido de
+   siempre (`guardar`, DEP-35), con N-1 sobre la agenda entera. Si algo no se puede comprobar, no se guarda.
+
+   ⚠️ Solo lo que existe (regla 8): la hoja ofrece lo que el horario sabe guardar hoy. «Este día y los siguientes», la
+   vigencia propia de una actividad, las categorías y los días ocultos esperan a la entrega B (C-93); no hay controles
+   para ellos. Los cambios de un solo día siguen en la agenda, que es donde hay una fecha.
+   =========================================================================== */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check } from 'lucide-react';
+import { COLORS } from '../tokens';
+import { hexToRgba, addDays } from '../lib/helpers';
+import { Card, SectionTitle, Field, TextInput, Textarea, Select, PrimaryButton, GhostBtn } from '../components/ui';
+import { DIAS_SEMANA, normalizarHorarioTop, duracionMinutos, tocaEsaSemana, lunesDe } from '../lib/horario';
+import { sugerencias, sumarMinutos, filasDe, eliminarBloque, vaciarDia, PALETA_ACTIVIDADES } from '../lib/horarioEditor';
+import { validarEstructura, describirProblema } from '../lib/horarioEstructura';
+import {
+  abrirBorrador, aplicarEnBorrador, deshacerEnBorrador, rehacerEnBorrador, puedeDeshacer, puedeRehacer,
+  hayCambiosEnBorrador, diferenciasDelBorrador, diferenciasEntreContenidos, semanaDelBorrador, guardarHojaEnBorrador,
+  copiarDiaEnBorrador, confirmarBorradorEnEstado, confirmarBorrador, materialDeTexto,
+} from '../lib/borradorHorario';
+
+const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+/** Las horas que se proponen al añadir en un día: la primera franja libre; si no, detrás de lo último; si no, 08:00. */
+export function horasPropuestas(horario, clases) {
+  const ocupada = (i, f) => clases.some((c) => c.inicio < f && i < c.fin);
+  for (const fila of filasDe(horario || {})) {
+    if (fila.tipo === 'hora' && duracionMinutos(fila.inicio, fila.fin) && !ocupada(fila.inicio, fila.fin)) return { inicio: fila.inicio, fin: fila.fin };
+  }
+  const ultima = clases.length ? clases.reduce((m, c) => (c.fin > m ? c.fin : m), '00:00') : '';
+  if (ultima && ultima < '23:00') return { inicio: ultima, fin: sumarMinutos(ultima, 60) };
+  return { inicio: '08:00', fin: '09:00' };
+}
+
+function Aviso({ aviso }) {
+  if (!aviso) return null;
+  const color = aviso.tipo === 'hecho' ? COLORS.positive : aviso.tipo === 'guardando' ? COLORS.textMuted : COLORS.warning;
+  return (
+    <div role="status" data-borrador-aviso={aviso.tipo} className="rounded-xl px-3 py-2 text-xs"
+      style={{ background: hexToRgba(color, 0.1), border: `1px solid ${hexToRgba(color, 0.3)}`, color: COLORS.text }}>
+      {aviso.texto}
+    </div>
+  );
+}
+
+function BotonPequeno({ children, onClick, tono, disabled, ...resto }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} {...resto}
+      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold toque-44"
+      style={{
+        background: COLORS.surface2, border: `1px solid ${COLORS.border}`,
+        color: tono === 'negativo' ? COLORS.negative : COLORS.text, opacity: disabled ? 0.45 : 1,
+      }}>
+      {children}
+    </button>
+  );
+}
+
+/* ── LA HOJA DE UNA ACTIVIDAD (`docs/20` §11.2) ──────────────────────────────────────────────────────────────────── */
+
+function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onGuardar, onEliminar, onCancelar }) {
+  const [nombre, setNombre] = useState(inicial.nombre);
+  const [dias, setDias] = useState(inicial.dias);
+  const [inicio, setInicio] = useState(inicial.inicio);
+  const [fin, setFin] = useState(inicial.fin);
+  const [mas, setMas] = useState(false);
+  const [color, setColor] = useState(inicial.color);
+  const [aula, setAula] = useState(inicial.aula);
+  const [profesor, setProfesor] = useState(inicial.profesor);
+  const [material, setMaterial] = useState(inicial.material);
+  const [notas, setNotas] = useState(inicial.notas);
+  const [repeticion, setRepeticion] = useState(inicial.repeticion);
+  const [empieza, setEmpieza] = useState(inicial.empieza);
+  const [borrar, setBorrar] = useState(false);
+  const [error, setError] = useState('');
+
+  const sugeridas = useMemo(() => {
+    const s = sugerencias(estado, nombre, { asignaturas });
+    return s.filter((x) => x.nombre.toLowerCase() !== nombre.trim().toLowerCase());
+  }, [estado, nombre, asignaturas]);
+
+  const alternarDia = (d) => { setError(''); setDias((xs) => (xs.includes(d) ? xs.filter((x) => x !== d) : [...xs, d].sort((a, b) => a - b))); };
+
+  const guardar = () => {
+    /* Solo lo que ha cambiado: dejar un campo como estaba no es un cambio del borrador. */
+    const cambios = {};
+    if (color !== inicial.color) cambios.color = color;
+    if (aula !== inicial.aula) cambios.aula = aula;
+    if (profesor !== inicial.profesor) cambios.profesor = profesor;
+    if (materialDeTexto(material).join('\n') !== materialDeTexto(inicial.material).join('\n')) cambios.material = materialDeTexto(material);
+    if (notas !== inicial.notas) cambios.notas = notas;
+    if (repeticion !== inicial.repeticion || (repeticion === 'alternas' && empieza !== inicial.empieza)) {
+      cambios.repeticion = repeticion;
+      cambios.ancla = repeticion === 'alternas' ? (empieza === 'siguiente' ? addDays(lunesDe(hoy), 7) : lunesDe(hoy)) : '';
+    }
+    const r = onGuardar({ nombre, dias, inicio, fin, mas: Object.keys(cambios).length ? cambios : null });
+    if (r && r.error) setError(r.error);
+  };
+
+  return (
+    <Card style={{ border: `1px solid ${accent}` }}>
+      <div data-borrador-hoja={esNueva ? 'nueva' : 'editar'}>
+        <p className="text-sm font-semibold mb-3" style={{ color: COLORS.text }}>{esNueva ? 'Añadir actividad' : 'Editar actividad'}</p>
+
+        <Field label="Nombre">
+          <TextInput value={nombre} onChange={(e) => { setNombre(e.target.value); setError(''); }} placeholder="Matemáticas"
+            autoFocus={esNueva} data-borrador-campo="nombre" />
+        </Field>
+        {sugeridas.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 -mt-1 mb-3">
+            {sugeridas.map((s) => (
+              <button key={`${s.origen}:${s.id}`} type="button" onClick={() => setNombre(s.nombre)}
+                className="px-2 py-1 rounded-lg text-[11px] font-semibold toque-44"
+                style={{ background: COLORS.surface2, color: COLORS.text, border: `1px solid ${COLORS.border}` }}>
+                {s.nombre}
+                <span className="ml-1" style={{ color: COLORS.textMuted }}>{s.origen === 'estudios' ? '· de Estudios' : '· ya en tus horarios'}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <span className="block text-xs mb-1.5 font-medium" style={{ color: COLORS.textMuted }}>Días</span>
+        <div className="flex gap-1 mb-1" role="group" aria-label="Días">
+          {DIAS_SEMANA.map((d, i) => {
+            const marcado = dias.includes(d.dia);
+            return (
+              <button key={d.dia} type="button" onClick={() => alternarDia(d.dia)} aria-pressed={marcado} aria-label={d.label}
+                data-borrador-dia-boton={d.dia}
+                className="flex-1 rounded-lg py-2 text-xs font-semibold toque-44"
+                style={{
+                  background: marcado ? hexToRgba(accent, 0.18) : COLORS.surface2,
+                  border: `1px solid ${marcado ? accent : COLORS.border}`, color: COLORS.text,
+                }}>
+                {LETRAS[i]}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] mb-3" style={{ color: COLORS.textMuted }}>
+          {esNueva ? 'Puedes marcar varios días.' : 'Marca más días para repetirla: se añade una copia en cada uno.'}
+        </p>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Empieza"><TextInput type="time" value={inicio} onChange={(e) => { setInicio(e.target.value); setError(''); }} data-borrador-campo="inicio" /></Field>
+          <Field label="Termina"><TextInput type="time" value={fin} onChange={(e) => { setFin(e.target.value); setError(''); }} data-borrador-campo="fin" /></Field>
+        </div>
+
+        <button type="button" onClick={() => setMas((x) => !x)} aria-expanded={mas} data-borrador-mas=""
+          className="text-xs font-semibold mb-3 toque-44" style={{ color: accent }}>
+          {mas ? '▾ Menos opciones' : '▸ Más opciones'}
+        </button>
+        {mas && (
+          <div data-borrador-mas-opciones="">
+            <span className="block text-xs mb-1.5 font-medium" style={{ color: COLORS.textMuted }}>Color (en todos sus días y horarios)</span>
+            <div className="flex flex-wrap gap-1.5 mb-3" role="group" aria-label="Color">
+              {PALETA_ACTIVIDADES.map((c, i) => (
+                <button key={c} type="button" onClick={() => setColor(c)} aria-pressed={color === c} aria-label={`Color ${i + 1}${color === c ? ', elegido' : ''}`}
+                  className="w-8 h-8 rounded-full flex items-center justify-center toque-44"
+                  style={{ background: c, border: `2px solid ${color === c ? COLORS.text : 'transparent'}` }}>
+                  {color === c && <Check size={14} style={{ color: COLORS.surface }} aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+            <Field label="Aula"><TextInput value={aula} onChange={(e) => setAula(e.target.value)} placeholder="2B" /></Field>
+            <Field label="Profesor o profesora"><TextInput value={profesor} onChange={(e) => setProfesor(e.target.value)} /></Field>
+            <Field label="Material (separado por comas)"><TextInput value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="Regla, compás" /></Field>
+            <Field label="Notas"><Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} /></Field>
+            <Field label="Repetición">
+              <Select value={repeticion} onChange={(e) => setRepeticion(e.target.value)} data-borrador-campo="repeticion">
+                <option value="siempre">Cada semana</option>
+                <option value="alternas">Cada dos semanas</option>
+              </Select>
+            </Field>
+            {repeticion === 'alternas' && (
+              <Field label="¿Qué semana empieza?">
+                <Select value={empieza} onChange={(e) => setEmpieza(e.target.value)}>
+                  <option value="esta">Esta semana</option>
+                  <option value="siguiente">La que viene</option>
+                </Select>
+                <span className="block text-[11px] mt-1" style={{ color: COLORS.textMuted }}>
+                  {empieza === 'esta' ? 'Toca esta semana, no la siguiente, y así cada dos semanas.' : 'Toca la semana que viene, no esta, y así cada dos semanas.'}
+                </span>
+              </Field>
+            )}
+          </div>
+        )}
+
+        {error && <p role="alert" className="text-xs mb-2" style={{ color: COLORS.negative }}>{error}</p>}
+
+        <div className="flex gap-2">
+          <PrimaryButton accent={accent} onClick={guardar}>{esNueva ? 'Añadir' : 'Aplicar'}</PrimaryButton>
+          <div style={{ width: 110, flexShrink: 0 }}><GhostBtn onClick={onCancelar}>Cancelar</GhostBtn></div>
+        </div>
+        <p className="text-[11px] mt-2" style={{ color: COLORS.textMuted }}>Queda en el borrador: tu agenda no cambia hasta que guardes.</p>
+
+        {!esNueva && onEliminar && (
+          <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${COLORS.border}` }}>
+            {!borrar ? (
+              <button type="button" onClick={() => setBorrar(true)} className="text-xs font-semibold toque-44" style={{ color: COLORS.negative }}>
+                Quitar esta actividad de este día
+              </button>
+            ) : (
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={onEliminar} className="text-xs font-semibold toque-44" style={{ color: COLORS.negative }} data-borrador-quitar="">Sí, quitarla</button>
+                <button type="button" onClick={() => setBorrar(false)} className="text-xs font-semibold toque-44" style={{ color: COLORS.textMuted }}>Cancelar</button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/* ── EL MENÚ DE UN DÍA: copiar y vaciar (`docs/20` §11.2) ─────────────────────────────────────────────────────────── */
+
+function MenuDia({ dia, accent, onCopiar, onVaciar, onCerrar }) {
+  const otros = DIAS_SEMANA.filter((d) => d.dia !== dia.dia);
+  const [destino, setDestino] = useState(otros[0] ? otros[0].dia : 1);
+  const [pregunta, setPregunta] = useState(null); // { tipo: 'sustituir', existentes } | { tipo: 'vaciar' }
+  const [error, setError] = useState('');
+  const n = dia.clases.length;
+  const copiar = (sustituir) => {
+    const r = onCopiar(dia, Number(destino), sustituir);
+    if (r && r.existentes && !sustituir) { setPregunta({ tipo: 'sustituir', existentes: r.existentes }); return; }
+    if (r && r.error) { setError(r.error); return; }
+    onCerrar();
+  };
+  return (
+    <Card style={{ border: `1px solid ${COLORS.border}` }}>
+      <div data-borrador-menu-dia={dia.clave}>
+        <p className="text-xs font-semibold mb-2" style={{ color: COLORS.text }}>{dia.nombre}</p>
+        {n === 0 ? (
+          <p className="text-xs mb-2" style={{ color: COLORS.textMuted }}>Este día no tiene actividades.</p>
+        ) : pregunta && pregunta.tipo === 'sustituir' ? (
+          <div className="mb-2">
+            <p className="text-xs mb-2" style={{ color: COLORS.text }}>
+              {`Ese día ya tiene ${pregunta.existentes} ${pregunta.existentes === 1 ? 'actividad' : 'actividades'}.`}
+            </p>
+            <div className="flex gap-2">
+              <BotonPequeno onClick={() => copiar(true)} data-borrador-sustituir="">Sustituir lo que hay</BotonPequeno>
+              <BotonPequeno onClick={() => setPregunta(null)}>Cancelar</BotonPequeno>
+            </div>
+          </div>
+        ) : pregunta && pregunta.tipo === 'vaciar' ? (
+          <div className="mb-2">
+            <p className="text-xs mb-2" style={{ color: COLORS.text }}>
+              {`Este día tiene ${n} ${n === 1 ? 'actividad' : 'actividades'}. ¿${n === 1 ? 'La quitas' : 'Las quitas'} de este horario?`}
+            </p>
+            <div className="flex gap-2">
+              <BotonPequeno tono="negativo" onClick={() => { onVaciar(dia); onCerrar(); }} data-borrador-vaciar-si="">Quitar</BotonPequeno>
+              <BotonPequeno onClick={() => setPregunta(null)}>Cancelar</BotonPequeno>
+            </div>
+          </div>
+        ) : (
+          <>
+            <Field label="Copiar este día a…">
+              <Select value={destino} onChange={(e) => { setDestino(e.target.value); setError(''); }} data-borrador-copiar-destino="">
+                {otros.map((d) => <option key={d.dia} value={d.dia}>{d.label}</option>)}
+              </Select>
+            </Field>
+            <div className="flex flex-wrap gap-2 mb-1">
+              <BotonPequeno onClick={() => copiar(false)} data-borrador-copiar="">Copiar</BotonPequeno>
+              <BotonPequeno tono="negativo" onClick={() => setPregunta({ tipo: 'vaciar' })} data-borrador-vaciar="">Vaciar este día</BotonPequeno>
+            </div>
+          </>
+        )}
+        {error && <p role="alert" className="text-xs mt-1" style={{ color: COLORS.negative }}>{error}</p>}
+        <button type="button" onClick={onCerrar} className="text-xs font-semibold mt-1 toque-44" style={{ color: accent }}>Cerrar</button>
+      </div>
+    </Card>
+  );
+}
+
+/* ── LA SEMANA DEL BORRADOR ───────────────────────────────────────────────────────────────────────────────────────── */
+
+function DiaDelBorrador({ dia, accent, menuAbierto, menu, onMenu, onClase, onAnadir }) {
+  return (
+    <div data-borrador-dia={dia.clave}>
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <button type="button" onClick={onMenu} aria-expanded={menuAbierto} aria-label={`Opciones de ${dia.nombre}`}
+          className="inline-flex items-center gap-1 text-xs font-semibold toque-44" style={{ color: COLORS.textMuted }}>
+          {dia.nombre} <MoreHorizontal size={13} aria-hidden="true" />
+        </button>
+        {dia.dia && (
+          <button type="button" onClick={onAnadir} aria-label={`Añadir actividad el ${dia.nombre.toLowerCase()}`}
+            className="inline-flex items-center gap-0.5 text-xs font-semibold toque-44" style={{ color: accent }}>
+            <Plus size={13} aria-hidden="true" /> Añadir
+          </button>
+        )}
+      </div>
+      {menuAbierto && <div className="mb-2">{menu}</div>}
+      {dia.clases.length === 0 ? (
+        <p className="text-[11px] px-1" style={{ color: COLORS.textMuted }}>Sin actividades.</p>
+      ) : (
+        <div className="space-y-1">
+          {dia.clases.map((c) => (
+            <button key={c.id} type="button" onClick={() => onClase(c)} data-borrador-clase={c.id}
+              aria-label={`${c.nombre}, ${c.inicio} a ${c.fin}${c.coincide ? ', coincide con otra' : ''}. Editar`}
+              className="w-full text-left rounded-lg px-2.5 py-2 toque-44"
+              style={{ background: hexToRgba(c.color || accent, 0.14), borderLeft: `3px solid ${c.color || accent}` }}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold truncate" style={{ color: COLORS.text }}>{c.nombre}</p>
+                <p className="text-[11px] flex-shrink-0" style={{ color: COLORS.textMuted }}>{c.inicio}–{c.fin}</p>
+              </div>
+              {(c.aula || c.recurrencia?.clase === 'alternas') && (
+                <p className="text-[10px] truncate" style={{ color: COLORS.textMuted }}>
+                  {[c.aula ? `Aula ${c.aula}` : '', c.recurrencia?.clase === 'alternas' ? 'Cada dos semanas' : ''].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              {c.coincide && (
+                <p className="text-[10px] flex items-center gap-1 mt-0.5" style={{ color: COLORS.negative }}>
+                  <AlertTriangle size={10} aria-hidden="true" /> Coincide con otra actividad
+                </p>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── REVISAR Y GUARDAR (`docs/20` §11.3) ──────────────────────────────────────────────────────────────────────────── */
+
+function Revisar({ nombre, plan, base, sustituir, accent, guardando, aviso, onGuardar, onSeguir, onSustituir, onDescartar }) {
+  const lineas = plan && plan.diferencias ? plan.diferencias.lineas : [];
+  const problemas = useMemo(() => {
+    if (!plan || !plan.aplicado) return [];
+    const v = validarEstructura(plan.estado, plan.despues && plan.despues.horario ? plan.despues.horario.id : null);
+    const vistos = new Set();
+    return v.problemas.filter((p) => p.tipo !== 'bloque_en_conflicto' && !vistos.has(p.tipo) && vistos.add(p.tipo));
+  }, [plan]);
+  const cambioMientras = plan && plan.motivo === 'cambio_mientras';
+  const loQueCambio = cambioMientras && plan.antes ? diferenciasEntreContenidos(base, plan.antes).lineas : [];
+  const puede = Boolean(plan && plan.aplicado) && !guardando;
+  return (
+    <div className="space-y-3" data-borrador-revisar="">
+      <SectionTitle sub="Esto es lo que va a cambiar en tu agenda:">{`Revisar cambios · ${nombre}`}</SectionTitle>
+      {cambioMientras ? (
+        <Card>
+          <p className="text-sm font-semibold" style={{ color: COLORS.text }} data-borrador-cambio-mientras="">Este horario ha cambiado desde que empezaste el borrador.</p>
+          {loQueCambio.length > 0 && (
+            <div className="mt-2">
+              <p className="text-xs mb-1" style={{ color: COLORS.textMuted }}>Lo que cambió mientras tanto:</p>
+              {loQueCambio.map((l, i) => <p key={i} className="text-xs" style={{ color: COLORS.text }}>{l}</p>)}
+            </div>
+          )}
+          <p className="text-[11px] mt-2" style={{ color: COLORS.textMuted }}>«Sustituir por lo mío» deja este horario como está en tu borrador.</p>
+          <div className="flex flex-wrap gap-2 mt-2">
+            <BotonPequeno onClick={onSustituir} data-borrador-sustituir-mio="">Sustituir por lo mío</BotonPequeno>
+            <BotonPequeno tono="negativo" onClick={onDescartar} data-borrador-descartar="">Descartar mi borrador</BotonPequeno>
+          </div>
+        </Card>
+      ) : (
+        <Card>
+          {lineas.length === 0 ? (
+            <p className="text-sm" style={{ color: COLORS.textMuted }}>{plan && plan.texto ? plan.texto : 'No hay cambios que guardar.'}</p>
+          ) : (
+            <div data-borrador-lineas="">
+              {lineas.map((l, i) => <p key={i} className="text-xs py-0.5" style={{ color: COLORS.text }}>{l}</p>)}
+            </div>
+          )}
+          {sustituir && <p className="text-[11px] mt-2" style={{ color: COLORS.textMuted }}>Se sustituye lo que cambió mientras tanto por lo de tu borrador.</p>}
+        </Card>
+      )}
+      {plan && plan.motivo === 'coincide' && (
+        <div role="alert" data-borrador-coincide="" className="rounded-xl px-3 py-2 text-xs"
+          style={{ background: hexToRgba(COLORS.negative, 0.08), border: `1px solid ${hexToRgba(COLORS.negative, 0.3)}`, color: COLORS.text }}>
+          <p className="font-semibold mb-1">No se puede guardar todavía: algo coincidiría.</p>
+          <p style={{ whiteSpace: 'pre-line' }}>{plan.mensaje}</p>
+        </div>
+      )}
+      {plan && plan.motivo === 'horas' && <Aviso aviso={{ tipo: 'error', texto: plan.texto }} />}
+      {plan && plan.aplicado && (
+        <p className="text-xs flex items-center gap-1" style={{ color: COLORS.positive }} data-borrador-sin-coincidencias="">
+          <Check size={13} aria-hidden="true" /> No coincide con nada
+        </p>
+      )}
+      {problemas.length > 0 && (
+        <Card>
+          <p className="text-xs font-semibold mb-1" style={{ color: COLORS.text }}>Revisa esto (no impide guardar):</p>
+          {problemas.map((p, i) => <p key={i} className="text-xs" style={{ color: COLORS.textMuted }}>{describirProblema(p)}</p>)}
+        </Card>
+      )}
+      <Aviso aviso={aviso} />
+      <div className="space-y-2">
+        <div data-borrador-guardar="">
+          <PrimaryButton accent={accent} onClick={onGuardar} disabled={!puede} estado={guardando ? 'cargando' : undefined} textoCargando="Guardando…">
+            Guardar en mi horario
+          </PrimaryButton>
+        </div>
+        <GhostBtn onClick={onSeguir}>Seguir editando</GhostBtn>
+      </div>
+      <p className="text-[11px]" style={{ color: COLORS.textMuted }}>Antes de guardar se hace una copia de tu horario de ahora, que verás en sus versiones.</p>
+    </div>
+  );
+}
+
+/* ── LA PANTALLA ──────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * @param {string}   horarioId
+ * @param {object}   horarioTop   Lo de ahora (para abrir el borrador; al guardar se vuelve a leer con `leerEstado`).
+ * @param {object}   historial    El escritor del historial de versiones (`crearEscritorDeVersiones`).
+ * @param {function} leerEstado   () => { estado, alDia, soloLectura }: lo de AHORA.
+ * @param {function} guardar      (estado, { asignaturasNuevas }) => Promise<{ ok, pendiente?, error? }>: el guardado protegido.
+ * @param {function} onVolver     () => void: salir (ya preguntado si había cambios).
+ * @param {function} onGuardado   ({ texto, resultado }) => void: tras guardar (o quedar pendiente).
+ * @param {object}   avisoAlAbrir Opcional: lo que se acaba de hacer al abrirlo («Se ha creado «X», desactivado»).
+ */
+export default function BorradorHorarioView({
+  horarioId, horarioTop, historial, leerEstado, guardar, hoy, asignaturas = [], accent, onVolver, onGuardado, avisoAlAbrir = null,
+}) {
+  const [apertura] = useState(() => abrirBorrador(horarioTop, horarioId, { hoy }));
+  const [borrador, setBorrador] = useState(apertura.ok ? apertura.borrador : null);
+  const [hoja, setHoja] = useState(null);        // { bloqueId | null, inicial }
+  const [menuDia, setMenuDia] = useState(null);  // clave del día con el menú abierto
+  const [revisando, setRevisando] = useState(false);
+  const [sustituir, setSustituir] = useState(false);
+  const [salir, setSalir] = useState(false);
+  const [aviso, setAviso] = useState(avisoAlAbrir && avisoAlAbrir.texto ? { tipo: 'hecho', texto: avisoAlAbrir.texto } : null);
+  const [guardando, setGuardando] = useState(false);
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+
+  const todas = useMemo(() => [...asignaturas, ...(borrador ? borrador.asignaturasNuevas : [])], [asignaturas, borrador]);
+  const semana = useMemo(() => semanaDelBorrador(borrador, { asignaturas }), [borrador, asignaturas]);
+  const diferencias = useMemo(() => diferenciasDelBorrador(borrador, { asignaturas }), [borrador, asignaturas]);
+  const hayCambios = hayCambiosEnBorrador(borrador);
+  const horario = borrador ? normalizarHorarioTop(borrador.estado).horarios.find((h) => h.id === horarioId) : null;
+
+  /* Cerrar la pestaña o recargar con cambios sin guardar: el navegador pregunta (el borrador solo vive en memoria). */
+  useEffect(() => {
+    if (!hayCambios || typeof window === 'undefined') return undefined;
+    const avisar = (e) => { e.preventDefault(); e.returnValue = ''; return ''; };
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [hayCambios]);
+
+  const volver = (
+    <button type="button" onClick={() => { if (hayCambios && !guardando) setSalir(true); else onVolver(); }}
+      className="back-bar inline-flex items-center gap-1.5 pl-2.5 pr-3.5 py-1.5 rounded-full text-sm font-semibold toque-44 active:opacity-60"
+      style={{ color: COLORS.textMuted, background: hexToRgba(COLORS.border, 0.35) }}
+      aria-label="Volver a Mis horarios" data-borrador-volver="">
+      <ArrowLeft size={15} aria-hidden="true" /> Mis horarios
+    </button>
+  );
+
+  if (!borrador || !horario) {
+    return (
+      <div className="space-y-3" data-borrador="no">
+        {volver}
+        <Card><p className="text-sm" style={{ color: COLORS.textMuted }}>{apertura.texto || 'Este horario ya no se puede editar.'}</p></Card>
+      </div>
+    );
+  }
+
+  const aplicar = (op) => {
+    const r = aplicarEnBorrador(borrador, op);
+    if (r.aplicado) { setBorrador(r.borrador); setAviso(null); }
+    return r;
+  };
+
+  const abrirNueva = (dia) => {
+    const d = semana.dias.find((x) => x.dia === dia);
+    const h = horasPropuestas(horario, d ? d.clases : []);
+    setMenuDia(null);
+    setHoja({ bloqueId: null, inicial: { nombre: '', dias: dia ? [dia] : [], ...h, color: '', aula: '', profesor: '', material: '', notas: '', repeticion: 'siempre', empieza: 'esta' } });
+  };
+  const abrirClase = (c) => {
+    const dia = semana.dias.find((d) => d.clases.some((x) => x.id === c.id));
+    const alternas = c.recurrencia && c.recurrencia.clase === 'alternas';
+    setMenuDia(null);
+    setHoja({
+      bloqueId: c.id,
+      inicial: {
+        nombre: c.nombre, dias: dia && dia.dia ? [dia.dia] : [], inicio: c.inicio, fin: c.fin, color: c.color || '',
+        aula: c.aula || '', profesor: c.profesor || '', material: (c.material || []).join(', '), notas: c.notas || '',
+        repeticion: alternas ? 'alternas' : 'siempre',
+        empieza: alternas && c.recurrencia.ancla && !tocaEsaSemana(c.recurrencia, hoy) ? 'siguiente' : 'esta',
+      },
+    });
+  };
+
+  const guardarHoja = (datos) => {
+    const r = aplicar((s) => guardarHojaEnBorrador(s, { horarioId, bloqueId: hoja.bloqueId, ...datos, asignaturas: todas, hoy }));
+    if (r.error) return { error: r.error };
+    setHoja(null);
+    return r;
+  };
+
+  /* ── Revisar ── */
+  if (revisando) {
+    const ahora = leerEstado();
+    const plan = confirmarBorradorEnEstado(ahora.estado, borrador, { hoy, asignaturas, sustituir });
+    const guardarYa = () => {
+      if (guardando) return;
+      setGuardando(true);
+      setAviso({ tipo: 'guardando', texto: 'Guardando una copia de tu horario actual…' });
+      confirmarBorrador({ escritor: historial, leerEstado, guardar, borrador, hoy, asignaturas, sustituir })
+        .then((r) => {
+          if (!montado.current) return;
+          if (r.resultado === 'guardado' || r.resultado === 'pendiente') { onGuardado({ texto: r.texto, resultado: r.resultado }); return; }
+          setAviso({ tipo: 'error', texto: r.texto });
+        })
+        .catch(() => { if (montado.current) setAviso({ tipo: 'error', texto: 'No se ha podido guardar. Tu borrador sigue intacto. Tu agenda no ha cambiado.' }); })
+        .finally(() => { if (montado.current) setGuardando(false); });
+    };
+    return (
+      <div className="space-y-3" data-borrador={horarioId}>
+        <Revisar nombre={horario.nombre} plan={plan} base={borrador.base} sustituir={sustituir} accent={accent}
+          guardando={guardando} aviso={aviso} onGuardar={guardarYa}
+          onSeguir={() => { if (!guardando) { setRevisando(false); setAviso(null); } }}
+          onSustituir={() => setSustituir(true)}
+          onDescartar={() => {
+            const r = abrirBorrador(ahora.estado, horarioId, { hoy });
+            if (!r.ok) { onVolver(); return; }
+            setBorrador(r.borrador); setSustituir(false); setRevisando(false); setAviso({ tipo: 'hecho', texto: 'Borrador descartado: ahora ves tu horario tal como está.' });
+          }} />
+      </div>
+    );
+  }
+
+  /* ── El editor ── */
+  return (
+    <div className="space-y-3" data-borrador={horarioId}>
+      <div className="flex items-center justify-between gap-2">
+        {volver}
+        <div className="flex gap-1">
+          <button type="button" onClick={() => { const r = deshacerEnBorrador(borrador); if (r.aplicado) setBorrador(r.borrador); }}
+            disabled={!puedeDeshacer(borrador)} aria-label="Deshacer en el borrador" data-borrador-deshacer=""
+            className="p-2 rounded-full toque-44" style={{ color: COLORS.text, opacity: puedeDeshacer(borrador) ? 1 : 0.35 }}>
+            <Undo2 size={17} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => { const r = rehacerEnBorrador(borrador); if (r.aplicado) setBorrador(r.borrador); }}
+            disabled={!puedeRehacer(borrador)} aria-label="Rehacer en el borrador" data-borrador-rehacer=""
+            className="p-2 rounded-full toque-44" style={{ color: COLORS.text, opacity: puedeRehacer(borrador) ? 1 : 0.35 }}>
+            <Redo2 size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <SectionTitle>{`Borrador · ${horario.nombre || 'Horario'}`}</SectionTitle>
+      <div className="rounded-xl px-3 py-2 text-xs" data-borrador-franja=""
+        style={{ background: hexToRgba(COLORS.info, 0.1), border: `1px solid ${hexToRgba(COLORS.info, 0.3)}`, color: COLORS.text }}>
+        Los cambios no se ven en tu agenda hasta que los guardes. Si sales sin guardar, se pierden.
+      </div>
+
+      {!hoja && (
+        <div>
+          <div className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}` }}>
+            <p className="text-xs flex-1" style={{ color: COLORS.textMuted }} data-borrador-cuenta={diferencias.total}>
+              {hayCambios ? `${diferencias.total} ${diferencias.total === 1 ? 'cambio' : 'cambios'}` : 'Sin cambios'}
+            </p>
+            <div style={{ width: 170, flexShrink: 0 }} data-borrador-revisar-boton="">
+              <PrimaryButton accent={accent} disabled={!hayCambios} onClick={() => { setMenuDia(null); setSalir(false); setAviso(null); setRevisando(true); }}>
+                Revisar y guardar
+              </PrimaryButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {salir && (
+        <Card style={{ border: `1px solid ${COLORS.warning}` }}>
+          <div data-borrador-salir="">
+            <p className="text-sm font-semibold" style={{ color: COLORS.text }}>
+              {`Tienes ${diferencias.total} ${diferencias.total === 1 ? 'cambio' : 'cambios'} sin guardar.`}
+            </p>
+            <p className="text-xs mt-1 mb-2" style={{ color: COLORS.textMuted }}>Si sales ahora, se pierden. Tu agenda sigue como estaba.</p>
+            <div className="flex flex-wrap gap-2">
+              <BotonPequeno tono="negativo" onClick={onVolver} data-borrador-salir-si="">Salir sin guardar</BotonPequeno>
+              <BotonPequeno onClick={() => setSalir(false)}>Seguir editando</BotonPequeno>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <Aviso aviso={aviso} />
+
+      {hoja ? (
+        <HojaActividad key={hoja.bloqueId || 'nueva'} inicial={hoja.inicial} esNueva={!hoja.bloqueId} estado={borrador.estado}
+          asignaturas={todas} accent={accent} hoy={hoy} onGuardar={guardarHoja} onCancelar={() => setHoja(null)}
+          onEliminar={hoja.bloqueId ? () => { aplicar((s) => eliminarBloque(s, hoja.bloqueId)); setHoja(null); } : null} />
+      ) : (
+        <>
+          <PrimaryButton accent={accent} icon={Plus} onClick={() => abrirNueva(null)}>Añadir actividad</PrimaryButton>
+          <div className="space-y-4">
+            {semana.dias.map((d) => (
+              <DiaDelBorrador key={d.clave} dia={d} accent={accent} menuAbierto={menuDia === d.clave}
+                onMenu={() => setMenuDia((x) => (x === d.clave ? null : d.clave))}
+                onClase={abrirClase} onAnadir={() => abrirNueva(d.dia)}
+                menu={(
+                  <MenuDia dia={d} accent={accent} onCerrar={() => setMenuDia(null)}
+                    onCopiar={(dia, destino, sust) => {
+                      const r = aplicar((s) => copiarDiaEnBorrador(s, { horarioId, origenColumnaId: dia.columnaId, diaDestino: destino, sustituir: sust, hoy }));
+                      return r.error ? { error: r.error, existentes: r.resultado && r.resultado.existentes } : r;
+                    }}
+                    onVaciar={(dia) => aplicar((s) => vaciarDia(s, horarioId, dia.columnaId))} />
+                )} />
+            ))}
+          </div>
+        </>
+      )}
+
+    </div>
+  );
+}

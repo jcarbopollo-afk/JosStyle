@@ -19873,6 +19873,8 @@ for (const [k, v] of Object.entries(deAntes_c89)) { if (v === undefined) delete 
        archivados (con `misHorarios()` de E3 F5 el desactivado no salía en ningún sitio);
      · «Editar» abre EL EDITOR DE SIEMPRE (el de Horario: «Terminar de editar», «Añadir día»), también sobre un
        desactivado, y lo que se edita se guarda en ESE horario sin activarlo;
+       🔄 Fase 4 (2026-12-04): «Editar» abre ahora el EDITOR DEL BORRADOR (`docs/20` §11.2): lo editado NO se guarda
+       hasta «Revisar y guardar», y entonces va a ESE horario (con la copia `confirmacion` antes), sin activarlo;
      · un archivado no ofrece «Editar», y ninguna tarjeta enseña una acción que todavía no existe;
      · entrar y salir: Organización ⇄ Mis horarios ⇄ editor, y Mis horarios ⇄ Horario por sus accesos directos;
      · a 320, 390, 768 y 1280 px nada se sale de lado.
@@ -19968,34 +19970,51 @@ eqReal(porId_mh3['mh3-e']?.botones, ['Recuperar «Curso antiguo MH3»', 'Más ac
 ok(!/Eliminar|Cambiar nombre|versión|Versiones|Crear un horario|igualmente|próximamente/i.test(t_mh3.map((t) => t.botones.join(' ')).join(' ')),
   'MH3 — ningún Eliminar, versiones, Cambiar nombre y fechas ni «Crear» (no existen todavía)');
 
-/* El editor de siempre, sobre un DESACTIVADO. */
+/* 🔄 Fase 4 — «Editar» abre el editor del BORRADOR (antes, el de siempre), también sobre un DESACTIVADO. */
 ok(await pulsar('Más acciones de «Vacaciones MH3»') && await pulsar('Editar «Vacaciones MH3»'), 'MH3 — «Editar» en el desactivado (en su ⋯)');
-const ed_mh3 = await esperarTexto(/Terminar de editar/);
-ok(await page.evaluate(() => document.querySelector('[data-mis-horarios-editor]')?.getAttribute('data-mis-horarios-editor')) === 'mh3-d'
-  && /Editar «Vacaciones MH3»/.test(ed_mh3) && /○\s*Desactivado/.test(ed_mh3),
-  '🚨 MH3 — abre el editor sobre ESE horario, y dice que está desactivado');
-ok(/Terminar de editar/.test(ed_mh3) && /Añadir día/.test(ed_mh3) && /PLANIFICACIÓN|Planificación/.test(ed_mh3),
-  '🚨 MH3 — …y es EL EDITOR DE SIEMPRE (el de Horario: la semana en edición, «Añadir día»), no otro');
+const ed_mh3 = await esperarTexto(/Borrador · Vacaciones MH3/);
+ok(await page.evaluate(() => document.querySelector('[data-borrador]')?.getAttribute('data-borrador')) === 'mh3-d'
+  && /Los cambios no se ven en tu agenda hasta que los guardes/.test(ed_mh3),
+  '🔄 MH3 — abre el editor del BORRADOR sobre ESE horario, con la franja que lo distingue de la agenda');
+ok(!/Terminar de editar/.test(ed_mh3) && /Añadir actividad/.test(ed_mh3) && /Revisar y guardar/.test(ed_mh3),
+  '🔄 MH3 — …y no es el editor de siempre: «Añadir actividad» y «Revisar y guardar»');
 ok(!/Instituto MH3|Conservatorio MH3/.test(ed_mh3), 'MH3 — …sin el selector de los otros horarios: se edita uno');
 const escrituras_mh3 = guardado.length;
-ok(await pulsar('Añadir día'), 'MH3 — se añade un día al horario desactivado');
-ok(await esperarQue_abis(() => (horarioGuardado_mh3('mh3-d')?.columnas || []).length === 2, 10000),
+const versiones0_mh3 = Object.keys(almacen).filter((k) => k.startsWith('horarioVersiones:')).flatMap((k) => (almacen[k] && almacen[k].operaciones) || []).length;
+ok(await pulsar('Añadir actividad el martes'), 'MH3 — «Añadir» en el martes (un día que el horario aún no tenía)');
+await page.fill('[data-borrador-campo="nombre"]', 'Química MH3');
+await page.fill('[data-borrador-campo="inicio"]', '11:00');
+await page.fill('[data-borrador-campo="fin"]', '12:00');
+ok(await pulsar('Añadir'), 'MH3 — se añade «Química MH3» (martes 11:00–12:00)');
+await esperarTexto(/1 cambio/);
+await page.waitForTimeout(600);
+ok(guardado.length === escrituras_mh3 && (horarioGuardado_mh3('mh3-d')?.columnas || []).length === 1,
+  '🔄 MH3 — EN EL BORRADOR, NO SE GUARDA NADA: la agenda sigue igual hasta «Revisar y guardar»');
+ok(await pulsar('Revisar y guardar'), 'MH3 — «Revisar y guardar»');
+const rev_mh3 = await esperarTexto(/Revisar cambios · Vacaciones MH3/);
+ok(/\+ Química MH3 · martes 11:00–12:00/.test(rev_mh3) && /No coincide con nada/.test(rev_mh3),
+  '🔄 MH3 — el resumen en palabras («+ Química MH3 · martes 11:00–12:00») y «No coincide con nada»');
+ok(await pulsar('Guardar en mi horario'), 'MH3 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => (horarioGuardado_mh3('mh3-d')?.columnas || []).length === 2
+  && (almacen.horarioTop?.bloques || []).some((b) => b.horarioId === 'mh3-d' && b.inicio === '11:00'), 10000),
   `🚨 MH3 — EL CAMBIO SE GUARDA EN ESE HORARIO (${JSON.stringify((horarioGuardado_mh3('mh3-d')?.columnas || []).map((c) => c.nombre))})`);
 ok(horarioGuardado_mh3('mh3-d')?.activo === false && horarioGuardado_mh3('mh3-d')?.archivado === false,
   '🚨 MH3 — …y sigue DESACTIVADO: editar no lo activa');
 ok((horarioGuardado_mh3('mh3-a')?.columnas || []).length === 1 && (almacen.horarioTop?.bloques || []).filter((b) => b.horarioId === 'mh3-a').length === 2,
   'MH3 — …y el activo no se ha tocado');
 ok(guardado.length > escrituras_mh3, 'MH3 — (la escritura ha pasado de verdad)');
-
-ok(await pulsar('Volver a Mis horarios'), 'MH3 — «← Mis horarios» desde el editor');
-ok(/ACTIVOS \(3\)/i.test(await esperarTexto(/ACTIVOS \(3\)/i)), '🚨 MH3 — …vuelve a la lista');
+const versiones1_mh3 = Object.keys(almacen).filter((k) => k.startsWith('horarioVersiones:')).flatMap((k) => (almacen[k] && almacen[k].operaciones) || []);
+ok(versiones1_mh3.length > versiones0_mh3 && versiones1_mh3.some((o) => JSON.stringify(o).includes('confirmacion')),
+  '🔄 MH3 — …y antes se guardó la copia automática «confirmacion» del horario de antes');
+const lista1_mh3 = await esperarTexto(/Guardado en tu agenda/);
+ok(/ACTIVOS \(3\)/i.test(lista1_mh3) && /Ver la versión anterior/.test(lista1_mh3), '🔄 MH3 — vuelve a la lista con «Guardado en tu agenda» y «Ver la versión anterior»');
 
 /* El editor sobre un ACTIVO. */
 ok(await pulsar('Editar «Instituto MH3»'), 'MH3 — «Editar» en un activo');
 const edA_mh3 = await esperarTexto(/Clase MH3/);
-ok(/Editar «Instituto MH3»/.test(edA_mh3) && /Terminar de editar/.test(edA_mh3) && /Clase MH3/.test(edA_mh3),
-  'MH3 — abre el mismo editor con sus clases');
-ok(await pulsar('Volver a Mis horarios'), 'MH3 — y se vuelve');
+ok(/Borrador · Instituto MH3/.test(edA_mh3) && /Revisar y guardar/.test(edA_mh3) && /Clase MH3/.test(edA_mh3),
+  '🔄 MH3 — abre el mismo editor del borrador con sus clases');
+ok(await pulsar('Volver a Mis horarios'), 'MH3 — y se vuelve (sin cambios, sin preguntar)');
 await esperarTexto(/ACTIVOS \(3\)/i);
 
 /* Mis horarios ⇄ Horario por sus accesos directos (`docs/20` §2.2), y la salida a Organización. */
@@ -20230,6 +20249,8 @@ for (const [k, v] of Object.entries(deAntes_mh4)) { if (v === undefined) delete 
      · «Crear» lo guarda por el escritor protegido, DESACTIVADO, con ids nuevos y sin tocar el otro horario, y solo
        entonces abre el editor de siempre sobre él;
      · lo que se añade en el editor no sale en la agenda (Horario) mientras siga desactivado;
+     🔄 Fase 4 (2026-12-04): el editor que se abre es el del BORRADOR («Crear a mano» → editor, `docs/20` §8.2); lo
+       añadido llega a la cuenta al «Revisar y guardar», y sigue sin salir en la agenda mientras esté desactivado;
      · sin red: no llega, no se dice «creado» y no se abre el editor; al volver la red, llega y se abre;
      · en solo lectura no se ofrece crear.
    ⚠️ Sufijo `_mh5`. Reutiliza los ayudantes de MH3/MH4 (lecturas del DOM, sin estado). Deja `almacen` como estaba. */
@@ -20242,7 +20263,8 @@ almacen.horarioTop = {
   excepciones: [], confirmaciones: [], avisos: [], mochila: [],
 };
 const porNombre_mh5 = (n) => (almacen.horarioTop?.horarios || []).find((x) => x && x.nombre === n) || null;
-const enEditor_mh5 = () => page.evaluate(() => document.querySelector('[data-mis-horarios-editor]')?.getAttribute('data-mis-horarios-editor') || null);
+/* 🔄 Fase 4 — el editor que se abre es el del borrador (`[data-borrador]`), no el de siempre (`[data-mis-horarios-editor]`). */
+const enEditor_mh5 = () => page.evaluate(() => (document.querySelector('[data-mis-horarios-editor]') ? 'editor-de-siempre' : null) || document.querySelector('[data-borrador]')?.getAttribute('data-borrador') || null);
 const formulario_mh5 = () => page.evaluate(() => !!document.querySelector('[data-mis-horarios-formulario]'));
 const abrirMis_mh5 = async () => (await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios'));
 
@@ -20289,21 +20311,26 @@ ok(forma_mh5() === instituto_mh5 && formaClases_mh5() === clasesInstituto_mh5 &&
 ok(await esperarQue_abis(async () => (await enEditor_mh5()) === nuevo_mh5?.id, 8000), '🚨 MH5 — se abre el editor sobre ESE horario');
 {
   const t = await ver();
-  ok(/Editar «Academia MH5»/.test(t) && /Se ha creado «Academia MH5», desactivado/.test(t), 'MH5 — …«Editar «Academia MH5»», y dice que se ha creado desactivado');
-  ok(/Añadir día/.test(t), 'MH5 — …y es el editor de siempre (la semana en edición, «Añadir día»)');
+  ok(/Borrador · Academia MH5/.test(t) && /Se ha creado «Academia MH5», desactivado/.test(t), '🔄 MH5 — …«Borrador · Academia MH5», y dice que se ha creado desactivado');
+  ok(/Añadir actividad/.test(t) && /Revisar y guardar/.test(t) && !/Añadir día/.test(t), '🔄 MH5 — …y es el editor del borrador («Añadir actividad», «Revisar y guardar»), no el de siempre');
 }
 
 /* 3 · Lo que se añade en el editor no sale en la agenda mientras siga desactivado. */
-ok(await pulsar('Añadir en Lunes a las 08:00'), 'MH5 — en el editor, una franja vacía');
-await page.fill('input[placeholder="Matemáticas"]', 'Dibujo MH5');
-await page.press('input[placeholder="Matemáticas"]', 'Enter');
+ok(await pulsar('Añadir actividad el lunes'), '🔄 MH5 — en el editor del borrador, «Añadir» en el lunes');
+ok(await page.evaluate(() => document.querySelector('[data-borrador-campo="inicio"]')?.value) === '08:00', '🔄 MH5 — …propone las horas de la primera franja libre (08:00)');
+await page.fill('[data-borrador-campo="nombre"]', 'Dibujo MH5');
+ok(await pulsar('Añadir'), 'MH5 — «Añadir»');
+await page.waitForTimeout(600);
+ok(!(almacen.horarioTop?.actividades || []).some((a) => a && a.nombre === 'Dibujo MH5'), '🔄 MH5 — en el borrador todavía no llega nada a la cuenta');
+ok(await pulsar('Revisar y guardar') && !!(await esperarTexto(/Revisar cambios · Academia MH5/)), '🔄 MH5 — «Revisar y guardar»');
+ok(await pulsar('Guardar en mi horario'), '🔄 MH5 — «Guardar en mi horario»');
 /* Crear rápido guarda el nombre como ACTIVIDAD («Dibujo MH5») y la clase apunta a ella (HT F3). */
 ok(await esperarQue_abis(() => {
   const act = (almacen.horarioTop?.actividades || []).find((a) => a && a.nombre === 'Dibujo MH5');
   return !!act && bloquesDe_mh4(nuevo_mh5?.id).some((b) => b.actividadId === act.id);
 }, 10000), 'MH5 — la clase llega a la cuenta, en el horario nuevo (con su actividad «Dibujo MH5»)');
 ok(g_mh4(nuevo_mh5?.id)?.activo === false, '🚨 MH5 — …y el horario sigue desactivado (editar no lo activa)');
-ok(await pulsar('Volver a Mis horarios'), 'MH5 — «← Mis horarios»');
+ok(!!(await esperarTexto(/Guardado en tu agenda/)), '🔄 MH5 — tras guardar, vuelve a Mis horarios');
 await esperarTexto(/Instituto MH5/);
 await abrirTodo_mh4();
 eqReal(await grupos_mh3(), { activos: 1, desactivados: 1, archivados: 0 }, 'MH5 — en la lista: 1 activo y el nuevo en Desactivados');
@@ -21133,7 +21160,7 @@ for (const [k, v] of Object.entries(deAntes_mh11)) { if (v === undefined) delete
        de la lista; la confirmación dice que es permanente y no pasa por «Eliminados recientemente»;
      · un guardado que falla no se da por hecho;
      · ni un error en la consola.
-   ⚠️ Sufijo `_mh12`. Es la última sección: deja `almacen` como estaba (también las filas del historial). */
+   ⚠️ Sufijo `_mh12`. Deja `almacen` como estaba (también las filas del historial). */
 const deAntes_mh12 = Object.fromEntries(Object.keys(almacen).filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 const erroresAntes_mh12 = errores.length;
@@ -21287,5 +21314,163 @@ ok(nuevos_mh12.length === 0, `MH12 — ni un error en la consola${nuevos_mh12.le
 errores.splice(erroresAntes_mh12);
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 for (const [k, v] of Object.entries(deAntes_mh12)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+
+/* ── Horarios F4 · el editor del borrador (constructor manual), tocándolo ─────────────────────────────────────────────────
+   Fase 4 (`docs/21`, `docs/20` §11.2 y §11.3), decisión A de Josué del 2026-12-04: el borrador vive en memoria. Dos
+   horarios activos: Instituto (Mates el lunes 10–11) y Conservatorio (Piano el lunes 12–13). Lo que se comprueba:
+     · «Editar» abre el borrador con su franja; lo que se hace en él NO escribe nada (ni un intento) hasta guardar;
+     · añadir una actividad en dos días a la vez; deshacer y rehacer del borrador;
+     · editar una (la hora de fin), copiar un día a otro;
+     · N-1: una actividad que coincide con el OTRO horario no se puede guardar (botón apagado, se dice con qué, nada se
+       escribe); al quitarla, «No coincide con nada» y se guarda;
+     · guardar: la copia automática «confirmacion» llega antes al historial; llega ESE horario con lo editado, el otro
+       intacto; vuelve a Mis horarios con «Ver la versión anterior», que abre las versiones;
+     · salir con cambios pregunta; «Salir sin guardar» no escribe nada;
+     · a 320, 768 y 1280 px nada se sale de lado; ni un error en la consola.
+   ⚠️ Sufijo `_mh13`. Es la última sección: deja `almacen` como estaba (también las filas del historial). */
+const deAntes_mh13 = Object.fromEntries(Object.keys(almacen).filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh13 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh13-i', 'Instituto MH13', { tipo: 'otro' }), hor_mh4('mh13-c', 'Conservatorio MH13', { tipo: 'otro' })],
+  actividades: [],
+  bloques: [
+    { id: 'm13', horarioId: 'mh13-i', columnaId: 'mh13-i-c1', inicio: '10:00', fin: '11:00', titulo: 'Mates MH13' },
+    { id: 'p13', horarioId: 'mh13-c', columnaId: 'mh13-c-c1', inicio: '12:00', fin: '13:00', titulo: 'Piano MH13' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const foto_mh13 = () => JSON.stringify(almacen.horarioTop);
+const opsVersiones_mh13 = () => Object.keys(almacen).filter((k) => k.startsWith('horarioVersiones:')).flatMap((k) => (almacen[k] && almacen[k].operaciones) || []);
+const clasesDia_mh13 = (dia) => page.evaluate((d) => [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-clase]`)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), dia);
+const tocarClase_mh13 = (dia, texto) => page.evaluate(([d, t]) => {
+  const c = [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-clase]`)].find((e) => e.innerText.includes(t));
+  if (!c) return false; c.click(); return true;
+}, [dia, texto]);
+const marcarDia_mh13 = (d) => page.evaluate((x) => { const b = document.querySelector(`[data-borrador-dia-boton="${x}"]`); if (!b) return false; b.click(); return true; }, d);
+const guardarApagado_mh13 = () => page.evaluate(() => !!document.querySelector('[data-borrador-guardar] button')?.disabled);
+const cuenta_mh13 = () => page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText.trim() || '');
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'MH13 — Mis horarios, con dos activos');
+await page.waitForTimeout(800);
+const guardado0_mh13 = foto_mh13();
+const intentos0_mh13 = intentosProtegidos.length;
+
+/* 1 · Abrir el borrador. */
+ok(await pulsar('Editar «Instituto MH13»'), 'MH13 — «Editar «Instituto MH13»»');
+const ed_mh13 = await esperarTexto(/Borrador · Instituto MH13/);
+ok(/Los cambios no se ven en tu agenda hasta que los guardes/.test(ed_mh13) && /Sin cambios/.test(ed_mh13), 'MH13 — el borrador, con su franja y «Sin cambios»');
+ok((await clasesDia_mh13(1)).some((t) => /Mates MH13/.test(t)) && !/Piano MH13/.test(ed_mh13), 'MH13 — solo las actividades de ESTE horario');
+ok(await page.evaluate(() => [...document.querySelectorAll('[data-borrador-dia]')].map((d) => d.getAttribute('data-borrador-dia')).join()) === 'dia-1,dia-2,dia-3,dia-4,dia-5,dia-6,dia-7', 'MH13 — los siete días, de lunes a domingo');
+
+/* 2 · Añadir en dos días a la vez. */
+ok(await pulsar('Añadir actividad'), 'MH13 — «Añadir actividad»');
+await page.fill('[data-borrador-campo="nombre"]', 'Física MH13');
+ok(await marcarDia_mh13(3) && await marcarDia_mh13(5), 'MH13 — se marcan el miércoles y el viernes');
+await page.fill('[data-borrador-campo="inicio"]', '11:00');
+await page.fill('[data-borrador-campo="fin"]', '12:00');
+ok(await pulsar('Añadir'), 'MH13 — «Añadir»');
+await page.waitForTimeout(500);
+ok((await clasesDia_mh13(3)).some((t) => /Física MH13.*11:00–12:00/.test(t)) && (await clasesDia_mh13(5)).some((t) => /Física MH13/.test(t)), 'MH13 — sale el miércoles y el viernes');
+ok(/2 cambios/.test(await cuenta_mh13()), `MH13 — «2 cambios» (${await cuenta_mh13()})`);
+
+/* 3 · Deshacer y rehacer del borrador. */
+ok(await pulsar('Deshacer en el borrador'), 'MH13 — «Deshacer»');
+await page.waitForTimeout(300);
+ok(!(await clasesDia_mh13(3)).length && /Sin cambios/.test(await cuenta_mh13()), 'MH13 — …se va de los dos días de una vez');
+ok(await pulsar('Rehacer en el borrador'), 'MH13 — «Rehacer»');
+await page.waitForTimeout(300);
+ok((await clasesDia_mh13(3)).length === 1 && (await clasesDia_mh13(5)).length === 1, 'MH13 — …y vuelve');
+
+/* 4 · Editar una (la hora de fin) y copiar un día. */
+ok(await tocarClase_mh13(3, 'Física MH13'), 'MH13 — se toca la del miércoles');
+ok(await page.evaluate(() => document.querySelector('[data-borrador-hoja="editar"]') && document.querySelector('[data-borrador-campo="nombre"]').value) === 'Física MH13', 'MH13 — …abre su hoja con su nombre');
+await page.fill('[data-borrador-campo="fin"]', '12:30');
+ok(await pulsar('Aplicar'), 'MH13 — fin a las 12:30, «Aplicar»');
+await page.waitForTimeout(300);
+ok((await clasesDia_mh13(3)).some((t) => /11:00–12:30/.test(t)) && (await clasesDia_mh13(5)).some((t) => /11:00–12:00/.test(t)), 'MH13 — cambia la del miércoles y no la del viernes');
+ok(await pulsar('Opciones de Lunes'), 'MH13 — el menú del lunes');
+await page.selectOption('[data-borrador-copiar-destino]', '2');
+ok(await pulsar('Copiar'), 'MH13 — «Copiar este día a…» martes');
+await page.waitForTimeout(300);
+ok((await clasesDia_mh13(2)).some((t) => /Mates MH13/.test(t)), 'MH13 — el martes tiene ahora Mates');
+await page.waitForTimeout(600);
+ok(intentosProtegidos.length === intentos0_mh13 && foto_mh13() === guardado0_mh13, `🚨 MH13 — NADA DE ESTO HA ESCRITO NADA (${intentosProtegidos.length - intentos0_mh13} intentos)`);
+
+/* 5 · N-1: algo que coincide con el otro horario no se guarda. */
+ok(await pulsar('Añadir actividad el lunes'), 'MH13 — «Añadir» el lunes');
+await page.fill('[data-borrador-campo="nombre"]', 'Choque MH13');
+await page.fill('[data-borrador-campo="inicio"]', '12:00');
+await page.fill('[data-borrador-campo="fin"]', '13:00');
+ok(await pulsar('Añadir'), 'MH13 — «Choque MH13» el lunes 12:00–13:00 (a la vez que Piano, del otro horario)');
+ok(await pulsar('Revisar y guardar'), 'MH13 — «Revisar y guardar»');
+const rev_mh13 = await esperarTexto(/Revisar cambios · Instituto MH13/);
+ok(/\+ Física MH13 · miércoles 11:00–12:30/.test(rev_mh13) && /\+ Mates MH13 · martes 10:00–11:00/.test(rev_mh13), 'MH13 — el resumen en palabras de lo añadido');
+ok(await page.evaluate(() => !!document.querySelector('[data-borrador-coincide]')) && /Piano MH13|Conservatorio MH13/.test(await page.evaluate(() => document.querySelector('[data-borrador-coincide]').innerText)),
+  '🚨 MH13 — dice que coincidiría, y con qué');
+ok(await guardarApagado_mh13() && !/No coincide con nada/.test(rev_mh13), '🚨 MH13 — «Guardar en mi horario» apagado, sin forma de saltarlo');
+await page.waitForTimeout(600);
+ok(intentosProtegidos.length === intentos0_mh13 && opsVersiones_mh13().length === 0, '🚨 MH13 — …y no se escribe nada (ni la copia)');
+ok(await pulsar('Seguir editando'), 'MH13 — «Seguir editando»');
+ok(await tocarClase_mh13(1, 'Choque MH13') && await pulsar('Quitar esta actividad de este día') && await pulsar('Sí, quitarla'), 'MH13 — se quita «Choque MH13»');
+await page.waitForTimeout(300);
+
+/* 6 · Guardar: copia «confirmacion» y el horario por el guardado protegido. */
+ok(await pulsar('Revisar y guardar'), 'MH13 — «Revisar y guardar» otra vez');
+ok(/No coincide con nada/.test(await esperarTexto(/No coincide con nada/)) && !(await guardarApagado_mh13()), 'MH13 — «No coincide con nada», y se puede guardar');
+ok(await pulsar('Guardar en mi horario'), 'MH13 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => bloquesDe_mh4('mh13-i').length === 4, 10000), `🚨 MH13 — LLEGA A LA CUENTA (${bloquesDe_mh4('mh13-i').length} actividades en Instituto)`);
+{
+  const b = bloquesDe_mh4('mh13-i');
+  const act = (id) => (almacen.horarioTop.actividades || []).find((a) => a.id === id);
+  const nombre = (x) => (x.actividadId && act(x.actividadId) ? act(x.actividadId).nombre : x.titulo);
+  ok(b.some((x) => nombre(x) === 'Física MH13' && x.columnaId === 'mh13-i-c3' && x.fin === '12:30') && b.some((x) => nombre(x) === 'Física MH13' && x.columnaId === 'mh13-i-c5' && x.fin === '12:00')
+    && b.some((x) => nombre(x) === 'Mates MH13' && x.columnaId === 'mh13-i-c2') && !b.some((x) => nombre(x) === 'Choque MH13'),
+  '🚨 MH13 — …con lo editado: Física (mi. hasta 12:30, vi. hasta 12:00), Mates también el martes, y sin el choque');
+}
+ok(JSON.stringify(bloquesDe_mh4('mh13-c').map((x) => [x.id, x.inicio, x.fin, x.titulo])) === JSON.stringify([['p13', '12:00', '13:00', 'Piano MH13']]) && g_mh4('mh13-c')?.activo === true, '🚨 MH13 — …y el otro horario, intacto');
+ok(opsVersiones_mh13().some((o) => JSON.stringify(o).includes('confirmacion')), '🚨 MH13 — …y antes llegó al historial la copia automática «confirmacion»');
+const lista_mh13 = await esperarTexto(/Guardado en tu agenda/);
+ok(/Ver la versión anterior/.test(lista_mh13) && /ACTIVOS \(2\)/i.test(lista_mh13), 'MH13 — vuelve a Mis horarios: «Guardado en tu agenda» · «Ver la versión anterior»');
+ok(await pulsar('Ver la versión anterior') && await esperarQue_abis(() => hay_mh8('[data-versiones-lista]'), 10000), 'MH13 — «Ver la versión anterior» abre las versiones de ese horario');
+ok(/automática/i.test(await texto_mh8('[data-versiones-lista]')), 'MH13 — …con la copia automática');
+ok(await pulsar('Volver a Mis horarios'), 'MH13 — y se vuelve');
+
+/* 7 · Salir con cambios pregunta; «Salir sin guardar» no escribe nada. */
+await esperarTexto(/ACTIVOS \(2\)/i);
+ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — se vuelve a editar');
+const guardado7_mh13 = foto_mh13(); const intentos7_mh13 = intentosProtegidos.length;
+ok(await pulsar('Opciones de Lunes') && await pulsar('Vaciar este día'), 'MH13 — «Vaciar este día» en el lunes');
+ok(/Este día tiene 1 actividad\. ¿La quitas de este horario\?/.test(await ver()), 'MH13 — …pregunta con el recuento');
+ok(await pulsar('Quitar'), 'MH13 — «Quitar»');
+await page.waitForTimeout(300);
+ok(!(await clasesDia_mh13(1)).length, 'MH13 — el lunes queda vacío en el borrador');
+ok(await pulsar('Volver a Mis horarios') && /Tienes 1 cambio sin guardar/.test(await esperarTexto(/Tienes 1 cambio sin guardar/)), 'MH13 — salir con cambios: «Tienes 1 cambio sin guardar»');
+ok(await pulsar('Seguir editando') && !(await page.evaluate(() => !!document.querySelector('[data-borrador-salir]'))), 'MH13 — «Seguir editando» se queda');
+ok(await pulsar('Volver a Mis horarios') && await pulsar('Salir sin guardar'), 'MH13 — «Salir sin guardar»');
+await esperarTexto(/ACTIVOS \(2\)/i);
+await page.waitForTimeout(600);
+ok(foto_mh13() === guardado7_mh13 && intentosProtegidos.length === intentos7_mh13, '🚨 MH13 — …no se escribe nada: el lunes sigue con Mates');
+
+/* 8 · Tamaños de pantalla. */
+ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — (el borrador, para medirlo)');
+ok(await pulsar('Añadir actividad'), 'MH13 — (con la hoja abierta)');
+for (const [w, h] of [[320, 640], [768, 1024], [1280, 800]]) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.waitForTimeout(400);
+  const d = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(d <= 1, `MH13 — a ${w} px nada se sale de lado (${d} px de más)`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await pulsar('Cancelar') && await pulsar('Volver a Mis horarios'), 'MH13 — se cierra sin cambios');
+
+const nuevos_mh13 = errores.slice(erroresAntes_mh13).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh13.length === 0, `MH13 — ni un error en la consola${nuevos_mh13.length ? `: ${nuevos_mh13.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh13);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh13)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 
 await salir(browser);

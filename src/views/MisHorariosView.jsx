@@ -51,6 +51,7 @@ import { CrearHorario } from './HorarioView';
 import { textoDeFalloAlGuardar } from '../lib/sincronizacion';
 import { diaYMes } from '../lib/fechasFitness';
 import VersionesHorarioView from './VersionesHorarioView';
+import BorradorHorarioView from './BorradorHorarioView';
 
 /* Las acciones del catálogo que ya hacen algo en esta pantalla. Cuando un encargo dé vida a otra, se añade aquí
    (y su prueba) y aparece sola donde `accionesDeEstado` la ponga. */
@@ -366,7 +367,7 @@ export function motivoParaNoCrear(escritor) {
  */
 export default function MisHorariosView({
   horarioTop, hoy = todayISO(), accent, editor, onIrAAgenda = null, soloLectura = null, onCambiar = null, asignaturas = [],
-  escritor = null, historial = null,
+  escritor = null, historial = null, onGuardarBorrador = null,
 }) {
   const [editando, setEditando] = useState(null);
   const [versionesDe, setVersionesDe] = useState(null); // Paso 8: { horario, guardarAlAbrir }
@@ -386,7 +387,7 @@ export default function MisHorariosView({
   /* Paso 5 — si era un horario recién creado (`abrir`), es ahora cuando ya existe en la cuenta: se abre el editor. */
   useEffect(() => {
     if (!aviso || aviso.tipo !== 'pendiente' || !escritorAlDia(escritor)) return;
-    setAviso({ tipo: 'hecho', texto: aviso.hecho });
+    setAviso({ tipo: 'hecho', texto: aviso.hecho, ...(aviso.versiones ? { versiones: aviso.versiones } : {}) });
     if (aviso.abrir) setEditando(aviso.abrir);
   }, [aviso, escritor]);
   const datos = useMemo(() => gruposDeMisHorarios(horarioTop, hoy), [horarioTop, hoy]);
@@ -399,12 +400,15 @@ export default function MisHorariosView({
   const clasesDeHorario = (id) => (id ? clasesPorHorario.get(id) || 0 : 0);
 
   /* Qué acciones tienen con qué hacerse en ESTA pantalla: Editar, con el editor; las de gestión, con `onCambiar`. */
+  /* 🗂 Fase 4 — con el historial y el guardado del borrador, «Editar» abre el editor del borrador (`BorradorHorarioView`,
+     `docs/20` §11.2); sin ellos, el editor de siempre (`editor`). */
+  const conBorrador = Boolean(historial) && typeof onGuardarBorrador === 'function';
   const disponibles = useMemo(() => [
-    ...(typeof editor === 'function' ? ['editar'] : []),
+    ...(typeof editor === 'function' || conBorrador ? ['editar'] : []),
     ...(typeof onCambiar === 'function' ? ACCIONES_DE_GESTION : []),
     ...(historial && typeof onCambiar === 'function' ? ACCIONES_DE_VERSIONES : []),
     ...(typeof onCambiar === 'function' ? ACCIONES_DE_EDICION : []),
-  ], [editor, onCambiar, historial]);
+  ], [editor, onCambiar, historial, conBorrador]);
 
   /* Lo guardado de un horario (sus fechas tal cual, también una que no existe) y lo que se iría al eliminarlo. */
   const guardadoDe = (id) => (Array.isArray(horarioTop?.horarios) ? horarioTop.horarios.find((h) => h && h.id === id) || null : null);
@@ -517,6 +521,24 @@ export default function MisHorariosView({
     );
   }
 
+  /* 🗂 Fase 4 — el editor del borrador. Guardar va por la copia `confirmacion` y el guardado protegido
+     (`confirmarBorrador`); al volver, el aviso ofrece «Ver la versión anterior». */
+  if (editando && sePuedeEditar && conBorrador) {
+    return (
+      <BorradorHorarioView key={editando} horarioId={editando} horarioTop={horarioTop} historial={historial}
+        leerEstado={() => ahoraRef.current} guardar={onGuardarBorrador} hoy={hoy} asignaturas={asignaturas} accent={accent}
+        avisoAlAbrir={aviso && aviso.tipo === 'hecho' ? aviso : null}
+        onVolver={() => setEditando(null)}
+        onGuardado={({ texto, resultado }) => {
+          const h = guardado;
+          setEditando(null);
+          const versiones = h ? { id: h.id } : null;
+          if (resultado === 'pendiente') setAviso({ tipo: 'pendiente', texto, hecho: 'Guardado en tu agenda.', versiones });
+          else setAviso({ tipo: 'hecho', texto, versiones });
+        }} />
+    );
+  }
+
   if (editando && sePuedeEditar && typeof editor === 'function') {
     const nombre = normalizarHorarioTop({ horarios: [guardado] }).horarios[0]?.nombre || '';
     return (
@@ -581,6 +603,15 @@ export default function MisHorariosView({
         <p role="status" className="text-xs px-1 font-semibold" data-mis-horarios-aviso={aviso.tipo}
           style={{ color: aviso.tipo === 'error' ? COLORS.warning : COLORS.text }}>
           {aviso.texto}
+          {aviso.tipo === 'hecho' && aviso.versiones && historial && (() => {
+            const h = datos && datos.grupos.flatMap((g) => g.horarios).find((x) => x.id === aviso.versiones.id);
+            return h ? (
+              <button type="button" onClick={() => { setAviso(null); setVersionesDe({ horario: h, guardarAlAbrir: false }); }}
+                className="ml-2 underline toque-44" style={{ color: accent }} data-mis-horarios-ver-anterior="">
+                Ver la versión anterior
+              </button>
+            ) : null;
+          })()}
         </p>
       )}
 

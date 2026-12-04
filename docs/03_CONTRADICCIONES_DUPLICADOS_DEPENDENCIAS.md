@@ -2433,3 +2433,29 @@ en manual), las decisiones D1–D5, DEP-31, DEP-34 y DEP-35, y la prohibición d
 `horarios-regla-revision.sql` en producción.
 
 **Versión:** 3.164.3 → **3.165.0** (documentación y versión, más la corrección de la prueba FIT F25 `scripts/test-resumen-rangos.mjs`, que ahora fija su reloj; ningún cambio en el código de la aplicación).
+
+---
+
+### C-93 — ⏸ ABIERTA (2026-12-04) · Inicio de la Fase 4 (Constructor manual) y dónde vive el borrador
+
+**Inicio:** Josué abre la Fase 4 con el encargo «INICIO OFICIAL — FASE 4: CONSTRUCTOR MANUAL», que define el sistema de
+trabajo autónomo exigido por C-91 como requisito de entrada: bloques largos, criterios técnicos documentados, pruebas por
+bloque, registro en `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`, aviso al móvil por bloque, y parar solo ante una decisión
+funcional no documentada, una contradicción, algo irreversible, un riesgo para datos o seguridad o una autorización suya.
+Commits, push, `main`, Supabase y Vercel siguen exigiendo su autorización expresa. Rama local
+`claude/horarios-fase4-constructor` desde `f26da00`.
+
+**Contradicción:** `docs/19` §6.1 y el Anexo §8 de `docs/17` quieren un borrador persistente («se conservan al salir»,
+`horarioBorradores`), pero su escritor es de la entrega B, que C-92 deja sin poder empezar (TP-4, TP-12, `versionMinima`,
+P4). Igual con «este día y los siguientes», la vigencia por actividad, las categorías y `diasOcultos` (modelo v2).
+
+**Lectura provisional que respeta las dos partes:** el motor del borrador (`src/lib/borradorHorario.js`) no depende de dónde
+se guarde. Se pregunta a Josué la persistencia (A en memoria, B persistente ya, C esperar a la entrega B); detalle y
+recomendación en `docs/21` §6. Lo que depende del modelo v2 no se ofrece en la pantalla (regla 8).
+
+**Lo que no cambia:** C-91, C-92, N-1, DEP-31, DEP-34, DEP-35, C-84 y las decisiones sobre fechas, vigencias y excepciones.
+
+**Resolución (Josué, 2026-12-04): opción A, el borrador vive en memoria.** Mientras el editor está abierto; al salir con
+cambios sin guardar se avisa antes. Sin SQL ni claves nuevas. La persistencia llegará con la entrega B sin rehacer el
+motor. La hoja ofrece solo «Solo este día» y «Todos los días»; «este día y los siguientes», la vigencia por actividad,
+las categorías y `diasOcultos` esperan a la entrega B. C-93 queda ✅ decidida.
