@@ -2280,7 +2280,7 @@ fi
 # de siempre, deshacer y rehacer, solo ese horario, lo que cambia en palabras, componer sobre lo de ahora y confirmar con
 # lo que bloquea (cambió mientras, horas imposibles y N-1 de la agenda entera). Puro: no escribe nada.
 if node --import ./scripts/resolver-vite.mjs scripts/test-borrador-horario.mjs >/tmp/jc_borrador_horario.log 2>&1; then
-  ok "Borrador del constructor manual (Horarios F4 · F4-1 y F4-4) — $(grep -c '✓' /tmp/jc_borrador_horario.log) comprobaciones"
+  ok "Borrador del constructor manual (Horarios F4 · F4-1, F4-4 y F4-5) — $(grep -c '✓' /tmp/jc_borrador_horario.log) comprobaciones"
 else
   fallo "Falla el borrador del constructor manual (Horarios F4)"; grep '✗' /tmp/jc_borrador_horario.log
 fi

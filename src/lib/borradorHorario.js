@@ -28,7 +28,7 @@
 import { fechaValida as diaQueExiste, uid } from './helpers';
 import {
   normalizarHorarioTop, nombreDeActividad, duracionMinutos, DIAS_SEMANA, normalizarActividad, normalizarBloque, normalizarHora,
-  lunesDe,
+  lunesDe, minutosDe,
 } from './horario';
 import { estadoDeHorario } from './estadosHorario';
 import { comprobarCambio } from './activarHorario';
@@ -37,7 +37,7 @@ import {
   versionesDelHorario, resumenDeContenido,
 } from './versionesHorario';
 import { textoCanonico } from './guardiaHorario';
-import { crearBloqueRapido, anadirColumna, columnasDe, conflictosCon } from './horarioEditor';
+import { crearBloqueRapido, anadirColumna, columnasDe, conflictosCon, moverBloque, editarBloque, ALCANCES } from './horarioEditor';
 
 const esObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const lista = (x) => (Array.isArray(x) ? x : []);
@@ -338,6 +338,54 @@ export function guardarHojaEnBorrador(estado, { horarioId, bloqueId = null, nomb
   const ids = [editado.id, ...copias.map((c) => c.id)];
   e = aplicarMasOpciones(e, { actividadId, bloqueIds: ids, mas });
   return { estado: e, bloques: e.bloques.filter((b) => ids.includes(b.id)), asignaturaNueva, error: null };
+}
+
+/* ── 2 bis² · ARRASTRAR Y CAMBIAR LA DURACIÓN (`docs/20` §11.2, Maestro §7) ─────────────────────────────── */
+
+/** Cuántos minutos es un píxel arrastrado, y de cuánto en cuánto se ajusta la hora (las horas «redondas» de un horario). */
+export const MINUTOS_POR_PIXEL_ARRASTRE = 1;
+export const PASO_ARRASTRE_MINUTOS = 5;
+const ULTIMO_MINUTO = 23 * 60 + 55;
+const aHora = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/**
+ * Las horas de una actividad después de arrastrarla `dy` píxeles (hacia abajo, más tarde). Pura; no escribe nada.
+ *   · `mover`: la actividad entera, con la misma duración, sin salirse del día.
+ *   · `duracion`: solo la hora de fin (su borde de abajo), con al menos un paso de duración.
+ * Se ajusta a `PASO_ARRASTRE_MINUTOS`. `null` si las horas de partida no son válidas.
+ *   { inicio, fin, cambia }
+ */
+export function horasTrasArrastre({ inicio, fin, dy = 0, modo = 'mover' } = {}) {
+  const i = minutosDe(normalizarHora(inicio)); const f = minutosDe(normalizarHora(fin));
+  if (i === null || f === null || i === undefined || f === undefined || !(f > i)) return null;
+  const paso = PASO_ARRASTRE_MINUTOS;
+  const delta = Math.round(((Number(dy) || 0) * MINUTOS_POR_PIXEL_ARRASTRE) / paso) * paso;
+  const tope = Math.max(ULTIMO_MINUTO, f);
+  if (modo === 'duracion') {
+    const nf = Math.min(tope, Math.max(i + paso, f + delta));
+    return { inicio: aHora(i), fin: aHora(nf), cambia: nf !== f };
+  }
+  const dur = f - i;
+  const ni = Math.min(tope - dur, Math.max(0, i + delta));
+  return { inicio: aHora(ni), fin: aHora(ni + dur), cambia: ni !== i };
+}
+
+/**
+ * Aplica un arrastre a la copia del borrador: `mover` lleva la actividad (solo esa, en su día) a las horas nuevas y
+ * `duracion` cambia solo su hora de fin. Las horas se calculan aquí, desde las que la actividad tiene AHORA en el
+ * borrador (no desde lo que pintaba la pantalla). Como las demás operaciones del borrador, va con `forzar`: una
+ * coincidencia a medio editar se marca y el único bloqueo es N-1 al guardar (cabecera). Ninguna pantalla pasa `forzar`.
+ *   { estado, error }  ·  sin cambio (o sin horas válidas): el mismo estado, sin error (no es un paso)
+ */
+export function arrastrarEnBorrador(estado, { bloqueId, dy = 0, modo = 'mover' } = {}) {
+  const e = normalizarHorarioTop(estado);
+  const bloque = e.bloques.find((b) => b.id === bloqueId);
+  if (!bloque) return { estado: e, error: 'Ese bloque ya no existe.' };
+  const h = horasTrasArrastre({ inicio: bloque.inicio, fin: bloque.fin, dy, modo });
+  if (!h || !h.cambia) return { estado: e, error: null };
+  return modo === 'duracion'
+    ? editarBloque(e, bloque.id, { fin: h.fin }, { alcance: ALCANCES.TODOS, forzar: true })
+    : moverBloque(e, bloque.id, { inicio: h.inicio, fin: h.fin, forzar: true });
 }
 
 /* ── 2 ter · LO QUE SE VE EN EL EDITOR ─────────────────────────────────── */

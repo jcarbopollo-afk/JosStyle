@@ -17,7 +17,8 @@
    para ellos. Los cambios de un solo día siguen en la agenda, que es donde hay una fecha.
    =========================================================================== */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check } from 'lucide-react';
+import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check, GripVertical } from 'lucide-react';
+import { useArrastrarEnVertical } from '../components/gestosMotion';
 import { COLORS } from '../tokens';
 import { hexToRgba, addDays } from '../lib/helpers';
 import { Card, SectionTitle, Field, TextInput, Textarea, Select, PrimaryButton, GhostBtn } from '../components/ui';
@@ -27,7 +28,7 @@ import { validarEstructura, describirProblema } from '../lib/horarioEstructura';
 import {
   abrirBorrador, aplicarEnBorrador, deshacerEnBorrador, rehacerEnBorrador, puedeDeshacer, puedeRehacer,
   hayCambiosEnBorrador, diferenciasDelBorrador, diferenciasEntreContenidos, semanaDelBorrador, guardarHojaEnBorrador,
-  copiarDiaEnBorrador, confirmarBorradorEnEstado, confirmarBorrador, materialDeTexto,
+  copiarDiaEnBorrador, confirmarBorradorEnEstado, confirmarBorrador, materialDeTexto, horasTrasArrastre, arrastrarEnBorrador,
 } from '../lib/borradorHorario';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -285,7 +286,63 @@ function MenuDia({ dia, accent, onCopiar, onVaciar, onCerrar }) {
 
 /* ── LA SEMANA DEL BORRADOR ───────────────────────────────────────────────────────────────────────────────────────── */
 
-function DiaDelBorrador({ dia, accent, menuAbierto, menu, onMenu, onClase, onAnadir }) {
+/* Una actividad del borrador: tocarla abre su hoja; su asa ⋮⋮ la mueve y su borde de abajo cambia la duración
+   (F4-5, `useArrastrarEnVertical`). Mientras se arrastra, la hora nueva se escribe en el DOM, no en un estado de React. */
+function ClaseDelBorrador({ clase: c, accent, onAbrir, onArrastre }) {
+  const zona = useRef(null);
+  const hora = useRef(null);
+  const original = `${c.inicio}–${c.fin}`;
+  /* Se cambia el valor del MISMO nodo de texto que pinta React (no `textContent`, que lo sustituiría y React seguiría
+     actualizando uno que ya no está en la pantalla). */
+  const escribirHora = (t) => { const n = hora.current && hora.current.firstChild; if (n && n.nodeType === 3) n.nodeValue = t; };
+  const escribir = (modo) => (dy) => {
+    const h = horasTrasArrastre({ inicio: c.inicio, fin: c.fin, dy, modo });
+    escribirHora(h ? `${h.inicio}–${h.fin}` : original);
+  };
+  const soltar = (modo) => (dy, cancelado) => {
+    escribirHora(original);
+    if (cancelado) return;
+    const h = horasTrasArrastre({ inicio: c.inicio, fin: c.fin, dy, modo });
+    if (h && h.cambia) onArrastre(c, dy, modo);
+  };
+  const mover = useArrastrarEnVertical(zona, { mueve: true, alMover: escribir('mover'), alSoltar: soltar('mover') });
+  const durar = useArrastrarEnVertical(zona, { mueve: false, alMover: escribir('duracion'), alSoltar: soltar('duracion') });
+  const color = c.color || accent;
+  return (
+    <div ref={zona} className="relative rounded-lg" data-borrador-tarjeta={c.id}
+      style={{ background: hexToRgba(color, 0.14), borderLeft: `3px solid ${color}` }}>
+      <button type="button" onClick={onAbrir} data-borrador-clase={c.id}
+        aria-label={`${c.nombre}, ${c.inicio} a ${c.fin}${c.coincide ? ', coincide con otra' : ''}. Editar`}
+        className="w-full text-left px-2.5 py-2 pr-9 toque-44">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold truncate" style={{ color: COLORS.text }}>{c.nombre}</p>
+          <p ref={hora} className="text-[11px] flex-shrink-0" style={{ color: COLORS.textMuted }} data-borrador-hora="">{original}</p>
+        </div>
+        {(c.aula || c.recurrencia?.clase === 'alternas') && (
+          <p className="text-[10px] truncate" style={{ color: COLORS.textMuted }}>
+            {[c.aula ? `Aula ${c.aula}` : '', c.recurrencia?.clase === 'alternas' ? 'Cada dos semanas' : ''].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {c.coincide && (
+          <p className="text-[10px] flex items-center gap-1 mt-0.5" style={{ color: COLORS.negative }}>
+            <AlertTriangle size={10} aria-hidden="true" /> Coincide con otra actividad
+          </p>
+        )}
+      </button>
+      {/* Las asas son un añadido para el dedo (sin nombre ni foco): la hoja tiene las horas (EH F50/F61). */}
+      <div aria-hidden="true" data-borrador-asa="mover" {...mover}
+        className="absolute top-0 right-0 bottom-2 w-8 flex items-center justify-center cursor-grab"
+        style={{ touchAction: 'none', color: COLORS.textMuted }}>
+        <GripVertical size={14} />
+      </div>
+      <div aria-hidden="true" data-borrador-asa="duracion" {...durar}
+        className="absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize"
+        style={{ touchAction: 'none' }} />
+    </div>
+  );
+}
+
+function DiaDelBorrador({ dia, accent, menuAbierto, menu, onMenu, onClase, onAnadir, onArrastre }) {
   return (
     <div data-borrador-dia={dia.clave}>
       <div className="flex items-center justify-between gap-2 mb-1">
@@ -306,25 +363,7 @@ function DiaDelBorrador({ dia, accent, menuAbierto, menu, onMenu, onClase, onAna
       ) : (
         <div className="space-y-1">
           {dia.clases.map((c) => (
-            <button key={c.id} type="button" onClick={() => onClase(c)} data-borrador-clase={c.id}
-              aria-label={`${c.nombre}, ${c.inicio} a ${c.fin}${c.coincide ? ', coincide con otra' : ''}. Editar`}
-              className="w-full text-left rounded-lg px-2.5 py-2 toque-44"
-              style={{ background: hexToRgba(c.color || accent, 0.14), borderLeft: `3px solid ${c.color || accent}` }}>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold truncate" style={{ color: COLORS.text }}>{c.nombre}</p>
-                <p className="text-[11px] flex-shrink-0" style={{ color: COLORS.textMuted }}>{c.inicio}–{c.fin}</p>
-              </div>
-              {(c.aula || c.recurrencia?.clase === 'alternas') && (
-                <p className="text-[10px] truncate" style={{ color: COLORS.textMuted }}>
-                  {[c.aula ? `Aula ${c.aula}` : '', c.recurrencia?.clase === 'alternas' ? 'Cada dos semanas' : ''].filter(Boolean).join(' · ')}
-                </p>
-              )}
-              {c.coincide && (
-                <p className="text-[10px] flex items-center gap-1 mt-0.5" style={{ color: COLORS.negative }}>
-                  <AlertTriangle size={10} aria-hidden="true" /> Coincide con otra actividad
-                </p>
-              )}
-            </button>
+            <ClaseDelBorrador key={c.id} clase={c} accent={accent} onAbrir={() => onClase(c)} onArrastre={onArrastre} />
           ))}
         </div>
       )}
@@ -602,6 +641,7 @@ export default function BorradorHorarioView({
               <DiaDelBorrador key={d.clave} dia={d} accent={accent} menuAbierto={menuDia === d.clave}
                 onMenu={() => setMenuDia((x) => (x === d.clave ? null : d.clave))}
                 onClase={abrirClase} onAnadir={() => abrirNueva(d.dia)}
+                onArrastre={(c, dy, modo) => aplicar((st) => arrastrarEnBorrador(st, { bloqueId: c.id, dy, modo }))}
                 menu={(
                   <MenuDia dia={d} accent={accent} onCerrar={() => setMenuDia(null)}
                     onCopiar={(dia, destino, sust) => {

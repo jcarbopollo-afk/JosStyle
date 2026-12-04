@@ -21397,6 +21397,60 @@ await page.selectOption('[data-borrador-copiar-destino]', '2');
 ok(await pulsar('Copiar'), 'MH13 — «Copiar este día a…» martes');
 await page.waitForTimeout(300);
 ok((await clasesDia_mh13(2)).some((t) => /Mates MH13/.test(t)), 'MH13 — el martes tiene ahora Mates');
+
+/* 4 bis · F4-5: arrastrar el asa mueve la actividad (con la hora nueva en directo) y el borde de abajo cambia su duración;
+   los dos se deshacen y ninguno escribe nada. Con el ratón de Chromium (eventos de puntero de verdad). */
+const asa_mh13 = (dia, texto, modo) => page.evaluate(([d, t, m]) => {
+  const tarjeta = [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-tarjeta]`)].find((e) => e.innerText.includes(t));
+  const a = tarjeta && tarjeta.querySelector(`[data-borrador-asa="${m}"]`);
+  if (!a) return null;
+  const r = a.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}, [dia, texto, modo]);
+const horaEnVivo_mh13 = (dia, texto) => page.evaluate(([d, t]) => {
+  const tarjeta = [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-tarjeta]`)].find((e) => e.innerText.includes(t));
+  return tarjeta ? tarjeta.querySelector('[data-borrador-hora]').innerText.trim() : '';
+}, [dia, texto]);
+const cuentaAntesArrastre_mh13 = await cuenta_mh13();
+{
+  const p = await asa_mh13(1, 'Mates MH13', 'mover');
+  ok(!!p, 'MH13 — la actividad tiene su asa para moverla');
+  if (p) {
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x, p.y + 15, { steps: 3 }); await page.mouse.move(p.x, p.y + 30, { steps: 3 });
+    ok(await horaEnVivo_mh13(1, 'Mates MH13') === '10:30–11:30', `MH13 — mientras se arrastra, la hora nueva en directo (${await horaEnVivo_mh13(1, 'Mates MH13')})`);
+    ok(await page.evaluate(() => document.querySelector('[data-borrador-tarjeta][data-arrastre="arrastrando"]') !== null), 'MH13 — …y la tarjeta está «arrastrando» (la máquina de gestos de Motion)');
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  }
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:30–11:30/.test(t)), `MH13 — al soltar, el lunes queda de 10:30 a 11:30 (${(await clasesDia_mh13(1)).join(' | ')})`);
+  ok((await clasesDia_mh13(2)).some((t) => /Mates MH13.*10:00–11:00/.test(t)), 'MH13 — …y la copia del martes no se mueve');
+  ok(await page.evaluate(() => [...document.querySelectorAll('[data-borrador-tarjeta]')].every((e) => !e.style.transform && e.getAttribute('data-arrastre') !== 'arrastrando')), 'MH13 — …sin nada a medias: ni desplazada ni «arrastrando»');
+  ok(await pulsar('Deshacer en el borrador'), 'MH13 — «Deshacer» el arrastre');
+  await page.waitForTimeout(300);
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:00/.test(t)) && await cuenta_mh13() === cuentaAntesArrastre_mh13, 'MH13 — …vuelve a 10:00–11:00 y a la misma cuenta de cambios');
+}
+{
+  const p = await asa_mh13(1, 'Mates MH13', 'duracion');
+  ok(!!p, 'MH13 — la actividad tiene su borde para cambiar la duración');
+  if (p) {
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x, p.y + 30, { steps: 4 });
+    ok(await horaEnVivo_mh13(1, 'Mates MH13') === '10:00–11:30', `MH13 — mientras se estira, la hora de fin en directo (${await horaEnVivo_mh13(1, 'Mates MH13')})`);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  }
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:30/.test(t)), 'MH13 — al soltar, dura hasta las 11:30 (el inicio no se mueve)');
+  ok(await pulsar('Deshacer en el borrador'), 'MH13 — «Deshacer» la duración');
+  await page.waitForTimeout(300);
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:00/.test(t)), 'MH13 — …vuelve a 10:00–11:00');
+}
+{
+  const p = await asa_mh13(1, 'Mates MH13', 'mover');
+  if (p) { await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(p.x, p.y + 1); await page.mouse.up(); await page.waitForTimeout(300); }
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:00/.test(t)) && await cuenta_mh13() === cuentaAntesArrastre_mh13, 'MH13 — un toque en el asa sin arrastrar no cambia nada ni cuenta como cambio');
+  ok(!(await page.evaluate(() => !!document.querySelector('[data-borrador-hoja]'))), 'MH13 — …ni abre la hoja de la actividad');
+}
 await page.waitForTimeout(600);
 ok(intentosProtegidos.length === intentos0_mh13 && foto_mh13() === guardado0_mh13, `🚨 MH13 — NADA DE ESTO HA ESCRITO NADA (${intentosProtegidos.length - intentos0_mh13} intentos)`);
 

@@ -86,7 +86,7 @@ La entrega B no puede empezar: TP-4 y TP-12 abiertas, `versionMinima` sin fijar 
 | **F4-2** | Decisión de Josué sobre la persistencia del borrador y las piezas de la entrega B (§6) | ✅ A · en memoria |
 | **F4-3** | Confirmación protegida: copia `confirmacion` + guardado (`confirmarBorrador`, mismo patrón que recuperar una versión) | ✅ Conectada (`guardarBorradorDeHorario`, `App.jsx`) |
 | **F4-4** | Pantalla del editor del borrador (`src/views/BorradorHorarioView.jsx`), la hoja de actividad, copiar y vaciar días, Revisar y guardar, y su entrada desde Mis horarios | ✅ |
-| F4-5 | Arrastrar y redimensionar con el motor de gestos (y sus botones) | Pendiente |
+| **F4-5** | Arrastrar una actividad (asa) y cambiar su duración (borde de abajo) en el borrador, con la hora nueva en directo y deshacer; los botones equivalentes siguen en la hoja (`horasTrasArrastre`, `useArrastrarEnVertical`) | ✅ |
 | F4-6 | Revisar y guardar; Crear a mano → editor | Pendiente |
 | F4-7 | Exportación visual (PNG/PDF, D-H7) | Pendiente |
 | F4-8 | Recorrido de Chromium, `verificar.sh`, cierre documental | Pendiente |
@@ -146,6 +146,23 @@ Se anotan aquí con su motivo a medida que se toman.
 - **DC-16 · «Editar» y «Crear un horario» de Mis horarios abren el editor del borrador** (cuando hay historial de
   versiones con que hacer la copia; si no, el de siempre). El editor de siempre sigue en Horario → «Editar» para las
   franjas y lo que el borrador todavía no tiene; qué hacer con él se decide en F4-6.
+- **DC-17 · Arrastrar con asas, no con pulsación larga** (F4-5): cada actividad lleva un asa a la derecha (mover) y un
+  borde abajo (duración), cada uno con su zona de gesto y `touch-action: none` (la lección de la FIT F9 y el apartado 13
+  de Motion); el resto de la tarjeta abre la hoja y deja desplazar la página como siempre, así que el arrastre nunca se
+  pelea con el scroll ni con el toque. 1 px = 1 minuto, en pasos de 5 min (`horasTrasArrastre`, pura y probada); mover
+  conserva la duración y no pasa de medianoche; la duración nunca baja de un paso. Solo cambia el día en que se arrastra
+  (`arrastrarEnBorrador`, en el motor: `moverBloque` o `editarBloque` desde las horas que la actividad tiene AHORA en el
+  borrador, con `forzar` dentro del motor como las demás operaciones; **ninguna pantalla pasa `forzar`**, B-1), entra en el deshacer del
+  borrador como un cambio más y no escribe nada hasta «Revisar y guardar» (N-1 se comprueba ahí). Las asas son un
+  añadido para el dedo (`aria-hidden`, sin foco): la hoja tiene las horas (EH F50/F61). Mover entre días se hace en la
+  hoja (no hay una cuadrícula de días en la que soltar).
+- **DC-18 · El gesto entra en Motion como extensión** (`useArrastrarEnVertical` en `src/components/gestosMotion.jsx`,
+  entrada `arrastrar_actividad_borrador` en `motionMapa.js`, `MOTION_MAP.md` regenerado): un dedo (`punteroQueCuenta`),
+  la guarda contra un segundo gesto (`gestoAbandonado` + captura), `tomarControl` y la máquina `siguienteEstadoGesto`.
+  El estado `data-arrastre` lo sigue escribiendo **un solo sitio** (`pasarEstadoGesto`, compartido con el asa de las
+  hojas). Al soltar no hay muelle: la actividad aparece en su sitio nuevo, que es lo que eligió el dedo. La prueba de
+  `test-motion-f8` que contaba dos gestos con guarda se dio la vuelta a tres (y se añadió que ningún `pointerdown` del
+  archivo se la salte); no se aflojó.
 
 ## 8. Registro de verificación
 
@@ -165,14 +182,30 @@ Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecut
   horario sin escribir nada, guardar con la copia, «Ver la versión anterior», salir con y sin guardar, 320/768/1280 px,
   sin errores de consola). **`verificar.sh` completo: TODO CORRECTO** (Chromium 5035, Motion SEALED, borrador 160 en esa
   pasada); **omitidas** las pruebas contra PostgREST local (sin `HV_PGRST_URL`). No probado: iPhone, Supabase real.
+- **2026-12-04 · F4-5:** `scripts/test-borrador-horario.mjs` **183/183** (sección 14: `horasTrasArrastre` y
+  `arrastrarEnBorrador`: mover y estirar, se suman desde la hora del borrador, un temblor no es un paso, N-1 al guardar
+  con otro horario y dentro del mismo). Motion: f5 106/106, **f8 86/86** (dada la vuelta a tres gestos con guarda, más
+  «ningún `pointerdown` sin guarda»), f11 102/102, f15 97/97, **f20 100/100 SEALED**. Chromium parcial (MH13 con el
+  apartado «4 bis»: asa y borde con el ratón de Chromium, hora en directo, «arrastrando», nada a medias, deshacer, un
+  toque no cambia nada): **76/76**. Mutaciones detectadas: no aplicar el arrastre al soltar (7 fallos en Chromium), sin
+  `forzar` en mover (3) y en la duración (1); la de «calcular desde la hora pintada» no es distinguible en una sola
+  operación y se cubre con «dos arrastres seguidos se suman». Una primera pasada de `verificar.sh` **cazó un fallo real**
+  (la pantalla pasaba `forzar`, contra B-1): corregido llevándolo al motor (`arrastrarEnBorrador`). **`verificar.sh`
+  completo: TODO CORRECTO** (Chromium 5050, Motion SEALED, N-1 90/90, borrador 184 en esa pasada); **omitidas** las
+  pruebas contra PostgREST local (sin `HV_PGRST_URL`). Otra pasada anterior se cortó por el límite de 30 min de las tareas
+  en segundo plano (no por un fallo: 2771 ✓ y ningún ✗ hasta ahí). No probado: el gesto con el dedo en el iPhone (el
+  borde de la duración mide 8 px de alto: si cuesta acertarle, se agranda), Supabase real.
 
 ## 9. Estado de continuidad y próximo paso exacto
 
-- **Último punto hecho (2026-12-04):** F4-4 cerrado y verificado (§8); commit local de seguridad autorizado por Josué en
-  `claude/horarios-fase4-constructor` (sin push, merge, PR ni despliegue).
-- **Siguiente:** F4-5, arrastrar y cambiar la duración con el motor de gestos (extensión dentro de `gestosMotion`, sin
-  romper el sellado de Motion; los botones equivalentes ya están en la hoja). Después F4-6 (el editor de siempre en
-  Horario → «Editar», franjas en el borrador, «Vincular con…»), F4-7 (exportar PNG/PDF) y F4-8 (cierre).
-- **Riesgos y bloqueos:** nada de push sin autorización (el trabajo vive solo en este contenedor más allá del commit
-  local); sin probar en el iPhone ni contra Supabase real; PostgREST local omitido en `verificar.sh`.
-- **Para seguir:** esperar la autorización de Josué tras el commit (la pidió expresamente).
+- **Último punto hecho (2026-12-04):** F4-5 cerrado y verificado (§5, DC-17, DC-18, §8). Sin commit: el trabajo de F4-5
+  está solo en el árbol de trabajo de `claude/horarios-fase4-constructor` (el último commit subido es `ba0ccf2`).
+- **Archivos de F4-5:** `src/lib/borradorHorario.js` (`horasTrasArrastre`, `arrastrarEnBorrador`),
+  `src/components/gestosMotion.jsx` (`useArrastrarEnVertical`, `pasarEstadoGesto` compartido), `src/views/BorradorHorarioView.jsx`
+  (asas en `ClaseDelBorrador`), `src/lib/motionMapa.js` + `docs/MOTION_MAP.md` (generado), `scripts/test-borrador-horario.mjs`,
+  `scripts/test-motion-f8.mjs`, `scripts/test-app-real.mjs` (MH13 · 4 bis), `scripts/verificar.sh` (rótulo), este documento.
+- **Siguiente:** pedir a Josué la autorización del commit y push de F4-5; después F4-6 (qué hacer con el editor de siempre
+  en Horario → «Editar», DC-16; franjas en el borrador; «Vincular con…»), F4-7 (exportar PNG/PDF) y F4-8 (cierre).
+- **Riesgos y bloqueos:** F4-5 sin commit (se pierde si el contenedor se recicla); sin probar en el iPhone ni contra
+  Supabase real; PostgREST local omitido en `verificar.sh`; `verificar.sh` completo tarda más de 30 min: lanzarlo en
+  segundo plano con el límite largo.

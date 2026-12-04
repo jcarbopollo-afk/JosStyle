@@ -11,6 +11,7 @@ import {
   componerBorrador, coincidenciasDelBorrador, confirmarBorradorEnEstado, contenidoDelBorrador,
   TEXTOS_BORRADOR, LIMITE_PASOS_BORRADOR, textoParaComparar, confirmarBorrador, TEXTOS_CONFIRMAR,
   guardarHojaEnBorrador, semanaDelBorrador, copiarDiaEnBorrador, TEXTOS_HOJA, materialDeTexto,
+  horasTrasArrastre, PASO_ARRASTRE_MINUTOS, MINUTOS_POR_PIXEL_ARRASTRE, arrastrarEnBorrador,
 } from '../src/lib/borradorHorario.js';
 import { crearEscritorDeVersiones, CLAVES_LOCALES_HISTORIAL } from '../src/lib/historialVersiones.js';
 import { versionesDelHorario } from '../src/lib/versionesHorario.js';
@@ -546,6 +547,52 @@ seccion('13. La semana del borrador y copiar un día (F4-4)');
   ok(copiarDiaEnBorrador(e, { horarioId: 'ins', origenColumnaId: 'i5', diaDestino: 1, hoy: HOY }).error === 'Ese día está vacío.', 'un día vacío no se copia');
   const sinCol = copiarDiaEnBorrador({ ...e, horarios: [H('ins', 'Instituto', { columnas: col('i', [1]) })] }, { horarioId: 'ins', origenColumnaId: 'i1', diaDestino: 6, hoy: HOY });
   ok(!sinCol.error && sinCol.estado.horarios[0].columnas.some((x) => x.dia === 6), 'si el horario no tenía ese día, lo añade');
+}
+
+seccion('14. Arrastrar y cambiar la duración (F4-5)');
+{
+  const h = (o) => horasTrasArrastre(o);
+  ok(PASO_ARRASTRE_MINUTOS === 5 && MINUTOS_POR_PIXEL_ARRASTRE === 1, 'un píxel es un minuto, y se ajusta de 5 en 5');
+  ok(JSON.stringify(h({ inicio: '10:00', fin: '11:00', dy: 32 })) === JSON.stringify({ inicio: '10:30', fin: '11:30', cambia: true }), 'mover 32 px: media hora más tarde (ajustado), la misma duración');
+  ok(h({ inicio: '10:00', fin: '11:00', dy: -61 }).inicio === '09:00', 'hacia arriba, más temprano');
+  ok(h({ inicio: '10:00', fin: '11:00', dy: 2 }).cambia === false, 'un temblor de 2 px no cambia nada');
+  ok(JSON.stringify(h({ inicio: '00:30', fin: '01:30', dy: -500 })) === JSON.stringify({ inicio: '00:00', fin: '01:00', cambia: true }), 'no se sale del día por arriba');
+  ok(h({ inicio: '22:00', fin: '23:00', dy: 500 }).fin === '23:55', '…ni por abajo');
+  ok(JSON.stringify(h({ inicio: '10:00', fin: '11:00', dy: 45, modo: 'duracion' })) === JSON.stringify({ inicio: '10:00', fin: '11:45', cambia: true }), 'el borde de abajo cambia solo la hora de fin');
+  ok(h({ inicio: '10:00', fin: '11:00', dy: -500, modo: 'duracion' }).fin === '10:05', '…y nunca deja una duración de cero');
+  ok(h({ inicio: '23:00', fin: '23:59', dy: 0 }).fin === '23:59' && h({ inicio: '23:00', fin: '23:59', dy: 0 }).cambia === false, 'una que ya acaba a las 23:59 se queda como está si no se mueve');
+  ok(h({ inicio: '11:00', fin: '10:00', dy: 10 }) === null && h({ inicio: 'x', fin: '10:00' }) === null, 'horas que no valen: null');
+  /* En el borrador (`arrastrarEnBorrador`): un paso, que se deshace. */
+  const e = BASE();
+  const b = abrir(e);
+  const bl = (bor, id) => bor.estado.bloques.find((x) => x.id === id);
+  const p = conOp(b, (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 60 }));
+  ok(p.aplicado && bl(p.borrador, 'm').inicio === '11:00' && bl(p.borrador, 'm').fin === '12:00' && bl(p.borrador, 'm').columnaId === bl(b, 'm').columnaId, 'mover 60 px en el borrador: Mates de 11 a 12, en su mismo día');
+  ok(bl(p.borrador, 'l').inicio === '09:00' && JSON.stringify(p.borrador.estado.bloques.filter((x) => x.horarioId !== 'ins')) === JSON.stringify(b.estado.bloques.filter((x) => x.horarioId !== 'ins')), '…las demás no se mueven (ni las de otros horarios)');
+  ok(!hayCambiosEnBorrador(deshacerEnBorrador(p.borrador).borrador), '…y es un paso que se deshace');
+  const d = conOp(b, (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 30, modo: 'duracion' }));
+  ok(d.aplicado && bl(d.borrador, 'm').inicio === '10:00' && bl(d.borrador, 'm').fin === '11:30', 'el borde: dura hasta las 11:30 y empieza igual');
+  /* Las horas salen de las que tiene AHORA en el borrador, no de lo que pintaba la pantalla. */
+  const dos = conOp(p.borrador, (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 60 }));
+  ok(bl(dos.borrador, 'm').inicio === '12:00', 'dos arrastres seguidos se suman (11 → 12), desde la hora del borrador');
+  const quieto = conOp(b, (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 2 }));
+  ok(!quieto.aplicado && !quieto.error && !hayCambiosEnBorrador(quieto.borrador), 'un temblor no es un paso ni un error');
+  ok(conOp(b, (s) => arrastrarEnBorrador(s, { bloqueId: 'nada', dy: 60 })).error === 'Ese bloque ya no existe.', 'un bloque que no existe: error, y el borrador no cambia');
+  ok(arrastrarEnBorrador(null, { bloqueId: 'm', dy: 60 }).error, 'sin datos, error (no revienta)');
+  /* 🚨 N-1: el arrastre no se bloquea a medio editar (se marca), pero lo que coincide no se guarda. */
+  const choque = conOp(b, (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 120 }));
+  ok(choque.aplicado && bl(choque.borrador, 'm').inicio === '12:00', 'arrastrar Mates a las 12 (donde está Piano, de otro horario) se deja hacer en el borrador');
+  const cc = confirmarBorradorEnEstado(e, choque.borrador, opc);
+  /* Dentro del MISMO horario, el editor de siempre lo rechazaría sin `forzar`: en el borrador se deja (se marca). */
+  const eMismo = { ...BASE(), bloques: [...BASE().bloques, B('m2', 'ins', 1, '11:00', '12:00', 'a-len')] };
+  const encima = conOp(abrir(eMismo), (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 30 }));
+  ok(encima.aplicado && !encima.error && bl(encima.borrador, 'm').inicio === '10:30', 'arrastrar Mates encima de Lengua (mismo horario, mismo día) se deja hacer en el borrador');
+  ok(semanaDelBorrador(encima.borrador).dias.find((x) => x.dia === 1).clases.some((c) => c.id === 'm' && c.coincide), '…y se marca «Coincide con otra actividad»');
+  const ccm = confirmarBorradorEnEstado(eMismo, encima.borrador, opc);
+  ok(!ccm.aplicado && ccm.motivo === 'coincide', '🚨 …y tampoco se guarda');
+  const largo = conOp(abrir(eMismo), (s) => arrastrarEnBorrador(s, { bloqueId: 'm', dy: 30, modo: 'duracion' }));
+  ok(largo.aplicado && bl(largo.borrador, 'm').fin === '11:30', 'estirar Mates hasta pisar a Lengua, lo mismo: se deja y se marca');
+  ok(!cc.aplicado && cc.motivo === 'coincide' && cc.estado === e, '🚨 …pero no se puede guardar: N-1, la agenda entera');
 }
 
 console.log(`\n${fallos ? `✗ ${fallos} de ${n} comprobaciones fallidas` : `✓ ${n} comprobaciones`}`);
