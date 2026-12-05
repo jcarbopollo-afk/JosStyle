@@ -318,15 +318,14 @@ Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecut
 
 ## 9. Estado de continuidad y próximo paso exacto
 
-- **Último punto hecho (2026-12-05):** F4-7 subida (`f1c6f83`). F4-8 (cierre de la Fase 4) hecho en documentación y
-  versión, con `verificar.sh` completo en verde, y subido con la autorización de Josué (commit del cierre, ver `git log`).
-- **Archivos del cierre:** `CHANGELOG.md`, `HANDOFF.md`, `CLAUDE.md`, `package.json`, `docs/02`, `docs/03`, `docs/04`,
-  `docs/05`, `docs/claude/11_horarios.md` y este documento.
-- **Siguiente:** la Fase 4 queda en manos de Josué (§10, «Lo que decide Josué»). Nada de la Fase 5 sin su encargo.
-- **Decisiones:** las de §6 y §7 (hasta DC-27). Abiertas para Josué, sin resolver: las dos cuestiones de diseño de F4-6
-  (§6).
-- **Riesgos y bloqueos:** sin probar en el iPhone ni contra Supabase real; PostgREST local omitido; la rama no está
-  integrada ni publicada (integrar exige antes la instalación en producción, C-90).
+- **Último punto hecho (2026-12-05):** Fase 4 cerrada y subida (`315fa3e`, v3.166.0); auditoría de la Preview (§11);
+  **C-1 aplicada, probada y subida** (§12) con la autorización expresa de Josué (commit y push solo a esta rama), con
+  `verificar.sh` **en verde** (PostgREST local omitido, sin `HV_PGRST_URL`).
+- **Fase 5 (Importación):** se sigue en `docs/22_HORARIOS_IMPORTACION.md` (aún sin commit), con su propio estado de continuidad. Su
+  trabajo **no** va en el commit de C-1.
+- **Siguiente:** las decisiones de §6 (plantillas, Fase 4) y §11.6 (Supabase de la Preview) siguen abiertas.
+- **Riesgos:** §11.6 (la Preview podría estar usando el Supabase de producción: sin comprobar); C-1 no está probada en el
+  iPhone ni contra un Supabase real.
 
 ## 10. Informe final de la Fase 4 (2026-12-05)
 
@@ -367,3 +366,158 @@ Supabase real y la sincronización entre aparatos.
 
 **Lo que decide Josué:** revisar la Fase 4 en el iPhone; las dos cuestiones de F4-6; R-1 a R-3; la instalación en
 producción (`supabase/horarios-instalacion.sql`) y la integración en `main`; y cuándo empezar la Fase 5 (importación).
+
+## 11. Auditoría de la Preview y del bloqueo de edición (2026-12-05)
+
+Encargo de Josué («AUDITORÍA DE PREVIEW Y DIAGNÓSTICO DEL BLOQUEO DE EDICIÓN»): en el vídeo del iPhone, a ratos no aparece
+«Editar horario», algunos cambios no se guardan, al recargar sale «Tu cuenta todavía no tiene la protección de los cambios
+del horario. Para no guardar nada a ciegas, Horarios no guarda cambios.» y después de recargar la edición cambia.
+De solo lectura: ni código, ni commit, ni Vercel, ni Supabase.
+
+### 11.1 Las Previews (despliegues de Vercel registrados en GitHub)
+
+| Commit | Rama (punta en `origin`) | Versión | Estado | URL del despliegue |
+|---|---|---|---|---|
+| **`315fa3e`** | **`claude/horarios-fase4-constructor`** (F4-8, cierre de la Fase 4) | **3.166.0** | success | **https://jos-style-q2qvsp04u-jcarbopollo-afks-projects.vercel.app** |
+| `f1c6f83` | (Fase 4, F4-7) | 3.165.0 | success | https://jos-style-qvkuu4f5j-jcarbopollo-afks-projects.vercel.app |
+| `89fe878` | (Fase 4, F4-6 bloque 2) | 3.165.0 | success | https://jos-style-cbrmkt7au-jcarbopollo-afks-projects.vercel.app |
+| `1ab6175` · `a4577dc` · `ba0ccf2` | (Fase 4, F4-6 b1 · F4-5 · F4-0 a F4-4) | 3.165.0 | success | `…-rj7e11yvg-…` · `…-6h0qns0rw-…` · `…-o3kfug91c-…` |
+| `f26da00` | `claude/horarios-fase3-compacto` (cierre de la Fase 3) | 3.165.0 | success | https://jos-style-hal1ctplw-jcarbopollo-afks-projects.vercel.app |
+| `26dfd1e` | (Fase 3, código) | 3.164.3 | success | https://jos-style-jls3yavhn-jcarbopollo-afks-projects.vercel.app |
+| `908801c` | `claude/horarios-fase3-audit-my8pb2` | 3.164.3 | success | https://jos-style-rbr0lvhr3-jcarbopollo-afks-projects.vercel.app |
+| `f5f8dfe` | `claude/horarios-rediseno` | 3.164.3 | success | https://jos-style-mhh70pkto-jcarbopollo-afks-projects.vercel.app |
+| `dcb649e` | `main` (**Production**) | 3.162.0 | success | https://jos-style.vercel.app |
+
+- **La Preview correcta de la Fase 4 es la de `315fa3e`** (la última de la rama). Las de `ba0ccf2` … `f1c6f83` también son de
+  la Fase 4 pero de bloques anteriores, y todas dicen **3.165.0**, igual que la Fase 3 (`f26da00`): la versión no
+  distingue la Fase 3 de los bloques de la Fase 4. Se distinguen en la pantalla: la Fase 4 completa tiene «Exportar» en
+  la cabecera de Día y Semana (F4-7) y «Copiar uno de mis horarios» al crear (F4-6).
+- **El aviso del vídeo no puede salir en producción**: `main` (v3.162.0) no tiene el escritor protegido (`git grep` del
+  texto: ausente en `main`, presente en `claude/horarios-rediseno`, `…-fase3-compacto` y `…-fase4-constructor`). Josué
+  estaba en **una Preview** de una de esas ramas, de la Fase 3 o posterior. **Cuál, sin comprobar**: no se ha podido
+  ver el vídeo ni su URL.
+- **Sin comprobar desde aquí:** las Previews piden inicio de sesión en Vercel (302 a `vercel.com/sso-api`): no se pueden
+  abrir ni leer su código. El alias por rama (`jos-style-git-…`) no resuelve con el nombre deducido; el real solo se ve
+  en Vercel. Comprobado: los despliegues, su commit y `success` (API de GitHub), y que **producción**
+  (`jos-style.vercel.app`, pública) sirve **3.162.0** con el Supabase **`gbletrhhdppuiwrpoppf`** (leído del paquete
+  público de JavaScript, sin la clave).
+
+### 11.2 La causa del aviso (`sin_protocolo`)
+
+- **Condición:** el escritor protegido (`src/lib/escritorOperaciones.js`, `asegurarProtocolo`) llama a
+  `rpc/protegido_protocolo`; si el servidor contesta que la función no existe (PGRST202, 42883 o 404 de la ruta,
+  `src/lib/supabase.js:448` → `sinFunciones`), bloquea con `sin_protocolo` → `motivoBloqueo()` =
+  `horario_protocolo` → `App.jsx` (`aplicarSoloLecturaHorario`) pone Horarios en solo lectura.
+- **Quién lo enseña:** `AvisoSoloLecturaHorario` en `HorarioView.jsx` (con `TEXTOS_PROTOCOLO.sin_protocolo` como detalle)
+  y el aviso de error de Mis horarios.
+- **Qué significa:** **el Supabase al que apunta esa Preview no tiene instaladas las funciones protegidas**
+  (`supabase/horarios-instalacion.sql`: R1 + red de rescate + P4). La protección hace lo que debe: **no escribe a ciegas**.
+
+### 11.3 «Editar horario»: cuándo aparece y cuándo no
+
+Se pinta solo si `!soloLectura` (`HorarioView.jsx`, el interruptor del apartado 35). `soloLectura` es, por prioridad:
+la guardia de versión de la entrega A; la guardia A-bis (`guardia_comprobando` mientras comprueba al cargar,
+`guardia_no_verificable`, `guardia_incidencia_sin_confirmar`); y el escritor protegido (`horario_conflicto` o
+`horario_protocolo`). Por eso **dos cosas distintas** lo esconden:
+1. **Al cargar, un momento** («Comprobando tu horario»): diseño de la A-bis, también en producción. Normal.
+2. **Tras el primer intento de guardar sin las funciones** (`horario_protocolo`): el fallo de §11.4.
+
+### 11.4 Reproducción en el laboratorio local (Chromium, doble de Supabase con `SIN_FUNCIONES`)
+
+Con el doble del recorrido en modo «cuenta sin R1» (404 PGRST202), en una copia del recorrido fuera de `scripts/` (sin
+tocar el repositorio ni datos reales):
+
+| Momento | «Editar horario» | Aviso | Llamadas a `protegido_*` |
+|---|---|---|---|
+| Al abrir Horario (0,3 s y 3 s) | **sí** | no | ninguna |
+| «Cambiar nombre y fechas» → Guardar | — | «Tu cuenta todavía no tiene la protección…» | `protegido_protocolo` (404) |
+| Volver a Horario | **no** (solo lectura) | sí | — |
+| **Recargar** y abrir Horario | **sí otra vez** | no | ninguna |
+
+En la cuenta no cambia nada (correcto). **Es exactamente el vídeo**: se ofrece editar, el primer guardado falla y bloquea,
+y al recargar el bloqueo se olvida (vive en memoria, C-84) y vuelve a ofrecerse editar hasta el siguiente intento.
+
+**Conclusión: un problema provoca el otro.** La causa es de infraestructura (la Preview apunta a un Supabase sin la
+instalación); el síntoma confuso es un **defecto de código** real: **el protocolo solo se comprueba al primer guardado**,
+así que la app ofrece editar algo que no podrá guardar. No hay fallo de inicialización ni de carga; el código de la
+Fase 4 funciona como el de la Fase 3 (este camino existe desde R3, en `claude/horarios-rediseno`). En el editor del
+borrador (Fase 4), un guardado que falla deja el borrador intacto («Tu borrador sigue intacto»), pero se pierde si se
+sale del editor (vive en memoria, C-93 A). **Ninguna sección del recorrido activa `SIN_FUNCIONES`**: este camino no
+estaba probado de punta a punta.
+
+### 11.5 Corrección propuesta (sin aplicar: necesita la autorización de Josué)
+
+- **C-1 · Comprobar el protocolo al cargar, no al primer guardado.** Exponer en el escritor una
+  `comprobarProtocolo()` que llama a `asegurarProtocolo()` (una **lectura**, `protegido_protocolo`, sin escribir nada) y,
+  si el resultado es un bloqueo de protocolo, deja el escritor en `bloqueado` con ese motivo; `App.jsx` la llama al crear
+  el escritor. Así, sin las funciones, Horarios entra **desde el principio** en solo lectura con el aviso, sin ofrecer
+  «Editar horario» ni dejar hacer cambios que se perderán, y lo mismo tras cada recarga. Sin conexión o sin sesión se
+  comporta como ahora (pendiente, no bloqueo). **No quita ninguna protección**: adelanta la misma comprobación.
+- **Pruebas:** una sección del recorrido con `SIN_FUNCIONES.activo` (al abrir: aviso y sin «Editar horario»; nada escrito;
+  tras recargar, igual; con las funciones, todo como hoy) y casos en `test-escritor-operaciones.mjs`.
+- **No arregla la causa:** con C-1, esa Preview seguirá sin poder guardar Horarios. Para probar la edición hace falta
+  que la Preview apunte a un Supabase **con la instalación** (§11.6).
+
+### 11.6 Supabase, riesgos y lo que decide Josué
+
+- **Producción** (`jos-style.vercel.app`): `gbletrhhdppuiwrpoppf` ✅ comprobado (paquete público).
+- **Preview: sin comprobar.** No hay acceso a Vercel desde la sesión (ni token ni panel) y las Previews piden inicio de
+  sesión. **Indicio, no prueba:** el proyecto de pruebas `jyknycylusfqgjyfjhps` recibió la instalación completa en E2-0
+  (2026-11-22, la de `df57fba`, idéntica a la de hoy: mismo SQL y `VERSION_PROTOCOLO` 1). Si la Preview apuntara a él
+  y la instalación siguiera allí, **no saldría** `sin_protocolo`. Que salga apunta a que la Preview usa un proyecto sin
+  la instalación: **probablemente producción** (donde no hay nada instalado), o el de pruebas si se quitó después.
+- ⚠️ **Riesgo si la Preview usa producción:** probar en la Preview **escribe en la cuenta real** todo lo que no es el
+  horario (Estudios, tareas, ajustes…: `saveData` normal), con código sin publicar. El horario no, porque lo para la
+  protección. Hasta comprobarlo, mejor no usar la Preview con datos reales.
+- **Cómo comprobarlo (Josué, desde el iPhone):** Vercel → proyecto `jos-style` → Settings → Environment Variables →
+  `VITE_SUPABASE_URL`: ver a qué entornos está asignada cada una (Production / Preview) y si el subdominio es
+  `gbletrhhdppuiwrpoppf` o `jyknycylusfqgjyfjhps`. Sin copiar la clave anon.
+- **Decisiones de Josué:**
+  1. ¿Autoriza la corrección C-1 (código + pruebas, en `claude/horarios-fase4-constructor`, sin commit hasta su visto bueno)?
+  2. ¿Qué Supabase debe usar Preview? Si debe ser el de pruebas, cambiar la variable de Preview en Vercel (lo hace él, o
+     lo autoriza expresamente) y comprobar que la instalación de E2-0 sigue allí (consulta de solo lectura que ejecuta él).
+  3. Instalar en producción sigue siendo el paso previo a integrar en `main` (C-90): no se propone como arreglo de la
+     Preview.
+- **Pruebas que faltan:** la Fase 4 en el iPhone contra un Supabase **con** la instalación; la URL exacta del vídeo
+  (no vista).
+
+## 12. C-1 aplicada: el protocolo se comprueba al cargar (2026-12-05, autorizada por Josué; commit y push autorizados)
+
+**Qué hace.** Al crear el escritor protegido, `App.jsx` llama a `w.comprobarProtocolo()`: **una lectura**
+(`protegido_protocolo`), sin escribir nada. Según la respuesta:
+
+| Respuesta del servidor | Resultado |
+|---|---|
+| Protocolo instalado y de la versión esperada | Todo como antes («Editar horario» visible). El primer guardado no vuelve a preguntar. |
+| Sin las funciones (PGRST202, 42883, 404 de la ruta) | `bloqueado` · `sin_protocolo` desde el principio: aviso, solo lectura, sin «Editar horario» ni acciones de Mis horarios. Nada escrito. |
+| Protocolo distinto, versión antigua o respuesta ilegible (objeto sin sentido) | `bloqueado` con su motivo (`protocolo_distinto`, `version_antigua`, `protocolo_ilegible`), igual que arriba. |
+| Sin conexión, sin sesión, error del servidor (500) o respuesta vacía/no objeto | **No bloquea** (pendiente, como antes): el primer guardado vuelve a preguntar; si entonces faltan las funciones, se bloquea. |
+
+El bloqueo dura hasta recargar (como antes); al recargar se vuelve a comprobar. La seguridad no cambia: es **la misma
+comprobación**, adelantada; `saveData` sigue rechazando `horarioTop`, el escritor sigue comprobando al guardar.
+
+**Archivos:**
+- `src/lib/escritorOperaciones.js`: `comprobarProtocolo()` exportada; `asegurarProtocolo()` comparte una sola pregunta en
+  curso (la comprobación de carga y un guardado simultáneo no preguntan dos veces); si ya está bloqueado por protocolo, no
+  vuelve a preguntar (antes de este arreglo, una segunda comprobación podía contestar «ok» estando bloqueado).
+- `src/App.jsx`: la llamada al crear el escritor.
+- `src/views/MisHorariosView.jsx`: **defecto real de la Fase 4 encontrado al probar** — si Horarios pasaba a solo lectura con
+  el editor del borrador abierto, la vista lo desmontaba (`sePuedeEditar` a `false`) y **se perdía el borrador**. Ahora el
+  editor abierto se mantiene (`borradorAbiertoRef`); guardar sigue rechazado con «Tu borrador sigue intacto».
+- `scripts/test-escritor-operaciones.mjs`: sección «F2 · C-1» (instalado, los cuatro bloqueos, sin red, sin sesión, 500,
+  sin red al cargar y sin funciones al guardar, comprobación y guardado simultáneos, recarga, cierre en curso, guardia pendiente).
+- `scripts/test-app-real.mjs`: `FALLO_PROTOCOLO` en el doble de Supabase y la sección «Horarios C-1» (sufijo `_c1`).
+
+**Pruebas:** Node 154/154 en `test-escritor-operaciones.mjs`; Chromium, sección C-1, 37/37 (instalado; sin funciones; recarga;
+ilegible; sin red, 500 e incompleta sin bloquear; vuelta a la normalidad; un guardado del borrador que se bloquea con el
+editor abierto: el borrador sigue y no se escribe nada). Mutaciones detectadas: quitar la llamada de `App.jsx` (6 fallos) y
+quitar el cerrojo del editor abierto (2 fallos). `verificar.sh` completo: **en verde** (§9).
+
+**Hallazgo previo, documentado y sin corregir (no lo pide C-1):** `snapshotAndSave` pinta el cambio en pantalla
+(`setHorarioTop`) antes de que el escritor lo confirme; si ese guardado se bloquea, el cambio no guardado sigue visible
+hasta recargar (en «Revisar» aparece como «cambió mientras tanto»). Con C-1 este caso queda casi cerrado (el bloqueo llega
+antes de poder editar); solo se da si las funciones desaparecen a mitad de sesión.
+
+**Lo que no está probado (R1):** el iPhone; un Supabase real (el doble de Chromium imita PostgREST, no lo es); que la
+Preview apunte al proyecto de pruebas (sigue §11.6). **C-1 no hace que esa Preview pueda guardar**: solo hace que lo diga
+desde el principio.

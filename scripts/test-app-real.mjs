@@ -194,6 +194,10 @@ const PERDER_RESPUESTA = { aplicar: 0 };
 const FALLO_COPIAS = { modo: null };
 const LLAMADAS_PROTEGIDAS = { estado: 0, copiaEliminar: 0 };
 const SIN_FUNCIONES = { activo: false };
+/* 🛡 C-1 — cómo falla SOLO la pregunta del protocolo (`protegido_protocolo`): 'sin_red' (se corta), 'error' (500) o
+   'ilegible' (un objeto que no es un protocolo) o 'incompleta' (algo que ni es un objeto: el transporte lo trata como
+   sin respuesta). `null`: contesta bien. */
+const FALLO_PROTOCOLO = { modo: null };
 
 /* 🐛 ⚠️ La ruta del navegador estaba **escrita a mano** (`/opt/pw-browsers/
    chromium`), que es donde lo tenía el entorno de aquellas sesiones. En Windows
@@ -275,6 +279,10 @@ const manejadorSupa = async (route) => {
     try { args = JSON.parse(route.request().postData() || '{}') || {}; } catch { args = {}; }
     const json = (status, cuerpo) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(cuerpo) });
     if (SIN_FUNCIONES.activo) return json(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'sin_red') return route.abort('internetdisconnected');
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'error') return json(500, { message: 'fallo de prueba' });
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'ilegible') return json(200, { hola: 1 });
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'incompleta') return json(200, 'hola');
     if (fn === 'protegido_protocolo') return json(200, protegido.protocolo());
     if (fn === 'protegido_aplicar') {
       const intento = { op: args.op, resp: null, llegada: false };
@@ -21772,5 +21780,148 @@ ok(nuevos_mh14.length === 0, `MH14 — ni un error en la consola${nuevos_mh14.le
 errores.splice(erroresAntes_mh14);
 await page.reload({ waitUntil: 'networkidle' });
 for (const [k, v] of Object.entries(deAntes_mh14)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+
+/* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────
+   Diagnóstico de `docs/21` §11 (el vídeo del iPhone): con una cuenta SIN las funciones protegidas, la app ofrecía
+   «Editar horario», el primer guardado fallaba y bloqueaba, y al recargar volvía a ofrecerlo. Desde C-1 el escritor
+   pregunta el protocolo al cargar (una lectura). Lo que se comprueba:
+     · con el protocolo: «Editar horario» y ningún aviso; al cargar solo se LEE (ni un `protegido_aplicar`);
+     · sin las funciones (404 PGRST202): el aviso y la solo lectura DESDE EL PRINCIPIO, sin «Editar horario» ni
+       acciones en Mis horarios; al recargar, igual; nada escrito;
+     · una respuesta que no se entiende: solo lectura con su aviso; sin red o un 500 al preguntar: NO se bloquea;
+     · con las funciones de vuelta, al recargar se edita como siempre;
+     · el borrador (Fase 4): si el guardado falla por la protección, el borrador sigue abierto con lo hecho y nada
+       se escribe.
+   ⚠️ Sufijo `_c1`. Es la última sección: deja `almacen`, `SIN_FUNCIONES` y `FALLO_PROTOCOLO` como estaban. */
+console.log('\n── Horarios C-1 · la protección del horario se comprueba al cargar ──');
+const deAntes_c1 = { horarioTop: almacen.horarioTop };
+const erroresAntes_c1 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('c1-i', 'Instituto C1', { tipo: 'otro' })], actividades: [],
+  bloques: [{ id: 'c1-m', horarioId: 'c1-i', columnaId: 'c1-i-c1', inicio: '10:00', fin: '11:00', titulo: 'Mates C1' }],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const foto_c1 = () => JSON.stringify(almacen.horarioTop);
+const guardado0_c1 = foto_c1();
+const rpc_c1 = [];
+page.on('request', (r) => { const m = r.url().match(/rpc\/(protegido_\w+)/); if (m) rpc_c1.push(m[1]); });
+const estado_c1 = () => page.evaluate(() => {
+  const t = document.body.innerText;
+  return {
+    editar: [...document.querySelectorAll('button')].some((b) => /Editar horario/.test(b.innerText)),
+    sinProteccion: /todavía no tiene la protección/.test(t),
+    ilegible: /No se ha podido comprobar la protección del horario/.test(t),
+    soloLectura: /solo lectura/i.test(t),
+  };
+});
+const abrirHorario_c1 = async () => {
+  await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  return (await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')) && !!(await esperarTexto(/Mates C1|Instituto C1/));
+};
+/* La guardia de la A-bis también esconde «Editar horario» un momento al cargar («Comprobando tu horario»): se espera
+   a que el estado deje de cambiar antes de mirar. */
+const estable_c1 = async () => { let a = await estado_c1(); for (let i = 0; i < 20; i += 1) { await page.waitForTimeout(250); const b = await estado_c1(); if (JSON.stringify(a) === JSON.stringify(b) && i > 3) return b; a = b; } return a; };
+await page.setViewportSize({ width: 390, height: 844 });
+
+/* 1 · Con el protocolo instalado. */
+rpc_c1.length = 0;
+ok(await abrirHorario_c1(), 'C-1 — (con la protección) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.editar && !e.sinProteccion && !e.soloLectura, `C-1 — con la protección: «Editar horario» y ningún aviso (${JSON.stringify(e)})`);
+  ok(rpc_c1.includes('protegido_protocolo') && !rpc_c1.includes('protegido_aplicar'), `🚨 C-1 — al cargar se pregunta el protocolo y no se escribe nada (${rpc_c1.join(', ')})`);
+  ok(rpc_c1.filter((f) => f === 'protegido_protocolo').length === 1, 'C-1 — …una sola vez');
+}
+
+/* 2 · Sin las funciones, desde el principio. */
+SIN_FUNCIONES.activo = true;
+rpc_c1.length = 0;
+const intentos2_c1 = intentosProtegidos.length;
+ok(await abrirHorario_c1(), 'C-1 — (sin la protección) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.sinProteccion && !e.editar, `🚨 C-1 — SIN LA PROTECCIÓN: el aviso y la solo lectura DESDE EL PRINCIPIO, sin «Editar horario» (${JSON.stringify(e)})`);
+  ok(rpc_c1.length > 0 && rpc_c1.every((f) => f === 'protegido_protocolo'), `C-1 — …sabido por una lectura, sin intentar guardar (${rpc_c1.join(', ')})`);
+}
+await pulsar('Gestión'); await pulsar('Organización');
+ok(await pulsar('Abrir Mis horarios') && !!(await esperarTexto(/Instituto C1/)), 'C-1 — Mis horarios');
+await page.waitForTimeout(500);
+ok(await page.evaluate(() => ![...document.querySelectorAll('button')].some((b) => /^(Más acciones de|Editar «)/.test(b.getAttribute('aria-label') || b.innerText))),
+  'C-1 — en Mis horarios no se ofrece ni editar ni ninguna acción que no se podría guardar');
+ok(foto_c1() === guardado0_c1 && intentosProtegidos.length === intentos2_c1 && !rpc_c1.includes('protegido_aplicar'), '🚨 C-1 — nada escrito');
+
+/* 3 · Recargar sin las funciones: igual desde el principio (antes, el bloqueo se olvidaba al recargar). */
+rpc_c1.length = 0;
+await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'C-1 — recargar y abrir Horario');
+{
+  const e = await estable_c1();
+  ok(e.sinProteccion && !e.editar, `🚨 C-1 — tras recargar, sigue en solo lectura desde el principio (${JSON.stringify(e)})`);
+}
+
+/* 4 · Una respuesta que no se entiende: solo lectura con su aviso. */
+SIN_FUNCIONES.activo = false; FALLO_PROTOCOLO.modo = 'ilegible';
+ok(await abrirHorario_c1(), 'C-1 — (respuesta ilegible) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.ilegible && !e.editar, `C-1 — una respuesta que no se entiende: «No se ha podido comprobar la protección…» y solo lectura (${JSON.stringify(e)})`);
+}
+
+/* 5 · Sin red, un error del servidor o una respuesta que ni es un objeto: no se bloquea (el guardado volverá a
+   preguntar, como hasta ahora). */
+for (const modo of ['sin_red', 'error', 'incompleta']) {
+  FALLO_PROTOCOLO.modo = modo;
+  ok(await abrirHorario_c1(), `C-1 — (${modo}) se abre Horario`);
+  const e = await estable_c1();
+  ok(e.editar && !e.sinProteccion && !e.ilegible, `C-1 — ${{ sin_red: 'sin red', error: 'un 500', incompleta: 'una respuesta que ni es un objeto' }[modo]} al preguntar: no se bloquea Horarios (${JSON.stringify(e)})`);
+}
+FALLO_PROTOCOLO.modo = null;
+
+/* 6 · Con las funciones de vuelta: al recargar, se edita como siempre. */
+ok(await abrirHorario_c1(), 'C-1 — (de nuevo con la protección) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.editar && !e.sinProteccion, `C-1 — con la protección de vuelta, «Editar horario» otra vez (${JSON.stringify(e)})`);
+}
+
+/* 7 · Un borrador abierto NO se pierde si Horarios pasa a solo lectura mientras se edita (antes, el editor se
+   desmontaba). Primero un guardado de verdad (el primero de la sesión pasa por el arranque de la guardia A-bis, que
+   lo deja «en camino» a propósito); después, el borrador, y su guardado choca con una cuenta sin la protección: el
+   escritor bloquea, Horarios pasa a solo lectura, y el borrador sigue abierto con lo hecho. */
+await pulsar('Gestión'); await pulsar('Organización');
+ok(await pulsar('Abrir Mis horarios') && await pulsar('Más acciones de «Instituto C1»') && await pulsar('Cambiar nombre y fechas «Instituto C1»'), 'C-1 — «Cambiar nombre y fechas»');
+await escribir_mh12(0, 'Centro C1');
+ok(await pulsar('Guardar') && await esperarQue_abis(() => (almacen.horarioTop?.horarios || []).some((h) => h.id === 'c1-i' && h.nombre === 'Centro C1'), 10000), 'C-1 — un guardado de verdad (ya con la protección): «Centro C1»');
+await page.waitForTimeout(800);
+ok(await pulsar('Editar «Centro C1»') && !!(await esperarTexto(/Borrador · Centro C1/)), 'C-1 — el borrador de «Centro C1»');
+ok(await pulsar('Añadir actividad'), 'C-1 — «Añadir actividad»');
+await page.fill('[data-borrador-campo="nombre"]', 'Física C1');
+ok(await page.evaluate(() => { const b = document.querySelector('[data-borrador-dia-boton="2"]'); if (!b) return false; b.click(); return true; }), 'C-1 — se marca el martes');
+await page.fill('[data-borrador-campo="inicio"]', '12:00');
+await page.fill('[data-borrador-campo="fin"]', '13:00');
+ok(await pulsar('Añadir'), 'C-1 — «Añadir»');
+await page.waitForTimeout(400);
+const guardado7_c1 = foto_c1();
+SIN_FUNCIONES.activo = true;
+const intentos7_c1 = intentosProtegidos.length;
+ok(await pulsar('Revisar y guardar') && !!(await esperarTexto(/Revisar cambios · Centro C1/)), 'C-1 — «Revisar y guardar»');
+ok(await pulsar('Guardar en mi horario'), 'C-1 — «Guardar en mi horario»');
+await page.waitForTimeout(2500);
+{
+  const t = await page.evaluate(() => document.body.innerText);
+  ok(/Borrador · Centro C1|Revisar cambios · Centro C1/.test(t) && /Física C1/.test(t), `🚨 C-1 — Horarios pasa a solo lectura y EL BORRADOR SIGUE ABIERTO con lo hecho (${t.replace(/\s+/g, ' ').slice(0, 300)})`);
+  ok(/Tu borrador sigue intacto/.test(t) && /todavía no tiene la protección/.test(t), 'C-1 — …y se dice por qué y que el borrador sigue intacto');
+}
+ok(foto_c1() === guardado7_c1 && intentosProtegidos.length === intentos7_c1, '🚨 C-1 — nada escrito');
+SIN_FUNCIONES.activo = false;
+/* Los 404 y 500 que provoca esta sección son el navegador avisando de las respuestas que el doble da a propósito; las
+   excepciones de JavaScript llegan por `pageerror` y no se filtran. */
+{
+  const nuevos = errores.slice(erroresAntes_c1).filter((m) => !/^Failed to load resource: the server responded with a status of (404|500)\b/.test(m));
+  ok(nuevos.length === 0, `C-1 — ni un error en la consola más que los 404/500 provocados${nuevos.length ? `: ${nuevos.join(' | ')}` : ''}`);
+}
+almacen.horarioTop = deAntes_c1.horarioTop;
 
 await salir(browser);

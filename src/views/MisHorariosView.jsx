@@ -380,6 +380,8 @@ export default function MisHorariosView({
   const [aviso, setAviso] = useState(null);           // { tipo: 'guardando' | 'hecho' | 'pendiente' | 'error', texto, hecho?, abrir? }
   const [creando, setCreando] = useState(false);      // Paso 5: el formulario de crear, en memoria (nada guardado)
   const ocupado = useRef(false);
+  /* 🛡 C-1 — el borrador que está abierto (ver abajo): sigue abierto aunque Horarios pase a solo lectura. */
+  const borradorAbiertoRef = useRef(null);
   const montado = useRef(true);
   // Se marca al montar Y al desmontar: React (StrictMode, en desarrollo) monta, desmonta y vuelve a montar.
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
@@ -526,7 +528,13 @@ export default function MisHorariosView({
 
   /* 🗂 Fase 4 — el editor del borrador. Guardar va por la copia `confirmacion` y el guardado protegido
      (`confirmarBorrador`); al volver, el aviso ofrece «Ver la versión anterior». */
-  if (editando && sePuedeEditar && conBorrador) {
+  /* 🛡 C-1 — un borrador abierto NO se cierra si Horarios pasa a solo lectura mientras se edita (un conflicto de otro
+     aparato, la guardia, o la cuenta sin la protección): antes el editor desaparecía y lo hecho se perdía. Sigue abierto;
+     guardar ya se niega en solo lectura sin escribir nada («Tu borrador sigue intacto», `confirmarBorrador`). Solo se
+     mantiene si se abrió cuando SÍ se podía editar y el horario sigue existiendo. */
+  if (!editando) borradorAbiertoRef.current = null;
+  if (editando && conBorrador && estadoEditado && (sePuedeEditar || borradorAbiertoRef.current === editando)) {
+    borradorAbiertoRef.current = editando;
     return (
       <BorradorHorarioView key={editando} horarioId={editando} horarioTop={horarioTop} historial={historial}
         leerEstado={() => ahoraRef.current} guardar={onGuardarBorrador} hoy={hoy} asignaturas={asignaturas} accent={accent}

@@ -1062,6 +1062,10 @@ export default function App() {
           aplicarSoloLecturaHorario();
         });
         setEscritorHorario(w.vista());
+        /* 🛡 C-1 — ¿tiene la cuenta la protección de los cambios del horario? Se pregunta ya (una lectura), no al
+           primer guardado: sin ella, Horarios entra en solo lectura con su aviso desde el principio (lo pinta la
+           suscripción de arriba). */
+        w.comprobarProtocolo();
       }
       /* ⚠️ **EH F46** — la migración va **sobre lo que devuelve `loadData`**, no
          sobre lo normalizado: el normalizador ya habría tapado lo que hay que

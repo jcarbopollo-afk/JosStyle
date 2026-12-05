@@ -140,8 +140,14 @@ export function crearEscritorDeOperaciones({
   }
 
   /* ── 1 · El protocolo, una vez por sesión ─────────────────────────────── */
-  async function asegurarProtocolo() {
-    if (s.protocolo) return { ok: true };
+  /* C-1 — una sola pregunta a la vez: la comprobación al cargar y el primer guardado comparten la misma. */
+  let protocoloEnCurso = null;
+  function asegurarProtocolo() {
+    if (s.protocolo) return Promise.resolve({ ok: true });
+    if (!protocoloEnCurso) protocoloEnCurso = preguntarProtocolo().finally(() => { protocoloEnCurso = null; });
+    return protocoloEnCurso;
+  }
+  async function preguntarProtocolo() {
     const enviadoEn = ahora().getTime();
     let r;
     try { r = await transporte.protocolo(); } catch (e) { r = { ok: false, sinRespuesta: true, error: e }; }
@@ -153,6 +159,22 @@ export function crearEscritorDeOperaciones({
     if (!p.ok) return { ok: false, bloqueo: p.motivo };
     s.protocolo = p;
     return { ok: true };
+  }
+
+  /* 🛡 C-1 (2026-12-05) — el protocolo se comprueba AL CARGAR, no al primer guardado. Es una lectura
+     (`protegido_protocolo`): no escribe nada. Si el servidor no tiene la protección (o habla otra versión, o contesta algo
+     ilegible), el escritor queda bloqueado con ese motivo desde el principio, y Horarios entra en solo lectura con su
+     aviso, sin ofrecer cambios que no se podrán guardar. Sin conexión, sin sesión o con un error del servidor no se
+     bloquea nada: el primer guardado vuelve a preguntar, como hasta ahora. */
+  async function comprobarProtocolo() {
+    if (s.cerrado) return { ok: false, cerrado: true };
+    /* Un bloqueo de protocolo dura hasta recargar (igual que en el guardado): no se vuelve a preguntar. */
+    if (s.estado === 'bloqueado' && BLOQUEOS_DE_PROTOCOLO.includes(s.motivo)) return { ok: false, bloqueo: s.motivo };
+    const pr = await asegurarProtocolo();
+    if (s.cerrado) return { ok: false, cerrado: true };
+    if (pr.ok) return { ok: true };
+    if (pr.bloqueo) { if (s.estado !== 'bloqueado' || s.motivo !== pr.bloqueo) bloquear(pr.bloqueo); return { ok: false, bloqueo: pr.bloqueo }; }
+    return { ok: false, pendiente: pr.pendiente };
   }
 
   /* ── 2 · Preparar una entrada: su operación, una sola vez ─────────────── */
@@ -556,7 +578,7 @@ export function crearEscritorDeOperaciones({
     : null;
 
   return {
-    guardar, guardarOperacion, reintentar, releer, sinCambiosAjenos, verLoDeAhora, descartarMiCambio, motivoBloqueo, vista,
+    guardar, guardarOperacion, reintentar, releer, comprobarProtocolo, sinCambiosAjenos, verLoDeAhora, descartarMiCambio, motivoBloqueo, vista,
     /** El estado de una operación en el servidor, sin aplicarla (`protegido_estado`). */
     consultarEstado: async (opId) => { try { return await transporte.estado(opId); } catch (e) { return { ok: false, sinRespuesta: true, error: e }; } },
     confirmado: () => ({ ...s.confirmado }),

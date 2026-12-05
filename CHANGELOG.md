@@ -1,5 +1,29 @@
 # CHANGELOG.md
 
+## 2026-12-05 — 🛡 Horarios · C-1: el protocolo protegido se comprueba al cargar (v3.166.1; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Corrección autorizada por Josué tras la auditoría de la Preview (`docs/21` §11 y §12). Commit y push autorizados solo a
+> esta rama. **Sin integrar en `main` ni publicar**.
+
+### ✅ Qué cambia
+- Al cargar, Horarios **comprueba sin escribir nada** si el Supabase tiene el protocolo protegido (`comprobarProtocolo`
+  en `src/lib/escritorOperaciones.js`, llamada desde `App.jsx`). Si no lo tiene, o la comprobación falla (sin funciones,
+  error de red, respuesta inesperada), Horarios queda **en solo lectura desde el principio**: el aviso sale de entrada y
+  **«Editar horarios» no se ofrece**, en vez de descubrirlo al fallar un guardado.
+- La comprobación es **una sola consulta compartida** aunque se pida dos veces, y no se repite si ya está bloqueado.
+- Si se estaba editando un borrador cuando Horarios pasa a solo lectura, **el editor sigue abierto y el borrador no se
+  pierde** (`MisHorariosView.jsx`); guardar sigue bloqueado.
+- La protección no se toca: `horarioTop` solo lo escribe su escritor protegido (DEP-35).
+
+### 🧪 Pruebas
+- `test-escritor-operaciones` (sección C-1) y la sección «Horarios C-1» del recorrido en Chromium: instalado, sin
+  funciones, error de red, respuesta inesperada, carga y recarga, transiciones, visibilidad de «Editar horarios», intentos
+  de guardado, borradores conservados y ninguna escritura sin proteger. `verificar.sh` en verde.
+
+### ⚠️ Lo que no arregla
+- La causa del bloqueo en la Preview es de infraestructura (a qué Supabase apunta: `docs/21` §11.6), sin comprobar ni
+  cambiar. Sin probar en el iPhone ni contra un Supabase real (R1).
+
 ## 2026-12-05 — 🗂 Horarios · Fase 4 (Constructor manual) terminada con limitaciones documentadas (v3.166.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
 
 > Cierre de la Fase 4 del rediseño de Horarios (`docs/17` §13; seguimiento completo en
