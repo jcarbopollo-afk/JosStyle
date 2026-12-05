@@ -36,7 +36,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Calendar, Plus, ChevronLeft, ChevronRight, ArrowLeft, Trash2, Copy,
-  Pencil, Eye, EyeOff, AlertTriangle, Check, MoveRight, X, GripVertical, Star,
+  Pencil, Eye, EyeOff, AlertTriangle, Check, MoveRight, X, GripVertical, Star, Share,
 } from 'lucide-react';
 import { LatidoAlMarcar, CambioDeContenido } from '../components/motion';
 import { CambiarFecha } from '../components/quickAdd';
@@ -98,6 +98,7 @@ import { notificarSiCorresponde } from '../lib/notificaciones';
 import { DiagnosticoHorariosEntrada, AvisoSoloLecturaHorario } from '../components/diagnosticoHorarioPanel';
 // 🛡 Horarios A-bis — los avisos de la guardia del horario y su pantalla de consulta (solo lectura).
 import { CambiosApartadosEntrada } from '../components/cambiosApartados';
+import HojaExportarHorario from '../components/exportarHorarioVisual';
 import { AvisoGuardiaHorario, ConsultaGuardiaHorarioEntrada, esMotivoDeGuardia, AvisoConflictoHorario, AvisoApartadaPendiente, esMotivoDeConflicto } from '../components/guardiaHorarioPanel';
 
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
@@ -2092,7 +2093,7 @@ function TarjetaActividadDia({ ev, accent, onAbrir }) {
     : <div role="group" {...comun}>{contenido}</div>;
 }
 
-export function VistaDiaHorario({ linea, accent, onCambiarFecha, onAbrir }) {
+export function VistaDiaHorario({ linea, accent, onCambiarFecha, onAbrir, onExportar = null }) {
   const [eligiendo, setEligiendo] = useState(false);
   if (!linea) return null;
   const { titulo } = linea;
@@ -2125,6 +2126,15 @@ export function VistaDiaHorario({ linea, accent, onCambiarFecha, onAbrir }) {
             <ChevronRight size={16} aria-hidden="true" style={{ color: COLORS.text }} />
           </button>
         </div>
+        {/* 🗂 F4-7 — «Exportar» (`docs/20` §5.6). Sin `⋯` todavía: con una sola acción, el botón directo (DC-26). */}
+        {onExportar && (
+          <div className="flex justify-end mt-1">
+            <button type="button" onClick={onExportar} data-horario-exportar="dia"
+              className="inline-flex items-center gap-1 text-xs font-semibold toque-44" style={{ color: accent }}>
+              <Share size={13} aria-hidden="true" /> Exportar
+            </button>
+          </div>
+        )}
       </Card>
       {eligiendo && (
         <CambiarFecha elemento={{ titulo: 'Ver otro día' }} valor={linea.fecha} accent={accent}
@@ -2293,7 +2303,7 @@ function FilaActividadSemana({ ev, accent, onAbrir }) {
     : <div role="group" {...comun}>{contenido}</div>;
 }
 
-export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, onAbrir }) {
+export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, onAbrir, onExportar = null }) {
   if (!semana) return null;
   const sinHorario = semana.dias.every((d) => d.linea.horariosDelDia.length === 0);
   const flecha = { background: COLORS.surface2 };
@@ -2321,6 +2331,14 @@ export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, o
             <ChevronRight size={16} aria-hidden="true" style={{ color: COLORS.text }} />
           </button>
         </div>
+        {onExportar && (
+          <div className="flex justify-end mt-1">
+            <button type="button" onClick={onExportar} data-horario-exportar="semana"
+              className="inline-flex items-center gap-1 text-xs font-semibold toque-44" style={{ color: accent }}>
+              <Share size={13} aria-hidden="true" /> Exportar
+            </button>
+          </div>
+        )}
       </Card>
 
       <CambioDeContenido clave={semana.lunes} className="space-y-3">
@@ -2490,6 +2508,8 @@ export default function HorarioView({
   const [bloque, setBloque] = useState(null);
   const [menuColumna, setMenuColumna] = useState(null);
   const [fecha, setFecha] = useState(hoy);
+  /* 🗂 F4-7 — la hoja «Exportar» (`docs/20` §5.6): `null` cerrada, o desde qué vista se abrió ('dia' | 'semana'). */
+  const [exportando, setExportando] = useState(null);
   const [franjas, setFranjas] = useState(false);
   const [avanzado, setAvanzado] = useState(false);
   const [actividadId, setActividadId] = useState(null);
@@ -3011,6 +3031,7 @@ export default function HorarioView({
       {/* 🗂 Fase 3 · paso 7 — la vista Semana de la agenda conjunta. */}
       {semanaAgenda && (
         <VistaSemanaHorario semana={semanaAgenda} accent={accent} onCambiarFecha={setFecha}
+          onExportar={() => setExportando('semana')}
           onIrADia={(f) => { setFecha(f); setVista('dia'); }}
           onAbrir={(ev) => setBloque({ ...ev, id: ev.bloqueId, fechaDelDia: ev.fecha })} />
       )}
@@ -3029,7 +3050,13 @@ export default function HorarioView({
       {/* 🗂 Fase 3 · paso 6 — la vista Día (`docs/20` §5): la línea de tiempo de la agenda conjunta. */}
       {vista === 'dia' && (
         <VistaDiaHorario linea={lineaDia} accent={accent} onCambiarFecha={setFecha}
+          onExportar={() => setExportando('dia')}
           onAbrir={(ev) => setBloque({ ...ev, id: ev.bloqueId })} />
+      )}
+      {/* 🗂 F4-7 — exportar no escribe nada: la hoja solo lee el estado y la fecha que se miran. */}
+      {exportando && (lineaDia || semanaAgenda) && (
+        <HojaExportarHorario estado={estado} fecha={fecha} hoy={hoy} asignaturas={asignaturas} alcanceInicial={exportando}
+          accent={accent} onCerrar={() => setExportando(null)} />
       )}
 
       {vista === 'agenda' && (

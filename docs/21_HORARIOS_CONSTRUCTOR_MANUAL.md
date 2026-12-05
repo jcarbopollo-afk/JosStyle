@@ -88,7 +88,7 @@ La entrega B no puede empezar: TP-4 y TP-12 abiertas, `versionMinima` sin fijar 
 | **F4-4** | Pantalla del editor del borrador (`src/views/BorradorHorarioView.jsx`), la hoja de actividad, copiar y vaciar días, Revisar y guardar, y su entrada desde Mis horarios | ✅ |
 | **F4-5** | Arrastrar una actividad (asa) y cambiar su duración (borde de abajo) en el borrador, con la hora nueva en directo y deshacer; los botones equivalentes siguen en la hoja (`horasTrasArrastre`, `useArrastrarEnVertical`) | ✅ |
 | **F4-6** | Lo que faltaba del editor: **franjas horarias** en el borrador (lista, editar, quitar, añadir, «Generar franjas» con su aviso, y crear rápido tocando una libre), **duplicar** una actividad y **«Vincular con…»** una asignatura de Estudios. Revisar y guardar ya estaba (F4-4) y «Crear un horario» ya abre el editor (DC-16) | ✅ Más el primer paso de «Crear a mano» (`docs/20` §8.2, DC-24): plantillas como botones y «Copiar uno de mis horarios». Sigue pendiente lo que espera decisiones (DC-23: el tipo, «Una plantilla tuya») |
-| F4-7 | Exportación visual (PNG/PDF, D-H7) | Pendiente |
+| **F4-7** | Exportación visual: este día o esta semana, en imagen (PNG) o PDF, de todos los activos o de uno, con vista previa y «Compartir o guardar» (`exportacionVisualHorario.js`, `exportarHorarioVisual.jsx`; DC-25 a DC-27) | ✅ (pendiente de `verificar.sh` completo y del iPhone) |
 | F4-8 | Recorrido de Chromium, `verificar.sh`, cierre documental | Pendiente |
 
 ## 6. Decisiones pendientes de Josué
@@ -103,6 +103,16 @@ La entrega B no puede empezar: TP-4 y TP-12 abiertas, `versionMinima` sin fijar 
 - Las piezas «este día y los siguientes», «Todas» sin reescribir el pasado, vigencia por actividad, categorías y
   `diasOcultos` dependen del modelo v2 (entrega B) en cualquiera de las tres: con A, la hoja ofrece solo lo que v1 sabe
   hacer («Solo este día» y «Todos los días»), sin controles decorativos (regla 8).
+
+**Cuestiones de diseño abiertas de F4-6 (anotadas el 2026-12-04; no bloquean F4-7 ni F4-8):**
+- **¿Cuándo se pregunta el tipo al crear desde una plantilla?** `docs/20` §8.2 dice que no se pregunte al crear y que se
+  pregunte «en el momento» de añadir una asignatura nueva (§9.3). Hoy se sigue preguntando en el formulario (DC-23, DC-24)
+  porque el tipo decide si se crean asignaturas en Estudios y la pregunta «en el momento» no existe. Decidirlo toca
+  Estudios (AS F1).
+- **«Una plantilla tuya»: cómo se guarda y dónde aparece.** `guardarComoPlantilla` (HT F4) existe sin pantalla; ofrecer
+  la opción sin poder guardarlas sería un control decorativo (regla 8). Falta decidir desde dónde se guarda una plantilla
+  propia (Mis horarios `⋯`, el editor…) y si se guarda con sus actividades.
+- **Exportar no depende de ninguna de las dos**: lee la agenda tal como está.
 
 ## 7. Decisiones de construcción (criterios técnicos dentro de lo aprobado)
 
@@ -204,6 +214,30 @@ Se anotan aquí con su motivo a medida que se toman.
   (hasta la pregunta «en el momento» de §9.3), «Una plantilla tuya» no sale (no hay pantalla para guardarlas) y el botón
   sigue siendo «Crear» (§8.2 dice «Empezar»; cambiarlo rompe el nombre que ya conoce en Horario, sin aportar nada).
 
+- **DC-25 · Colores al exportar: la regla de la pantalla** (F4-7, decisión B de Josué). La decisión B pide «la misma
+  regla de color que la pantalla» y nombra `fondoLegible` + `bestReadableText` (`docs/20` §15.1). En el código la pantalla
+  **no** pinta el texto sobre el color lleno: lo pinta sobre un **tinte** del 16 % con una barra del color (Día, Semana y
+  el borrador), y `fondoLegible` no existe (era un nombre provisional para el texto sobre el color lleno). La lectura que
+  respeta las dos partes: se exporta **igual que la pantalla** (tinte 16 % ya mezclado sobre el papel, barra del color
+  guardado sin ajustar y el texto del tema), y se comprueba que el texto llega a **4,5 : 1** sobre el tinte con los diez
+  colores de la paleta (también `#6270A0`). El color guardado no cambia. Para el papel, los tokens del **tema claro**
+  (`COLORS_CLARO`; un solo sistema de tokens, ni un hex propio), sea cual sea el tema de la aplicación. Si algún día la
+  pantalla pinta sobre el color lleno, `fondoLegible` entra en `coloresDeActividad` y vale para los dos.
+- **DC-26 · Dónde está «Exportar»**: `docs/20` §5.6 lo pone en `⋯ → Exportar`, pero Día y Semana todavía no tienen `⋯`
+  (Fase 3 lo dejó fuera por no tener nada dentro, regla 8). Con una sola acción, un botón «Exportar» en la cabecera de Día y
+  de Semana (abre con «Este día» o «Esta semana» elegido). Cuando exista el `⋯`, pasa dentro. En el editor de siempre
+  (cuadrícula de un horario) no sale: se exporta la agenda, no un horario a medias.
+- **DC-27 · La exportación** (`src/lib/exportacionVisualHorario.js`, puro, y `src/components/exportarHorarioVisual.jsx`):
+  el plan de dibujo sale de `lineaDeTiempoDelDia` y `semanaDeLaAgenda` (las de la pantalla); «uno de ellos» filtra el
+  estado a ese horario antes (`estadoParaExportar`). Día en A4 vertical y semana en A4 apaisado (lunes a domingo, la misma
+  escala de horas); «Coincide» con contorno discontinuo (una señal que no es de color); con varios horarios, el nombre
+  (día) o las iniciales de la chapa con la leyenda (semana); sin hora, días libres y lo que no hay ese día, dichos abajo.
+  El PDF es una página A4 con el JPEG (`DCTDecode`), escrito a mano, sin dependencias. «Compartir o guardar» usa
+  `navigator.share` con el archivo si el navegador puede (Safari en el iPhone), y si no, «Guardar» descarga; cerrar la
+  hoja de compartir no es un error. El nombre del archivo no lleva nombres de horarios (`horario-AAAA-MM-DD.png`,
+  `horario-semana-AAAA-MM-DD.pdf`). La hoja es la de siempre (`Hoja` de `quickAdd.jsx`, ahora exportada): sin movimiento
+  propio. **No escribe nada.**
+
 ## 8. Registro de verificación
 
 Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecutables y lo no probado en aparatos reales.
@@ -257,17 +291,36 @@ Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecut
   CORRECTO** (Chromium 5097, gestión 235 en esa pasada); **omitidas** las pruebas contra PostgREST local (sin
   `HV_PGRST_URL`). No probado: el iPhone, Supabase real.
 
+- **2026-12-05 · F4-7 (exportar este día o esta semana, imagen y PDF; DC-25 a DC-27):**
+  `scripts/test-exportacion-horario.mjs` **69/69** (plan puro del día y de la semana a partir de `lineaDeTiempoDelDia` /
+  `semanaDeLaAgenda`, colores con el tinte de la pantalla y contraste 4,5:1 con toda la paleta, nombres de archivo,
+  elegir un horario, PDF A4 escrito a mano con su `xref` y rechazos, sin bibliotecas nuevas). Chromium parcial (MH14:
+  opciones de la hoja, vista previa con píxeles dibujados, descarga PNG con su firma, PDF de la semana en A4 apaisado,
+  elegir un horario, 320 y 1280 px, Escape, `navigator.share` simulado y `AbortError` sin aviso, botón de la Semana,
+  nada escrito, consola limpia): **33/33**. La primera pasada completa de `verificar.sh` dio **5 fallos**, todos
+  corregidos en la causa: (1) el botón escribía a mano «Preparando…» (Motion F9, F18 y F20 sin sellar) → ahora es
+  `estado="cargando"` de `PrimaryButton` con `textoCargando`; (2) dos comprobaciones de la Fase 3 (vistas Día y Semana)
+  prohibían «Exportar» porque no existía → **dadas la vuelta**: siguen prohibiendo rango, intervalo, filtro,
+  «próximamente» y lo demás, y ahora exigen que «Exportar» sea real (solo con `onExportar`, abre la hoja). Tras corregir:
+  vistas 93/93 y 93/93, Motion F9 71/71, F18 86/86, F20 100/100 SEALED, MH14 33/33. Segunda pasada completa de
+  `verificar.sh`: **TODO CORRECTO** (Chromium 5127, Motion F20 SEALED 100/100, exportación 70 en esa pasada, `vite
+  build` correcto). **Omitidas** las pruebas contra PostgREST local (sin `HV_PGRST_URL`). No
+  probado: `navigator.share` real y la hoja de compartir en el iPhone, el aspecto del PDF en Archivos/Fotos, Supabase
+  real.
+
 ## 9. Estado de continuidad y próximo paso exacto
 
-- **Último punto hecho (2026-12-04):** F4-6 bloque 1 subido (`1ab6175`). F4-6 bloque 2 (DC-24, primer paso de «Crear a
-  mano») hecho y verificado (`verificar.sh` TODO CORRECTO, §8). **Sin commit**: solo en el árbol de trabajo.
-- **Archivos sin commit:** `src/lib/gestionHorarios.js` (`horariosParaCopiar`, `crearCopiaDeHorario`),
-  `src/views/HorarioView.jsx` (`CrearHorario`), `src/views/MisHorariosView.jsx`, `scripts/test-gestion-horarios.mjs`
-  (sección 11), `scripts/test-mis-horarios-vista.jsx` (comprobaciones dadas la vuelta), `scripts/test-app-real.mjs`
-  (MH13 · 7 ter), este documento.
-- **Siguiente:** con `verificar.sh` en verde, pedir a Josué la autorización del commit y push; después F4-7 (exportar
-  PNG/PDF, D-H7) y F4-8 (cierre).
-- **Decisiones:** las de §6 y §7 (hasta DC-24); ninguna funcional nueva pendiente. Anotado para Josué (no bloquea): la
-  regla de AS F1 al crear una actividad con el nombre de una asignatura (DC-21).
-- **Riesgos y bloqueos:** bloque sin commit (se pierde si el contenedor se recicla); sin probar en el iPhone ni contra
-  Supabase real; PostgREST local omitido; `verificar.sh` completo tarda más de 30 min (en segundo plano con límite largo).
+- **Último punto hecho (2026-12-05):** F4-6 completa y subida (`1ab6175`, `89fe878`). F4-7 (exportar PNG/PDF, D-H7)
+  hecha y verificada (§8: `verificar.sh` completo TODO CORRECTO). **Sin commit**: solo en el
+  árbol de trabajo.
+- **Archivos sin commit:** `src/lib/exportacionVisualHorario.js` (nuevo), `src/components/exportarHorarioVisual.jsx`
+  (nuevo), `src/components/quickAdd.jsx` (`Hoja` exportada), `src/views/HorarioView.jsx` (botón «Exportar» en Día y
+  Semana), `scripts/test-exportacion-horario.mjs` (nuevo), `scripts/test-app-real.mjs` (MH14),
+  `scripts/test-vista-dia-horario.jsx` y `scripts/test-vista-semana-horario.jsx` (comprobación dada la vuelta),
+  `scripts/verificar.sh`, este documento.
+- **Siguiente:** con `verificar.sh` en verde, pedir a Josué la autorización del commit y push de F4-7; después F4-8
+  (cierre: recorrido, `verificar.sh`, CHANGELOG, HANDOFF, `docs/02`, `docs/04`, `docs/05`, versión).
+- **Decisiones:** las de §6 y §7 (hasta DC-27). Siguen abiertas, sin resolver y sin afectar a F4-7, las dos de diseño de
+  F4-6 (§6: cuándo preguntar el tipo al crear desde una plantilla; guardado y aparición de «Una plantilla tuya»).
+- **Riesgos y bloqueos:** bloque sin commit (se pierde si el contenedor se recicla); sin probar en el iPhone (compartir
+  real) ni contra Supabase real; PostgREST local omitido; `verificar.sh` completo tarda más de 30 min.

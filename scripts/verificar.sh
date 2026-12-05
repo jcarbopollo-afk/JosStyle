@@ -2280,9 +2280,17 @@ fi
 # de siempre, deshacer y rehacer, solo ese horario, lo que cambia en palabras, componer sobre lo de ahora y confirmar con
 # lo que bloquea (cambió mientras, horas imposibles y N-1 de la agenda entera). Puro: no escribe nada.
 if node --import ./scripts/resolver-vite.mjs scripts/test-borrador-horario.mjs >/tmp/jc_borrador_horario.log 2>&1; then
-  ok "Borrador del constructor manual (Horarios F4 · F4-1, F4-4 y F4-5) — $(grep -c '✓' /tmp/jc_borrador_horario.log) comprobaciones"
+  ok "Borrador del constructor manual (Horarios F4 · F4-1, F4-4, F4-5 y F4-6) — $(grep -c '✓' /tmp/jc_borrador_horario.log) comprobaciones"
 else
   fallo "Falla el borrador del constructor manual (Horarios F4)"; grep '✗' /tmp/jc_borrador_horario.log
+fi
+
+# Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
+# de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
+if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then
+  ok "Exportación visual de Horarios, imagen y PDF (Horarios F4 · F4-7) — $(grep -c '✓' /tmp/jc_exportacion_horario.log) comprobaciones"
+else
+  fallo "Falla la exportación visual de Horarios (F4-7)"; grep '✗' /tmp/jc_exportacion_horario.log
 fi
 
 # Horarios · diagnóstico de solo lectura de fechas (2026-11-30) — inicio y fin de cada horario (R-3: válidas, en blanco,

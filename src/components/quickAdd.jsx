@@ -30,7 +30,7 @@ import { Presencia } from './motion';
 /* ── La hoja inferior que comparten todos (apartado 33) ────────────────────
    *"Bottom sheets en móvil… no abrir cinco pantallas para crear una tarea."*
    ⚠️ Y el apartado 36 pide **Escape para cerrar**. */
-function Hoja({ titulo, sub, onCerrar, children }) {
+export function Hoja({ titulo, sub, onCerrar, children }) {
   /* MS F5 — la hoja se arrastra por su asa para cerrarla, como tocar fuera. */
   const caja = useRef(null);
   useEffect(() => {

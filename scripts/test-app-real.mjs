@@ -21629,4 +21629,148 @@ errores.splice(erroresAntes_mh13);
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 for (const [k, v] of Object.entries(deAntes_mh13)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   🗂 Horarios F4-7 — exportar este día o esta semana en imagen o PDF (`docs/20` §5.6, D-H7)
+   ═══════════════════════════════════════════════════════════════════════════
+   · «Exportar» en las cabeceras de Día y Semana abre la hoja: Qué, Formato, Horarios (dos activos: «Todos los activos»
+     y cada uno) y la vista previa (el mismo lienzo que se exporta, A4 vertical u horizontal, con algo dibujado);
+   · sin compartir (Chromium de escritorio): «Guardar» descarga un PNG de verdad y un PDF de verdad (cabecera, DCTDecode,
+     %%EOF), con su nombre (sin nombres de horarios);
+   · con compartir (como Safari en el iPhone, simulado): «Compartir o guardar» entrega el archivo a `navigator.share`;
+     cerrar la hoja de compartir (AbortError) no dice nada;
+   · 🚨 exportar no escribe nada; a 320 px no se sale nada; ni un error en la consola.
+   ⚠️ Sufijo `_mh14`. Deja `almacen` como estaba. */
+console.log('\n── Horarios F4-7 · exportar este día o esta semana (imagen y PDF) ──');
+const deAntes_mh14 = { horarioTop: almacen.horarioTop };
+const erroresAntes_mh14 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh14-i', 'Instituto MH14'), hor_mh4('mh14-g', 'Gimnasio MH14'), hor_mh4('mh14-d', 'Desactivado MH14', { activo: false })],
+  actividades: [],
+  bloques: [
+    ...cl_mh4('mh14-i', 'e1', '08:00', '09:00', 'Lengua MH14'),
+    ...cl_mh4('mh14-i', 'e2', '10:00', '11:00', 'Mates MH14'),
+    ...cl_mh4('mh14-g', 'e3', '10:30', '11:30', 'Pesas MH14'),
+    ...cl_mh4('mh14-d', 'e4', '08:00', '09:00', 'Oculta MH14'),
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const guardado_mh14 = JSON.stringify(almacen.horarioTop);
+const intentos_mh14 = intentosProtegidos.length;
+const hoja_mh14 = () => page.evaluate(() => !!document.querySelector('[data-exportar-hoja]'));
+const vista_mh14 = () => page.evaluate(() => {
+  const c = document.querySelector('[data-exportar-vista]');
+  if (!c || !c.width) return null;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let distintos = 0;
+  for (let i = 0; i < d.length; i += 4 * 97) if (d[i] !== d[0] || d[i + 1] !== d[1] || d[i + 2] !== d[2]) distintos++;
+  return { ancho: c.width, alto: c.height, distintos, cual: c.getAttribute('data-exportar-vista') };
+});
+/* La acción es un `PrimaryButton` con estado (Motion F9): su texto de reposo es la capa «texto». */
+const accion_mh14 = () => page.evaluate(() => { const b = document.querySelector('[data-exportar-accion] button'); return ((b && (b.querySelector('[data-capa-boton="texto"]') || b).textContent) || '').trim(); });
+
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH14 — se abre Horario');
+await esperarTexto(/Lengua MH14|Mates MH14|Instituto MH14/);
+ok(await pulsar('Día'), 'MH14 — la vista Día');
+await page.waitForTimeout(600);
+ok(await page.evaluate(() => !!document.querySelector('[data-horario-exportar="dia"]')), 'MH14 — la cabecera del día tiene «Exportar»');
+await page.click('[data-horario-exportar="dia"]');
+ok(await esperarQue_abis(hoja_mh14, 5000), 'MH14 — abre la hoja «Exportar»');
+{
+  const t = await texto_mh8('[data-exportar-hoja]');
+  ok(/Qué/.test(t) && /Este día/.test(t) && /Esta semana/.test(t) && /Formato/.test(t) && /Imagen/.test(t) && /PDF/.test(t), 'MH14 — Qué (Este día · Esta semana) y Formato (Imagen · PDF), §5.6');
+  const op = await page.evaluate(() => [...(document.querySelector('[data-exportar-horario]')?.options || [])].map((o) => o.text));
+  ok(JSON.stringify(op) === JSON.stringify(['Todos los activos', 'Instituto MH14', 'Gimnasio MH14']), `MH14 — Horarios: todos los activos o uno de ellos, sin el desactivado (${op.join(', ')})`);
+  ok(await page.evaluate(() => document.querySelector('[data-exportar-alcance="dia"]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-exportar-formato="png"]')?.getAttribute('aria-pressed') === 'true'),
+    'MH14 — empieza en «Este día» (desde donde se abrió) e «Imagen»');
+}
+await page.waitForTimeout(300);
+{
+  const v = await vista_mh14();
+  ok(v && v.ancho === 1240 && v.alto === 1754 && v.distintos > 50, `MH14 — la vista previa: A4 vertical (1240×1754) y con el día dibujado (${JSON.stringify(v)})`);
+}
+ok((await accion_mh14()) === 'Guardar', `MH14 — sin compartir archivos (Chromium de escritorio), la acción es «Guardar» («${await accion_mh14()}»)`);
+{
+  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.click('[data-exportar-accion] button')]);
+  const ruta = descarga ? await descarga.path() : null;
+  const bytes = ruta ? (await import('node:fs')).readFileSync(ruta) : null;
+  ok(descarga && /^horario-\d{4}-\d{2}-\d{2}\.png$/.test(descarga.suggestedFilename()), `MH14 — «Guardar» descarga «horario-AAAA-MM-DD.png» (${descarga && descarga.suggestedFilename()})`);
+  ok(bytes && bytes.length > 5000 && bytes.slice(0, 8).toString('hex') === '89504e470d0a1a0a', `🚨 MH14 — …y es un PNG de verdad (${bytes ? bytes.length : 0} bytes)`);
+  ok(/Guardado como «horario-/.test(await ver()), 'MH14 — …y lo dice');
+}
+await page.click('[data-exportar-alcance="semana"]');
+await page.click('[data-exportar-formato="pdf"]');
+await page.waitForTimeout(400);
+{
+  const v = await vista_mh14();
+  ok(v && v.ancho === 1754 && v.alto === 1240 && v.cual === 'semana' && v.distintos > 50, `MH14 — «Esta semana»: A4 apaisado, con la semana dibujada (${JSON.stringify(v)})`);
+  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.click('[data-exportar-accion] button')]);
+  const ruta = descarga ? await descarga.path() : null;
+  const b = ruta ? (await import('node:fs')).readFileSync(ruta) : null;
+  const t = b ? b.toString('latin1') : '';
+  ok(descarga && /^horario-semana-\d{4}-\d{2}-\d{2}\.pdf$/.test(descarga.suggestedFilename()), `MH14 — PDF de la semana: «horario-semana-AAAA-MM-DD.pdf» (${descarga && descarga.suggestedFilename()})`);
+  ok(t.startsWith('%PDF-1.4') && /\/Filter \/DCTDecode/.test(t) && /\/MediaBox \[0 0 841\.89 595\.28\]/.test(t) && t.trimEnd().endsWith('%%EOF') && b.length > 5000,
+    `🚨 MH14 — …y es un PDF de verdad: A4 apaisado con la imagen en JPEG (${b ? b.length : 0} bytes)`);
+  ok(!/MH14/.test(t.replace(/stream[\s\S]*?endstream/g, '')), 'MH14 — …sin nombres de horarios en el texto del PDF (solo la imagen)');
+}
+await page.selectOption('[data-exportar-horario]', 'mh14-g');
+await page.waitForTimeout(400);
+{
+  const v = await vista_mh14();
+  ok(v && v.distintos > 20, 'MH14 — elegir un horario (Gimnasio) vuelve a dibujar la vista previa');
+}
+for (const w of [320, 1280]) {
+  await page.setViewportSize({ width: w, height: w === 320 ? 640 : 800 });
+  await page.waitForTimeout(300);
+  const d = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(d <= 1, `MH14 — a ${w} px, con la hoja abierta, nada se sale de lado (${d} px de más)`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+await page.keyboard.press('Escape');
+ok(await esperarQue_abis(async () => !(await hoja_mh14()), 3000), 'MH14 — Escape cierra la hoja');
+
+/* Con compartir archivos (como Safari en el iPhone): se simula `navigator.share`, que es lo que Chromium no tiene. */
+await page.evaluate(() => {
+  window.__compartido_mh14 = null;
+  navigator.canShare = () => true;
+  navigator.share = async (d) => { window.__compartido_mh14 = d.files.map((f) => [f.name, f.type, f.size]); };
+});
+await page.click('[data-horario-exportar="dia"]');
+await esperarQue_abis(hoja_mh14, 5000);
+ok((await accion_mh14()) === 'Compartir o guardar', `MH14 — si el navegador puede compartir archivos, la acción es «Compartir o guardar» («${await accion_mh14()}»)`);
+await page.click('[data-exportar-formato="pdf"]');
+await page.click('[data-exportar-accion] button');
+ok(await esperarQue_abis(() => page.evaluate(() => !!window.__compartido_mh14), 8000), 'MH14 — …y entrega el archivo a la hoja de compartir');
+{
+  const c = await page.evaluate(() => window.__compartido_mh14);
+  ok(c && c.length === 1 && /^horario-\d{4}-\d{2}-\d{2}\.pdf$/.test(c[0][0]) && c[0][1] === 'application/pdf' && c[0][2] > 5000, `🚨 MH14 — …un PDF del día (${JSON.stringify(c)})`);
+  ok(/Listo\./.test(await ver()), 'MH14 — …y dice «Listo.»');
+}
+await page.evaluate(() => { navigator.share = async () => { throw new DOMException('cerrada', 'AbortError'); }; });
+await page.click('[data-exportar-formato="png"]');
+await page.click('[data-exportar-accion] button');
+await page.waitForTimeout(800);
+ok(await page.evaluate(() => !document.querySelector('[data-exportar-aviso]')), 'MH14 — cerrar la hoja de compartir (AbortError) no dice nada');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+
+ok(await pulsar('Semana'), 'MH14 — la vista Semana');
+await page.waitForTimeout(500);
+ok(await page.evaluate(() => !!document.querySelector('[data-horario-exportar="semana"]')), 'MH14 — la cabecera de la semana también tiene «Exportar»');
+await page.click('[data-horario-exportar="semana"]');
+await esperarQue_abis(hoja_mh14, 5000);
+ok(await page.evaluate(() => document.querySelector('[data-exportar-alcance="semana"]')?.getAttribute('aria-pressed') === 'true'), 'MH14 — …y abre en «Esta semana»');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+
+ok(JSON.stringify(almacen.horarioTop) === guardado_mh14 && intentosProtegidos.length === intentos_mh14, `🚨 MH14 — exportar no ha escrito nada (${intentosProtegidos.length - intentos_mh14} intentos)`);
+const nuevos_mh14 = errores.slice(erroresAntes_mh14).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh14.length === 0, `MH14 — ni un error en la consola${nuevos_mh14.length ? `: ${nuevos_mh14.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh14);
+await page.reload({ waitUntil: 'networkidle' });
+for (const [k, v] of Object.entries(deAntes_mh14)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+
 await salir(browser);

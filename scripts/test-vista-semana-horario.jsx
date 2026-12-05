@@ -283,7 +283,9 @@ comprobar('coincidir no se recalcula aquí con otra regla', !/seSolapan\(|inicio
 comprobar('ni un listener del tamaño de pantalla', !/matchMedia|innerWidth|addEventListener/.test(trozo + LIB));
 comprobar('ni textos de menos de 12 px en la vista Semana', !/text-\[(9|10|11)px\]/.test(trozo));
 comprobar('ni colores sueltos', !/#[0-9a-fA-F]{3,8}\b/.test(trozo + LIB));
-comprobar('ni controles de lo que no está (rango, intervalo, filtro, exportar, próximamente)', !/Exportar|[Pp]róximamente|Fase \d|Elegir el rango|Intervalo|Filtrar/.test(trozo));
+comprobar('ni controles de lo que no está (rango, intervalo, filtro, próximamente)', !/[Pp]róximamente|Fase \d|Elegir el rango|Intervalo|Filtrar/.test(trozo));
+/* Vuelta (F4-7): «Exportar» ya existe de verdad; solo se pinta si hay a quién llamar y abre la hoja de exportar. */
+comprobar('«Exportar» (F4-7) es real: solo con onExportar, y abre la hoja', /\{onExportar && \(/.test(trozo) && /onClick=\{onExportar\} data-horario-exportar="semana"/.test(trozo) && /onExportar=\{\(\) => setExportando\('semana'\)\}/.test(VISTA) && /<HojaExportarHorario /.test(VISTA));
 comprobar('ni campos nuevos: vista, choques o categorías no aparecen', !/\.vista\b|choques|categoria/.test(LIB));
 comprobar('la chapa sale de la misma función que en Día (sin repetirse entre horarios)', /inicialesDistintas\(cuentan\)/.test(LIB) && /inicialesDistintas\(cuentan\)/.test(leer('src/lib/lineaDeTiempoDia.js')));
 

@@ -1,0 +1,341 @@
+/* ===========================================================================
+   🗂 HORARIOS · FASE 4 · F4-7 — EXPORTACIÓN VISUAL (D-H7; `docs/19` §14.11, `docs/20` §5.6)
+   ===========================================================================
+   Este día o esta semana, en imagen (PNG) o en PDF, de todos los horarios activos o de uno.
+
+   🚨 **Exportar no escribe nada**: ni `horarioTop`, ni la agenda, ni el color. Todo lo de aquí es puro salvo
+   `pintarPlan` (que recibe el contexto 2D de un lienzo) y nadie de aquí guarda.
+
+   🚨 **Lo que sale es la agenda de la pantalla**: el plan se compone con `lineaDeTiempoDelDia` y `semanaDeLaAgenda`,
+   las MISMAS funciones que pintan Día y Semana (que salen de `resolverDia`): ni una actividad más ni una menos, con sus
+   horas, sus carriles, «Coincide» y la chapa del horario cuando hay más de uno.
+
+   🎨 **Colores (decisión B de Josué, 2026-11-09; DC-25)**: la misma regla que la pantalla. La pantalla pinta cada
+   actividad sobre un tinte de su color (16 % sobre la superficie), con una barra de su color y el texto del tema; así
+   se exporta, con los tokens del tema claro (`COLORS_CLARO`: es para el papel). El color guardado no se toca: el tinte
+   se calcula al pintar. Como el texto va sobre el tinte, y no sobre el color lleno, llega a 4,5 : 1 con cualquier color
+   de la paleta (lo comprueba la prueba): el ajuste `fondoLegible` de `docs/20` §15.1 (solo para texto SOBRE el color
+   lleno) no hace falta en ninguno de los dos sitios.
+
+   📄 **PDF sin dependencias** (`docs/19` §14.11): una página A4 con la imagen en JPEG (`DCTDecode`), centrada y con
+   margen. `escribirPdf` es puro y se prueba en Node (estructura, `xref`, tamaño de la página).
+   =========================================================================== */
+
+import { COLORS_CLARO } from '../tokens';
+import { mix, contrastRatio } from './colorEngine';
+import { normalizarHorarioTop } from './horario';
+import { lineaDeTiempoDelDia } from './lineaDeTiempoDia';
+import { semanaDeLaAgenda } from './semanaHorario';
+import { fechaValida as diaQueExiste } from './helpers';
+
+/** Lo que se puede exportar y en qué formato. */
+export const ALCANCES_EXPORTAR = Object.freeze([{ id: 'dia', label: 'Este día' }, { id: 'semana', label: 'Esta semana' }]);
+export const FORMATOS_EXPORTAR = Object.freeze([{ id: 'png', label: 'Imagen' }, { id: 'pdf', label: 'PDF' }]);
+
+/** El tinte de la pantalla (`hexToRgba(color, 0.16)` sobre la superficie), ya mezclado: el papel no tiene transparencias. */
+export const TINTE = 0.16;
+
+/** Tamaños del lienzo, en px: A4 a unos 150 ppp (vertical para el día, apaisado para la semana). */
+export const LIENZO = Object.freeze({ dia: Object.freeze({ ancho: 1240, alto: 1754 }), semana: Object.freeze({ ancho: 1754, alto: 1240 }) });
+
+const MARGEN = 64;
+const ALTO_CABECERA = 150;
+const ANCHO_HORAS = 86;
+const FUENTE = "-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+
+const esObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const esHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+const minutos = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(h || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const aHora = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** La paleta del papel: los tokens del tema claro (un solo sistema de tokens; aquí no hay ni un hex propio). */
+export function paletaDeExportar() {
+  const c = COLORS_CLARO;
+  return { fondo: c.surface, texto: c.text, tenue: c.textMuted, borde: c.border, linea: c.surface2, aviso: c.warning };
+}
+
+/** El color de una actividad al exportar, con la regla de la pantalla. `color` vacío o raro → el acento (como la pantalla). */
+export function coloresDeActividad(color, acento, paleta = paletaDeExportar()) {
+  const base = esHex(color) ? color : esHex(acento) ? acento : paleta.tenue;
+  const fondo = mix(paleta.fondo, base, TINTE);
+  return { barra: base, fondo, texto: paleta.texto, contraste: contrastRatio(paleta.texto, fondo) };
+}
+
+/** Solo un horario (con sus clases y sus excepciones), para «Horarios: uno de ellos». Sin `horarioId`, el estado tal cual. */
+export function estadoParaExportar(estado, horarioId = null) {
+  if (!horarioId) return estado;
+  const e = normalizarHorarioTop(estado);
+  return {
+    ...e,
+    horarios: e.horarios.filter((h) => h.id === horarioId),
+    bloques: e.bloques.filter((b) => b.horarioId === horarioId),
+    excepciones: e.excepciones.filter((x) => !x.horarioId || x.horarioId === horarioId),
+  };
+}
+
+/** Los horarios que se ofrecen: los que cuentan en la agenda ese día (o esa semana), en su orden. */
+export function horariosParaExportar(estado, fechas) {
+  const e = normalizarHorarioTop(estado);
+  const ids = new Set();
+  for (const f of fechas) {
+    const linea = diaQueExiste(f) ? lineaDeTiempoDelDia(e, f, { hoy: f }) : null;
+    for (const h of (linea ? linea.horariosDelDia : [])) ids.add(h.id || h);
+  }
+  return e.horarios.filter((h) => ids.has(h.id)).map((h) => ({ id: h.id, nombre: h.nombre }));
+}
+
+/** El nombre del archivo: sin nombres de horarios ni nada personal, solo qué y cuándo. */
+export function nombreDeArchivo({ alcance, fecha, formato }) {
+  const ext = formato === 'pdf' ? 'pdf' : 'png';
+  return alcance === 'semana' ? `horario-semana-${fecha}.${ext}` : `horario-${fecha}.${ext}`;
+}
+
+/* El rango de horas que se dibuja: de la primera hora en punto a la última, con un mínimo de 8:00 a 14:00 si no hay nada. */
+function rangoDeHoras(eventos) {
+  const ini = eventos.map((e) => minutos(e.inicio)).filter((m) => m !== null);
+  const fin = eventos.map((e) => {
+    const a = minutos(e.inicio); const b = minutos(e.fin);
+    return a === null ? null : b !== null && b > a ? b : a + 15;
+  }).filter((m) => m !== null);
+  if (!ini.length) return { desde: 8 * 60, hasta: 14 * 60 };
+  const desde = Math.floor(Math.min(...ini) / 60) * 60;
+  const hasta = Math.min(24 * 60, Math.ceil(Math.max(...fin) / 60) * 60);
+  return { desde, hasta: Math.max(hasta, desde + 60) };
+}
+
+const texto = (x, y, t, { tam = 22, peso = 400, color, alinear = 'left', maxAncho = null, base = 'alphabetic' } = {}) =>
+  ({ t: 'texto', x, y, texto: String(t), tam, peso, color, alinear, maxAncho, base, fuente: FUENTE });
+const rect = (x, y, ancho, alto, { relleno = null, trazo = null, grosor = 1, radio = 0, discontinuo = false } = {}) =>
+  ({ t: 'rect', x, y, ancho, alto, relleno, trazo, grosor, radio, discontinuo });
+const linea = (x1, y1, x2, y2, { color, grosor = 1 } = {}) => ({ t: 'linea', x1, y1, x2, y2, color, grosor });
+
+/* Una actividad en su caja: tinte, barra, nombre, horas y, si cabe, el sitio; «Coincide» con contorno discontinuo. */
+function actividadEnCaja(ops, ev, caja, { acento, paleta, chapa = 'nombre', tamBase = 22 }) {
+  const col = coloresDeActividad(ev.color, acento, paleta);
+  ops.push(rect(caja.x, caja.y, caja.ancho, caja.alto, { relleno: col.fondo, radio: 8 }));
+  ops.push(rect(caja.x, caja.y, 6, caja.alto, { relleno: col.barra }));
+  if (ev.coincide) ops.push(rect(caja.x + 1, caja.y + 1, caja.ancho - 2, caja.alto - 2, { trazo: col.texto, grosor: 2, radio: 8, discontinuo: true }));
+  const izq = caja.x + 14;
+  const ancho = Math.max(10, caja.ancho - 22);
+  const tam = Math.max(14, Math.min(tamBase, Math.floor(caja.alto * 0.5)));
+  let y = caja.y + Math.min(tam + 6, caja.alto - 4);
+  ops.push(texto(izq, y, ev.titulo || 'Actividad', { tam, peso: 700, color: col.texto, maxAncho: ancho }));
+  const horas = ev.fin ? `${ev.inicio}–${ev.fin}` : ev.inicio;
+  const deHorario = ev.chapa ? (chapa === 'iniciales' ? ev.chapa.iniciales : chapa === 'nombre' ? ev.chapa.nombre : '') : '';
+  const extra = [horas, ev.ubicacion, deHorario].filter(Boolean).join(' · ');
+  if (caja.alto >= tam * 2 + 10) {
+    y += Math.round(tam * 1.2);
+    ops.push(texto(izq, y, extra, { tam: Math.max(12, tam - 5), color: col.texto, maxAncho: ancho }));
+  }
+  if (ev.coincide && caja.alto >= tam * 3 + 14) {
+    y += Math.round(tam * 1.15);
+    ops.push(texto(izq, y, '◌ Coincide', { tam: Math.max(12, tam - 5), peso: 700, color: col.texto, maxAncho: ancho }));
+  }
+}
+
+/* La cabecera: el título, de qué horarios y la leyenda de chapas. */
+function cabecera(ops, { ancho, titulo, subtitulo, paleta }) {
+  ops.push(texto(MARGEN, MARGEN + 40, titulo, { tam: 40, peso: 800, color: paleta.texto, maxAncho: ancho - 2 * MARGEN }));
+  if (subtitulo) ops.push(texto(MARGEN, MARGEN + 82, subtitulo, { tam: 22, color: paleta.tenue, maxAncho: ancho - 2 * MARGEN }));
+  ops.push(linea(MARGEN, MARGEN + ALTO_CABECERA - 30, ancho - MARGEN, MARGEN + ALTO_CABECERA - 30, { color: paleta.borde, grosor: 2 }));
+}
+
+/* La rejilla de horas y lo que va debajo (sin hora, días libres, lo que no hay ese día). */
+function rejillaDeHoras(ops, { x, y, ancho, alto, rango, paleta }) {
+  const porMin = alto / (rango.hasta - rango.desde);
+  for (let m = rango.desde; m <= rango.hasta; m += 60) {
+    const yy = Math.round(y + (m - rango.desde) * porMin);
+    ops.push(linea(x + ANCHO_HORAS - 8, yy, x + ancho, yy, { color: paleta.linea, grosor: 2 }));
+    ops.push(texto(x + ANCHO_HORAS - 16, yy + 7, aHora(m), { tam: 18, color: paleta.tenue, alinear: 'right' }));
+  }
+  return porMin;
+}
+
+function cajaDe(ev, { x, y, ancho, porMin, rango }) {
+  const a = minutos(ev.inicio);
+  const b0 = minutos(ev.fin);
+  const b = b0 !== null && b0 > a ? b0 : a + 15;
+  const carriles = Math.max(1, ev.carriles || 1);
+  const anchoCarril = ancho / carriles;
+  return {
+    x: Math.round(x + (ev.carril || 0) * anchoCarril + 2),
+    y: Math.round(y + (Math.max(a, rango.desde) - rango.desde) * porMin + 2),
+    ancho: Math.round(anchoCarril - 4),
+    alto: Math.max(22, Math.round((Math.min(b, rango.hasta) - Math.max(a, rango.desde)) * porMin - 4)),
+  };
+}
+
+function subtituloDe(nombres, horarioId) {
+  if (!nombres.length) return 'Sin horarios activos este día';
+  return horarioId ? `Horario: ${nombres[0]}` : `${nombres.length === 1 ? 'Horario' : 'Horarios'}: ${nombres.join(' · ')}`;
+}
+
+/**
+ * El plan de dibujo de un día: `{ ancho, alto, fondo, ops, resumen }` o `null` si la fecha no existe.
+ * `ops` son rectángulos, líneas y textos (con `maxAncho`: quien pinta recorta con «…»). `resumen` dice qué entró, para
+ * comprobarlo: `{ actividades: [titulo…], sinHora, coinciden, horarios }`.
+ */
+export function planDelDia(estado, fecha, { asignaturas = [], hoy, horarioId = null, acento = '' } = {}) {
+  if (!diaQueExiste(fecha) || !diaQueExiste(hoy)) return null;
+  const e = estadoParaExportar(estado, horarioId);
+  const l = lineaDeTiempoDelDia(e, fecha, { asignaturas, hoy });
+  if (!l) return null;
+  const paleta = paletaDeExportar();
+  const { ancho, alto } = LIENZO.dia;
+  const ops = [];
+  const nombreDe = new Map(normalizarHorarioTop(e).horarios.map((h) => [h.id, h.nombre]));
+  const nombres = l.horariosDelDia.map((id) => nombreDe.get(id) || '').filter(Boolean);
+  cabecera(ops, { ancho, titulo: l.titulo.texto, subtitulo: subtituloDe(nombres, horarioId), paleta });
+
+  const pie = [];
+  if (l.diasLibres.length) pie.push(`Día libre: ${l.diasLibres.join(', ')}`);
+  if (l.sinHora.length) pie.push(`Sin hora: ${l.sinHora.map((ev) => ev.titulo).join(', ')}`);
+  if (l.cancelados.length) pie.push(`No hay este día: ${l.cancelados.map((ev) => ev.titulo).join(', ')}`);
+  const altoPie = pie.length * 34 + (pie.length ? 20 : 0);
+
+  const zona = { x: MARGEN, y: MARGEN + ALTO_CABECERA, ancho: ancho - 2 * MARGEN, alto: alto - 2 * MARGEN - ALTO_CABECERA - altoPie };
+  if (!l.eventos.length) {
+    ops.push(texto(ancho / 2, zona.y + 120, l.horariosDelDia.length ? 'Sin actividades este día' : 'Sin horarios activos este día', { tam: 28, color: paleta.tenue, alinear: 'center' }));
+  } else {
+    const rango = rangoDeHoras(l.eventos);
+    const porMin = rejillaDeHoras(ops, { ...zona, rango, paleta });
+    const area = { x: zona.x + ANCHO_HORAS, y: zona.y, ancho: zona.ancho - ANCHO_HORAS, porMin, rango };
+    for (const ev of l.eventos) actividadEnCaja(ops, ev, cajaDe(ev, area), { acento, paleta, chapa: l.mostrarChapa ? 'nombre' : false, tamBase: 26 });
+  }
+  pie.forEach((t, i) => ops.push(texto(MARGEN, alto - MARGEN - (pie.length - 1 - i) * 34, t, { tam: 20, color: paleta.tenue, maxAncho: ancho - 2 * MARGEN })));
+
+  return {
+    ancho, alto, fondo: paleta.fondo, ops,
+    resumen: { actividades: l.eventos.map((ev) => ev.titulo), sinHora: l.sinHora.length, coinciden: l.eventos.filter((ev) => ev.coincide).length, horarios: nombres },
+  };
+}
+
+/** El plan de dibujo de una semana (lunes a domingo, en columnas, con la misma escala de horas). */
+export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId = null, acento = '' } = {}) {
+  if (!diaQueExiste(fecha) || !diaQueExiste(hoy)) return null;
+  const e = estadoParaExportar(estado, horarioId);
+  const s = semanaDeLaAgenda(e, fecha, { asignaturas, hoy });
+  if (!s) return null;
+  const paleta = paletaDeExportar();
+  const { ancho, alto } = LIENZO.semana;
+  const ops = [];
+  const nombreDe = new Map(normalizarHorarioTop(e).horarios.map((h) => [h.id, h.nombre]));
+  const nombres = [];
+  for (const d of s.dias) for (const id of d.linea.horariosDelDia) { const n = nombreDe.get(id); if (n && !nombres.includes(n)) nombres.push(n); }
+  /* Varios horarios: en una columna estrecha no cabe el nombre, así que cada actividad lleva las iniciales de su chapa y
+     el subtítulo dice de quién es cada una (la leyenda de la pantalla, `semanaDeLaAgenda`). */
+  const subtitulo = !nombres.length ? 'Sin horarios activos esta semana'
+    : s.mostrarChapa && s.leyenda.length ? `Horarios: ${s.leyenda.filter(Boolean).map((c) => `${c.nombre} (${c.iniciales})`).join(' · ')}`
+      : subtituloDe(nombres, horarioId);
+  cabecera(ops, { ancho, titulo: s.titulo, subtitulo, paleta });
+
+  const sinHora = s.dias.flatMap((d) => d.sinHora.map((ev) => `${d.corto} ${ev.titulo}`));
+  const pie = sinHora.length ? [`Sin hora: ${sinHora.join(', ')}`] : [];
+  const altoPie = pie.length ? 54 : 0;
+  const todos = s.dias.flatMap((d) => d.eventos);
+  const cabDias = 44;
+  const zona = { x: MARGEN, y: MARGEN + ALTO_CABECERA + cabDias, ancho: ancho - 2 * MARGEN, alto: alto - 2 * MARGEN - ALTO_CABECERA - cabDias - altoPie };
+  const rango = rangoDeHoras(todos);
+  const porMin = rejillaDeHoras(ops, { ...zona, rango, paleta });
+  const anchoDia = (zona.ancho - ANCHO_HORAS) / 7;
+  s.dias.forEach((d, i) => {
+    const x = zona.x + ANCHO_HORAS + i * anchoDia;
+    ops.push(texto(x + anchoDia / 2, zona.y - 14, `${d.corto} ${d.numero}`, { tam: 20, peso: 700, color: paleta.texto, alinear: 'center' }));
+    if (i > 0) ops.push(linea(x, zona.y, x, zona.y + zona.alto, { color: paleta.linea, grosor: 2 }));
+    if (d.diasLibres.length && !d.eventos.length) ops.push(texto(x + anchoDia / 2, zona.y + 40, 'Día libre', { tam: 18, color: paleta.tenue, alinear: 'center' }));
+    const area = { x: x + 2, y: zona.y, ancho: anchoDia - 4, porMin, rango };
+    for (const ev of d.eventos) actividadEnCaja(ops, ev, cajaDe(ev, area), { acento, paleta, chapa: s.mostrarChapa ? 'iniciales' : false, tamBase: 17 });
+  });
+  if (!todos.length) ops.push(texto(ancho / 2, zona.y + 120, nombres.length ? 'Sin actividades esta semana' : 'Sin horarios activos esta semana', { tam: 28, color: paleta.tenue, alinear: 'center' }));
+  pie.forEach((t) => ops.push(texto(MARGEN, alto - MARGEN, t, { tam: 18, color: paleta.tenue, maxAncho: ancho - 2 * MARGEN })));
+
+  return {
+    ancho, alto, fondo: paleta.fondo, ops,
+    resumen: { actividades: todos.map((ev) => ev.titulo), sinHora: sinHora.length, coinciden: todos.filter((ev) => ev.coincide).length, horarios: nombres },
+  };
+}
+
+/** Recorta un texto a lo que cabe, con «…» (usa `measureText` del contexto). */
+function recortar(ctx, t, maxAncho) {
+  if (!maxAncho || ctx.measureText(t).width <= maxAncho) return t;
+  let s = t;
+  while (s.length > 1 && ctx.measureText(`${s}…`).width > maxAncho) s = s.slice(0, -1);
+  return `${s}…`;
+}
+
+/** Pinta un plan en un contexto 2D (Canvas). Lo único de aquí que toca algo fuera: el lienzo que se le da. */
+export function pintarPlan(ctx, plan) {
+  ctx.save();
+  ctx.fillStyle = plan.fondo;
+  ctx.fillRect(0, 0, plan.ancho, plan.alto);
+  for (const op of plan.ops) {
+    if (op.t === 'rect') {
+      ctx.beginPath();
+      if (op.radio && typeof ctx.roundRect === 'function') ctx.roundRect(op.x, op.y, op.ancho, op.alto, op.radio);
+      else ctx.rect(op.x, op.y, op.ancho, op.alto);
+      if (op.relleno) { ctx.fillStyle = op.relleno; ctx.fill(); }
+      if (op.trazo) { ctx.setLineDash(op.discontinuo ? [8, 6] : []); ctx.lineWidth = op.grosor; ctx.strokeStyle = op.trazo; ctx.stroke(); ctx.setLineDash([]); }
+    } else if (op.t === 'linea') {
+      ctx.beginPath(); ctx.moveTo(op.x1, op.y1); ctx.lineTo(op.x2, op.y2);
+      ctx.lineWidth = op.grosor; ctx.strokeStyle = op.color; ctx.stroke();
+    } else if (op.t === 'texto') {
+      ctx.font = `${op.peso} ${op.tam}px ${op.fuente}`;
+      ctx.fillStyle = op.color; ctx.textAlign = op.alinear; ctx.textBaseline = op.base;
+      ctx.fillText(recortar(ctx, op.texto, op.maxAncho), op.x, op.y);
+    }
+  }
+  ctx.restore();
+}
+
+/* ── PDF mínimo: una página A4 con una imagen JPEG ───────────────────────── */
+
+/** A4 en puntos (1/72 de pulgada). */
+export const A4 = Object.freeze({ ancho: 595.28, alto: 841.89 });
+const MARGEN_PDF = 28.35; // 1 cm
+
+const bytesDe = (s) => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff; return b; };
+const num = (n) => (Math.round(n * 100) / 100).toString();
+
+/**
+ * Escribe un PDF de una página A4 (vertical u horizontal según la imagen) con la imagen JPEG centrada y con margen.
+ * `jpeg`: los bytes del JPEG (`Uint8Array`). Devuelve un `Uint8Array`. Lanza si no es un JPEG o las medidas no valen.
+ */
+export function escribirPdf(jpeg, { anchoPx, altoPx, titulo = 'Horario' } = {}) {
+  if (!(jpeg instanceof Uint8Array) || jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) throw new Error('No es una imagen JPEG.');
+  if (!(anchoPx > 0) || !(altoPx > 0)) throw new Error('La imagen no tiene medidas.');
+  const apaisado = anchoPx > altoPx;
+  const pw = apaisado ? A4.alto : A4.ancho;
+  const ph = apaisado ? A4.ancho : A4.alto;
+  const escala = Math.min((pw - 2 * MARGEN_PDF) / anchoPx, (ph - 2 * MARGEN_PDF) / altoPx);
+  const w = anchoPx * escala; const h = altoPx * escala;
+  const x = (pw - w) / 2; const y = (ph - h) / 2;
+  const contenido = `q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(y)} cm /Im1 Do Q`;
+  const tituloSeguro = String(titulo).replace(/[^\x20-\x7e]/g, '').replace(/[()\\]/g, '');
+
+  const partes = [];
+  const offsets = [];
+  let largo = 0;
+  const poner = (p) => { const b = typeof p === 'string' ? bytesDe(p) : p; partes.push(b); largo += b.length; };
+  poner('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+  const objeto = (n, cuerpo) => { offsets[n] = largo; poner(`${n} 0 obj\n`); cuerpo(); poner('\nendobj\n'); };
+  objeto(1, () => poner('<< /Type /Catalog /Pages 2 0 R >>'));
+  objeto(2, () => poner('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  objeto(3, () => poner(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(pw)} ${num(ph)}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>`));
+  objeto(4, () => {
+    poner(`<< /Type /XObject /Subtype /Image /Width ${anchoPx} /Height ${altoPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    poner(jpeg);
+    poner('\nendstream');
+  });
+  objeto(5, () => poner(`<< /Length ${contenido.length} >>\nstream\n${contenido}\nendstream`));
+  objeto(6, () => poner(`<< /Title (${tituloSeguro}) /Producer (JosStyle) >>`));
+  const inicioXref = largo;
+  let xref = 'xref\n0 7\n0000000000 65535 f \n';
+  for (let i = 1; i <= 6; i++) xref += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  poner(xref);
+  poner(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${inicioXref}\n%%EOF\n`);
+
+  const salida = new Uint8Array(largo);
+  let o = 0;
+  for (const p of partes) { salida.set(p, o); o += p.length; }
+  return salida;
+}
