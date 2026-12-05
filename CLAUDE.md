@@ -15,9 +15,10 @@ fe, calendario, estadísticas, predicciones y logros. La IA **analiza y sugiere,
 **El nombre oficial es JosStyle.** *JC Fitness*, *JC Lifestyle* y *JC STYLE* son históricos (`CHANGELOG.md`,
 `especificaciones/`): no se usan en código, documentación ni interfaz nuevos.
 
-**Estado (2026-12-04):** `main` en **v3.162.0** (Horarios: entregas A y A-bis, PR #6, publicado);
+**Estado (2026-12-05):** `main` en **v3.162.0** (Horarios: entregas A y A-bis, PR #6, publicado);
 `claude/horarios-rediseno` en **v3.164.3** (12 commits más, sin integrar ni publicar); `claude/horarios-fase3-compacto` en
-**v3.165.0** (la Fase 3 de Horarios, sin integrar ni publicar). Manda el `package.json` de la
+**v3.165.0** (la Fase 3 de Horarios, sin integrar ni publicar); `claude/horarios-fase4-constructor` en **v3.166.0** (la
+Fase 4, Constructor manual, sin integrar ni publicar). Manda el `package.json` de la
 rama en la que se trabaje. Vite + React 18 + Tailwind + Supabase + función serverless en Vercel que hace de proxy a
 Anthropic.
 
@@ -120,7 +121,8 @@ cuenta al cerrar. Solo se para lo que no se puede hacer sin él (SQL que ejecuta
 
 - **Fases (C-91):** las ocho de `docs/17` §13. 1 y 2, parciales; **3 terminada con limitaciones documentadas** (diseño en
   `docs/20`; implementación en `claude/horarios-fase3-compacto`, `26dfd1e`, auditoría con conclusión B, sin probar en el
-  iPhone ni publicada; R-1 a R-3 sin corregir); 4–8 sin empezar. **Una entrega técnica (A, A-bis, E1, E1-R, bloque 1, E2-0, B…) no completa
+  iPhone ni publicada; R-1 a R-3 sin corregir); **4 terminada con limitaciones documentadas** (`docs/21`, rama
+  `claude/horarios-fase4-constructor`, sin probar en el iPhone ni publicada); 5–8 sin empezar. **Una entrega técnica (A, A-bis, E1, E1-R, bloque 1, E2-0, B…) no completa
   ninguna fase funcional.** La Fase 3 no puede terminar dejando horarios que no se puedan rellenar (el editor actual sigue).
 - **En Horarios se sigue trabajando en manual** (C-91, `docs/17` §15) hasta que exista el sistema de trabajo autónomo, que
   es el requisito de entrada de la Fase 4: un paso por encargo y nada de encadenar fases ni bloques de Horarios; ni commit, push, merge, `main` ni despliegue sin su autorización expresa. Prevalece sobre

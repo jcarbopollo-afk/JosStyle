@@ -88,8 +88,8 @@ La entrega B no puede empezar: TP-4 y TP-12 abiertas, `versionMinima` sin fijar 
 | **F4-4** | Pantalla del editor del borrador (`src/views/BorradorHorarioView.jsx`), la hoja de actividad, copiar y vaciar días, Revisar y guardar, y su entrada desde Mis horarios | ✅ |
 | **F4-5** | Arrastrar una actividad (asa) y cambiar su duración (borde de abajo) en el borrador, con la hora nueva en directo y deshacer; los botones equivalentes siguen en la hoja (`horasTrasArrastre`, `useArrastrarEnVertical`) | ✅ |
 | **F4-6** | Lo que faltaba del editor: **franjas horarias** en el borrador (lista, editar, quitar, añadir, «Generar franjas» con su aviso, y crear rápido tocando una libre), **duplicar** una actividad y **«Vincular con…»** una asignatura de Estudios. Revisar y guardar ya estaba (F4-4) y «Crear un horario» ya abre el editor (DC-16) | ✅ Más el primer paso de «Crear a mano» (`docs/20` §8.2, DC-24): plantillas como botones y «Copiar uno de mis horarios». Sigue pendiente lo que espera decisiones (DC-23: el tipo, «Una plantilla tuya») |
-| **F4-7** | Exportación visual: este día o esta semana, en imagen (PNG) o PDF, de todos los activos o de uno, con vista previa y «Compartir o guardar» (`exportacionVisualHorario.js`, `exportarHorarioVisual.jsx`; DC-25 a DC-27) | ✅ (pendiente de `verificar.sh` completo y del iPhone) |
-| F4-8 | Recorrido de Chromium, `verificar.sh`, cierre documental | Pendiente |
+| **F4-7** | Exportación visual: este día o esta semana, en imagen (PNG) o PDF, de todos los activos o de uno, con vista previa y «Compartir o guardar» (`exportacionVisualHorario.js`, `exportarHorarioVisual.jsx`; DC-25 a DC-27) | ✅ `f1c6f83` (`verificar.sh` TODO CORRECTO; sin probar en el iPhone) |
+| **F4-8** | Recorrido de Chromium, `verificar.sh`, cierre documental (CHANGELOG, HANDOFF, `docs/02`, `docs/03`, `docs/04`, `docs/05`, v3.166.0, §10) | ✅ |
 
 ## 6. Decisiones pendientes de Josué
 
@@ -112,7 +112,8 @@ La entrega B no puede empezar: TP-4 y TP-12 abiertas, `versionMinima` sin fijar 
 - **«Una plantilla tuya»: cómo se guarda y dónde aparece.** `guardarComoPlantilla` (HT F4) existe sin pantalla; ofrecer
   la opción sin poder guardarlas sería un control decorativo (regla 8). Falta decidir desde dónde se guarda una plantilla
   propia (Mis horarios `⋯`, el editor…) y si se guarda con sus actividades.
-- **Exportar no depende de ninguna de las dos**: lee la agenda tal como está.
+- **Exportar no depende de ninguna de las dos**: lee la agenda tal como está. **Siguen abiertas al cerrar la Fase 4**
+  (2026-12-05): no se han resuelto ni inventado; las decide Josué.
 
 ## 7. Decisiones de construcción (criterios técnicos dentro de lo aprobado)
 
@@ -308,19 +309,61 @@ Se anota cada pasada: comprobaciones ejecutadas y superadas, omitidas, no ejecut
   probado: `navigator.share` real y la hoja de compartir en el iPhone, el aspecto del PDF en Archivos/Fotos, Supabase
   real.
 
+- **2026-12-05 · F4-8 (cierre de la Fase 4):** recorrido funcional en Chromium dentro de `verificar.sh` (todas las
+  secciones, con MH13 del editor del borrador y MH14 de exportar). Cierre documental: CHANGELOG, HANDOFF, `docs/02`
+  (línea HOR), `docs/03` (C-93 · cierre), `docs/04`, `docs/05` (Ω-H), `docs/claude/11_horarios.md`, `CLAUDE.md` (estado) y
+  `package.json` 3.165.0 → **3.166.0**. Sin cambios de código en este bloque. `verificar.sh` completo tras el cierre: **TODO
+  CORRECTO** (Chromium 5127, borrador 224, exportación 70, Motion F20 SEALED); **omitidas** las pruebas contra PostgREST
+  local (sin `HV_PGRST_URL`). No probado: el iPhone, Supabase real.
+
 ## 9. Estado de continuidad y próximo paso exacto
 
-- **Último punto hecho (2026-12-05):** F4-6 completa y subida (`1ab6175`, `89fe878`). F4-7 (exportar PNG/PDF, D-H7)
-  hecha y verificada (§8: `verificar.sh` completo TODO CORRECTO). **Sin commit**: solo en el
-  árbol de trabajo.
-- **Archivos sin commit:** `src/lib/exportacionVisualHorario.js` (nuevo), `src/components/exportarHorarioVisual.jsx`
-  (nuevo), `src/components/quickAdd.jsx` (`Hoja` exportada), `src/views/HorarioView.jsx` (botón «Exportar» en Día y
-  Semana), `scripts/test-exportacion-horario.mjs` (nuevo), `scripts/test-app-real.mjs` (MH14),
-  `scripts/test-vista-dia-horario.jsx` y `scripts/test-vista-semana-horario.jsx` (comprobación dada la vuelta),
-  `scripts/verificar.sh`, este documento.
-- **Siguiente:** con `verificar.sh` en verde, pedir a Josué la autorización del commit y push de F4-7; después F4-8
-  (cierre: recorrido, `verificar.sh`, CHANGELOG, HANDOFF, `docs/02`, `docs/04`, `docs/05`, versión).
-- **Decisiones:** las de §6 y §7 (hasta DC-27). Siguen abiertas, sin resolver y sin afectar a F4-7, las dos de diseño de
-  F4-6 (§6: cuándo preguntar el tipo al crear desde una plantilla; guardado y aparición de «Una plantilla tuya»).
-- **Riesgos y bloqueos:** bloque sin commit (se pierde si el contenedor se recicla); sin probar en el iPhone (compartir
-  real) ni contra Supabase real; PostgREST local omitido; `verificar.sh` completo tarda más de 30 min.
+- **Último punto hecho (2026-12-05):** F4-7 subida (`f1c6f83`). F4-8 (cierre de la Fase 4) hecho en documentación y
+  versión, con `verificar.sh` completo en verde, y subido con la autorización de Josué (commit del cierre, ver `git log`).
+- **Archivos del cierre:** `CHANGELOG.md`, `HANDOFF.md`, `CLAUDE.md`, `package.json`, `docs/02`, `docs/03`, `docs/04`,
+  `docs/05`, `docs/claude/11_horarios.md` y este documento.
+- **Siguiente:** la Fase 4 queda en manos de Josué (§10, «Lo que decide Josué»). Nada de la Fase 5 sin su encargo.
+- **Decisiones:** las de §6 y §7 (hasta DC-27). Abiertas para Josué, sin resolver: las dos cuestiones de diseño de F4-6
+  (§6).
+- **Riesgos y bloqueos:** sin probar en el iPhone ni contra Supabase real; PostgREST local omitido; la rama no está
+  integrada ni publicada (integrar exige antes la instalación en producción, C-90).
+
+## 10. Informe final de la Fase 4 (2026-12-05)
+
+**Estado: 🗂 terminada con limitaciones documentadas.** Rama `claude/horarios-fase4-constructor`, v3.166.0, sin integrar
+en `main` (v3.162.0) ni publicar. Commits: `ba0ccf2` (F4-0 a F4-4), `a4577dc` (F4-5), `1ab6175` y `89fe878` (F4-6),
+`f1c6f83` (F4-7) y el del cierre (F4-8).
+
+**Hecho, frente al alcance de §2:**
+
+| # | Alcance (§2) | Estado |
+|---|---|---|
+| 1 | Editor del borrador | ✅ F4-4 (en memoria, C-93 A) |
+| 2 | Edición avanzada de actividades | ✅ F4-4 y F4-6 («Vincular con…»); sin categoría (entrega B) |
+| 3 | Arrastrar y redimensionar, con botones equivalentes | ✅ F4-5 |
+| 4 | Duplicar actividades | ✅ F4-6 |
+| 5 | Copiar y vaciar días | ✅ F4-4 |
+| 6 | Deshacer y rehacer en el borrador | ✅ F4-1 y F4-4 |
+| 7 | Revisar y guardar (palabras, validación, N-1, versión `confirmacion`) | ✅ F4-1, F4-3 y F4-4 |
+| 8 | Crear a mano abre el editor | ✅ F4-6 (DC-16, DC-24: plantillas y «Copiar uno de mis horarios») |
+| 9 | Exportación visual | ✅ F4-7 (PNG y PDF A4, día o semana, todos o uno) |
+
+**Reglas mantenidas:** N-1 en toda escritura y sin «Ponerlo igualmente»; los horarios nuevos y las copias nacen
+desactivados; la agenda no cambia hasta confirmar; versión `confirmacion` antes de escribir; `horarioTop` solo por su
+escritor protegido (DEP-35); nada pendiente guardado en el aparato (C-84); ni `forzar` desde pantallas (solo dentro del
+borrador, DC-1); Motion SEALED (ningún movimiento propio); sin controles decorativos (regla 8).
+
+**Verificación:** cada bloque con sus pruebas propias y su sección de Chromium (§8); `verificar.sh` completo en verde en
+cada bloque y en el cierre. **Omitido:** PostgREST local (sin `HV_PGRST_URL`). **No probado en aparatos reales (R1):** el
+iPhone (arrastrar con el dedo, el borde de duración de 8 px, la hoja de compartir, el PDF en Archivos/Fotos), Safari,
+Supabase real y la sincronización entre aparatos.
+
+**Limitaciones (no se dan por buenas):**
+- Lo del modelo v2 espera a la entrega B, que C-92 deja sin poder empezar: borrador persistente con autoguardado («se
+  conservan al salir»), «este día y los siguientes», vigencia por actividad, categorías y `diasOcultos`.
+- Dos cuestiones de diseño de F4-6 abiertas (§6).
+- R-1 a R-3 (fechas) siguen sin corregir (encargo aparte, desde la Fase 3).
+- Anotado sin decidir (no bloquea): la regla de AS F1 al crear una actividad con el nombre de una asignatura (DC-21).
+
+**Lo que decide Josué:** revisar la Fase 4 en el iPhone; las dos cuestiones de F4-6; R-1 a R-3; la instalación en
+producción (`supabase/horarios-instalacion.sql`) y la integración en `main`; y cuándo empezar la Fase 5 (importación).

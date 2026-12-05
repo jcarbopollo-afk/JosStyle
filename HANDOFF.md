@@ -2,6 +2,17 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-05 — 🗂 Horarios · Fase 4 (Constructor manual) terminada con limitaciones documentadas,
+> v3.166.0; rama `claude/horarios-fase4-constructor`, sin integrar en `main` ni publicar):** el editor del borrador (en
+> memoria, decisión A), la hoja de actividad con «Vincular con…», arrastrar y cambiar la duración, duplicar, copiar y vaciar
+> días, franjas, deshacer y rehacer, «Revisar y guardar» con N-1 y versión `confirmacion`, «Crear a mano» con plantillas y
+> «Copiar uno de mis horarios», y exportar día o semana en PNG o PDF. Subida bloque a bloque con autorización de Josué
+> (`ba0ccf2` … `f1c6f83` y el cierre); `verificar.sh` TODO CORRECTO. **Limitaciones:** lo del modelo v2 espera a la entrega
+> B; dos cuestiones de diseño de F4-6 abiertas (`docs/21` §6); R-1 a R-3 sin corregir. **Sin probar:** iPhone, Safari,
+> Supabase real, PostgREST. **Siguiente, lo decide Josué:** revisar en el iPhone; las dos cuestiones de F4-6; la
+> instalación en producción y la integración en `main`; o la Fase 5. Detalle en el CHANGELOG, `docs/21` (informe final,
+> §10) y `docs/03` C-93 · cierre.
+>
 > **📅 ACTUALIZACIÓN (2026-12-04 — 🗂 Horarios · Fase 3 terminada con limitaciones documentadas, v3.165.0; rama
 > `claude/horarios-fase3-compacto`, sin integrar en `main` ni publicar):** la Fase 3 (Mis horarios, la agenda conjunta, la
 > gestión de cada horario y sus versiones) está hecha en código, auditada (**conclusión B**) y subida (`26dfd1e`, con la

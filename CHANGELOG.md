@@ -1,5 +1,44 @@
 # CHANGELOG.md
 
+## 2026-12-05 — 🗂 Horarios · Fase 4 (Constructor manual) terminada con limitaciones documentadas (v3.166.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Cierre de la Fase 4 del rediseño de Horarios (`docs/17` §13; seguimiento completo en
+> `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`). Trabajada con el sistema de trabajo autónomo (C-91, C-93) y subida bloque a
+> bloque con la autorización expresa de Josué: `ba0ccf2` (F4-0 a F4-4), `a4577dc` (F4-5), `1ab6175` y `89fe878` (F4-6),
+> `f1c6f83` (F4-7) y este cierre (F4-8). **Sin integrar en `main` ni publicar**: `main` sigue en v3.162.0.
+
+### ✅ Qué trae la Fase 4
+- **El editor del borrador** (`src/views/BorradorHorarioView.jsx` sobre el motor puro `src/lib/borradorHorario.js`): la
+  agenda de ese horario con cada actividad tocable, la franja «Borrador · …», y **nada cambia hasta «Revisar y guardar»**.
+  El borrador **vive en memoria** (decisión A de Josué, C-93): al salir con cambios se avisa antes.
+- **La hoja de actividad**: nombre con sugerencias, días, horas, «Solo este día» o «Todos los días», `▸ Más opciones`
+  (color, aula, profesor, material, notas, «Cada dos semanas») y **«Vincular con…»** una asignatura de Estudios.
+- **Arrastrar** una actividad por su asa y **cambiar su duración** por el borde, con la hora en directo y botones
+  equivalentes en la hoja; **duplicar** actividades; **copiar y vaciar días**; **franjas horarias** (lista, editar, quitar,
+  añadir, «Generar franjas» con aviso de huérfanas, crear tocando una libre); **deshacer y rehacer** dentro del borrador.
+- **Revisar y guardar**: lo que cambia en palabras, validación (horas imposibles, «cambió mientras»), 🛡 **N-1** sobre la
+  agenda entera y una **versión automática `confirmacion`** antes de escribir por el escritor protegido (DEP-35).
+- **Crear a mano** abre el editor: el formulario de siempre con las **plantillas como botones** y **«Copiar uno de mis
+  horarios»** (la copia nace desactivada, con ids nuevos y sin excepciones).
+- **Exportar** este día o esta semana, en **imagen (PNG) o PDF (A4)**, de todos los activos o de uno, con vista previa y
+  «Compartir o guardar» (`navigator.share` con archivos, o descarga). Sin dependencias nuevas; no escribe nada.
+
+### ⚠️ Limitaciones documentadas (no se dan por buenas)
+- **Esperan a la entrega B** (modelo v2, que C-92 deja sin poder empezar): el borrador persistente con autoguardado,
+  «este día y los siguientes», la vigencia por actividad, las categorías y `diasOcultos`. No se ofrecen en pantalla.
+- **Dos cuestiones de diseño abiertas de F4-6** (`docs/21` §6), sin resolver: cuándo se pregunta el tipo al crear desde
+  una plantilla, y cómo se guarda y dónde aparece «Una plantilla tuya».
+- **R-1 a R-3** (fechas) siguen sin corregir, como en la Fase 3.
+- **Sin probar:** el iPhone (el gesto con el dedo, la hoja de compartir real, el PDF en Archivos/Fotos), Safari, Supabase
+  real con esta rama y las pruebas contra PostgREST local (omitidas sin `HV_PGRST_URL`).
+- **Para publicar:** la instalación en producción (`supabase/horarios-instalacion.sql`, la ejecuta Josué) y la autorización
+  de integrar en `main`, como en la Fase 3.
+
+**Verificación:** `bash scripts/verificar.sh` — TODO CORRECTO (2026-12-05, sobre `f1c6f83`): Chromium 5127 (con las
+secciones MH13 del editor y MH14 de exportar), borrador 224, exportación 70, gestión 235, Motion F20 SEALED 100/100,
+PostgREST omitido. Tras este cierre (solo documentación y la versión), vuelto a pasar el 2026-12-05: TODO CORRECTO
+(Chromium 5127, Motion SEALED, PostgREST omitido).
+
 ## 2026-12-04 — 🗂 Horarios · Fase 3 terminada con limitaciones documentadas (v3.165.0; rama `claude/horarios-fase3-compacto`, sin integrar ni publicar)
 
 > Cierre documental de la Fase 3 del rediseño de Horarios (`docs/17` §13: «Horario · Mis horarios · vista semanal ·

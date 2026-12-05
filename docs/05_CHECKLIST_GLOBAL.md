@@ -1036,3 +1036,19 @@ que manda sobre todas las que vengan — **no se pregunta, se anota y se sigue**
 **Después de los ciclos (lo que va pidiendo Josué):**
 
 - [x] **Notas: editar una nota** (v3.151.0, 2026-10-17): «Editar» en la ficha, el formulario de la nota rápida con lo que tenía, «Guardar cambios» y «Cancelar»; la misma nota (mismo id y fecha) con `actualizado`; guardar sin cambios no escribe y vaciarla no se guarda. Cierra la C-27. Y Ajustes → Integraciones ya no pide registrar JosStyle en Google y Microsoft: lo aplazó él (DEP-29).
+
+## Ω-H. HORARIOS — REDISEÑO EN 8 FASES (`docs/17` §13)
+
+> Detalle y fuentes: `docs/claude/11_horarios.md`; la Fase 4, bloque a bloque, en `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`.
+> Ramas sin integrar ni publicar: `claude/horarios-fase3-compacto` (v3.165.0) y `claude/horarios-fase4-constructor` (v3.166.0).
+
+- [x] **Fase 3 — Horario · Mis horarios · vista semanal · gestión** (v3.165.0, 2026-12-04): terminada con limitaciones
+      documentadas (conclusión B; R-1 a R-3 sin corregir; sin probar en el iPhone).
+- [x] **Fase 4 — Constructor manual** (v3.166.0, 2026-12-05): terminada con limitaciones documentadas (`docs/21` §10).
+  - [x] F4-0 alcance y dependencias · [x] F4-1 motor del borrador · [x] F4-2 decisión A, en memoria (C-93)
+  - [x] F4-3 confirmación protegida con versión `confirmacion` y N-1 · [x] F4-4 editor y hoja de actividad
+  - [x] F4-5 arrastrar y cambiar la duración · [x] F4-6 franjas, duplicar, «Vincular con…», plantillas y «Copiar uno de mis horarios»
+  - [x] F4-7 exportar día o semana en PNG o PDF · [x] F4-8 cierre (recorrido, `verificar.sh`, documentación, versión)
+  - [ ] Revisión en el iPhone (Josué) · [ ] dos cuestiones de diseño de F4-6 (`docs/21` §6, Josué)
+  - [ ] Lo que espera a la entrega B: borrador persistente, «este día y los siguientes», vigencia por actividad, categorías, `diasOcultos`
+- [ ] Fases 5 a 8 (importación, Asistente, integraciones y sincronización, verificación y lanzamiento): sin empezar.

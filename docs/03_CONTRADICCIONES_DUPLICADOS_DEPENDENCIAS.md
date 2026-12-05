@@ -2459,3 +2459,13 @@ recomendación en `docs/21` §6. Lo que depende del modelo v2 no se ofrece en la
 cambios sin guardar se avisa antes. Sin SQL ni claves nuevas. La persistencia llegará con la entrega B sin rehacer el
 motor. La hoja ofrece solo «Solo este día» y «Todos los días»; «este día y los siguientes», la vigencia por actividad,
 las categorías y `diasOcultos` esperan a la entrega B. C-93 queda ✅ decidida.
+
+#### C-93 · cierre de la Fase 4 — 🗂 TERMINADA CON LIMITACIONES DOCUMENTADAS (2026-12-05) · sin integrar ni publicar
+
+La Fase 4 (Constructor manual) queda hecha en código en `claude/horarios-fase4-constructor` (v3.166.0), con todo el
+alcance de `docs/21` §2 que no depende del modelo v2, y `verificar.sh` en verde. **Limitaciones que no se dan por
+buenas:** lo del modelo v2 espera a la entrega B (borrador persistente, «este día y los siguientes», vigencia por
+actividad, categorías, `diasOcultos`); dos cuestiones de diseño de F4-6 siguen abiertas para Josué (`docs/21` §6: cuándo
+preguntar el tipo con una plantilla; «Una plantilla tuya»); R-1 a R-3 sin corregir; sin probar en el iPhone, Safari,
+Supabase real ni PostgREST. Integrar en `main` exige antes la instalación en producción (C-90) y su autorización. Informe
+final: `docs/21` §10.
