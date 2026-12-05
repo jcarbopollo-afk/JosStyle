@@ -1,5 +1,36 @@
 # CHANGELOG.md
 
+## 2026-12-05 — 🗂 Horarios · Fase 5 (Importación) cerrada en código (v3.167.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Cierre técnico de la Fase 5 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/22_HORARIOS_IMPORTACION.md`),
+> con las decisiones D-I1 a D-I5 de Josué (`docs/03` C-95). Commit y push autorizados por Josué solo a esta rama, sobre C-1
+> (`0a1e854`). **Sin probar en el iPhone. Sin integrar en `main` ni publicar.**
+
+### ✅ Qué trae
+- **«Importar un horario»** en Mis horarios: primero se elige **en qué horario** (D-I2) y se abre su borrador en la
+  importación; también desde el editor del borrador.
+- **De dónde:** una foto o un PDF (`SelectorDeArchivos`), o pegar una tabla o un texto. La foto se lee **en el móvil** con
+  `tesseract.js` 7.0.0 y el español, servidos por la propia app en `/ocr/` (D-I1): ni la imagen ni ninguna petición salen
+  fuera. Un PDF con texto se lee con pdf.js sin cargar el OCR; uno escaneado, con el OCR.
+- **Revisión por grupos**, cada fila con su motivo: «Coinciden entre sí» (D-I5: ninguna entra hasta decidir), «Por
+  revisar», «No se pueden añadir» (N-1, C-94), «Repetidas» (D-I4), «Listas para añadir» y «No se importan». «Corregir»,
+  «Está bien», «No importar» y «Volver a incluir».
+- **«Añadir N al borrador»**: solo las listas, en **un** paso («Deshacer» lo quita entero); lo demás se conserva en memoria
+  (D-I3, «Importar (N sin añadir)»). **Nada se guarda** hasta «Revisar y guardar», por el escritor protegido.
+- El motor de conflictos (`comprobarCambio`) no se toca; `aplicarImportacion` sigue sin usarse en ninguna pantalla.
+
+### 🧪 Pruebas
+- `test-importacion-horario`: 180/180, con PDF de verdad leídos con pdf.js (válidos, de dos páginas, sin días, en blanco,
+  malformados, vacíos y cortados). Mutaciones detectadas.
+- Recorrido en Chromium (MH15): texto pegado con todos los casos, resolver, añadir, Deshacer/Rehacer, guardar por el
+  escritor protegido, dos fotos leídas con el OCR real, un PDF con texto, uno escaneado, uno malformado y uno en blanco;
+  ninguna petición fuera de la app; nada escrito al leer o revisar. `verificar.sh` en verde.
+
+### ⚠️ Limitaciones (`docs/22` §8)
+- **Nada probado en un iPhone**: tiempo, memoria de Safari, núcleo SIMD, HEIC, cámara. Fotos y PDF de prueba generados,
+  no reales. ≈ 10 MB más en el despliegue; cada aparato baja ≈ 6 MB solo al importar.
+- A qué Supabase apunta la Preview sigue sin comprobar (`docs/21` §11.6).
+
 ## 2026-12-05 — 🛡 Horarios · C-1: el protocolo protegido se comprueba al cargar (v3.166.1; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
 
 > Corrección autorizada por Josué tras la auditoría de la Preview (`docs/21` §11 y §12). Commit y push autorizados solo a

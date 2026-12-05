@@ -17,7 +17,7 @@
    para ellos. Los cambios de un solo día siguen en la agenda, que es donde hay una fecha.
    =========================================================================== */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check, GripVertical, Clock } from 'lucide-react';
+import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check, GripVertical, Clock, FileUp } from 'lucide-react';
 import { useArrastrarEnVertical } from '../components/gestosMotion';
 import { COLORS } from '../tokens';
 import { hexToRgba, addDays } from '../lib/helpers';
@@ -32,6 +32,7 @@ import {
   franjasDelBorrador, anadirFranjaEnBorrador, editarFranjaEnBorrador, quitarFranjaEnBorrador, generarFranjasEnBorrador,
   franjasLibresDelDia,
 } from '../lib/borradorHorario';
+import ImportarHorarioView from './ImportarHorarioView';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -599,9 +600,11 @@ function Revisar({ nombre, plan, base, sustituir, accent, guardando, aviso, onGu
  * @param {function} onVolver     () => void: salir (ya preguntado si había cambios).
  * @param {function} onGuardado   ({ texto, resultado }) => void: tras guardar (o quedar pendiente).
  * @param {object}   avisoAlAbrir Opcional: lo que se acaba de hacer al abrirlo («Se ha creado «X», desactivado»).
+ * @param {boolean}  importarAlAbrir Fase 5 · D-I2: se abre directamente en «Importar un horario» (el destino es este).
  */
 export default function BorradorHorarioView({
   horarioId, horarioTop, historial, leerEstado, guardar, hoy, asignaturas = [], accent, onVolver, onGuardado, avisoAlAbrir = null,
+  importarAlAbrir = false,
 }) {
   const [apertura] = useState(() => abrirBorrador(horarioTop, horarioId, { hoy }));
   const [borrador, setBorrador] = useState(apertura.ok ? apertura.borrador : null);
@@ -613,6 +616,10 @@ export default function BorradorHorarioView({
   const [aviso, setAviso] = useState(avisoAlAbrir && avisoAlAbrir.texto ? { tipo: 'hecho', texto: avisoAlAbrir.texto } : null);
   const [guardando, setGuardando] = useState(false);
   const [franjasAbiertas, setFranjasAbiertas] = useState(false);
+  /* Fase 5 — importar en ESTE horario (D-I2). La importación preparada vive aquí, en memoria (D-I3): lo que no se
+     añadió se conserva para corregirlo mientras el editor siga abierto. */
+  const [importando, setImportando] = useState(Boolean(importarAlAbrir));
+  const [importacion, setImportacion] = useState(null);
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
 
@@ -683,6 +690,20 @@ export default function BorradorHorarioView({
     setHoja(null);
     return r;
   };
+
+  /* ── Importar (Fase 5) ── */
+  if (importando) {
+    return (
+      <ImportarHorarioView destino={horario.nombre || 'Horario'} borrador={borrador} leerEstado={leerEstado} hoy={hoy}
+        asignaturas={asignaturas} accent={accent} preparada={importacion}
+        onSalir={(p) => { setImportacion(p && p.filas && p.filas.length ? p : null); setImportando(false); }}
+        onIncorporar={({ borrador: b, preparada, incorporadas }) => {
+          setBorrador(b); setImportacion(preparada); setImportando(false);
+          const n = incorporadas.length;
+          setAviso({ tipo: 'hecho', texto: `${n === 1 ? 'Añadida 1 actividad' : `Añadidas ${n} actividades`} al borrador. «Deshacer» ${n === 1 ? 'la quita' : 'las quita todas'}.${preparada ? ' Lo que falta sigue en «Importar».' : ''}` });
+        }} />
+    );
+  }
 
   /* ── Revisar ── */
   if (revisando) {
@@ -803,6 +824,10 @@ export default function BorradorHorarioView({
               <Clock size={13} aria-hidden="true" /> {franjas.length ? `Franjas horarias (${franjas.length})` : 'Franjas horarias'}
             </button>
           )}
+          <button type="button" onClick={() => { setMenuDia(null); setFranjasAbiertas(false); setImportando(true); }} data-borrador-importar=""
+            className="inline-flex items-center gap-1 text-xs font-semibold toque-44 ml-4" style={{ color: accent }}>
+            <FileUp size={13} aria-hidden="true" /> {importacion ? `Importar (${importacion.filas.length} sin añadir)` : 'Importar un horario'}
+          </button>
           <div className="space-y-4">
             {semana.dias.map((d) => (
               <DiaDelBorrador key={d.clave} dia={d} accent={accent} menuAbierto={menuDia === d.clave}

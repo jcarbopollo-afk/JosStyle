@@ -2285,6 +2285,15 @@ else
   fallo "Falla el borrador del constructor manual (Horarios F4)"; grep '✗' /tmp/jc_borrador_horario.log
 fi
 
+# Horarios F5 · I-1 a I-3 · el motor puro de la importación (`docs/22`): horas, días, texto pegado y cajas de palabras a
+# filas con sus dudas, y las filas al borrador con N-1 fila a fila (C-94: entran las válidas, se rechazan solo las que
+# coinciden; nunca el archivo entero). Sin OCR ni pantalla todavía.
+if node --import ./scripts/resolver-vite.mjs scripts/test-importacion-horario.mjs >/tmp/jc_importacion_horario.log 2>&1; then
+  ok "Importación de horarios, motor, duplicados, coincidencias y escala (Horarios F5 · I-1 a I-4) — $(grep -c '✓' /tmp/jc_importacion_horario.log) comprobaciones"
+else
+  fallo "Falla el motor de la importación de horarios (Horarios F5)"; grep '✗' /tmp/jc_importacion_horario.log
+fi
+
 # Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
 # de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
 if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then

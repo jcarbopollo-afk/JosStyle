@@ -2,6 +2,15 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-05 — 🗂 Horarios · Fase 5 (Importación) cerrada en código, v3.167.0; rama
+> `claude/horarios-fase4-constructor`, sin integrar en `main` ni publicar):** C-1 (`0a1e854`, v3.166.1) y la Fase 5
+> subidas con autorización de Josué. «Importar un horario»: destino primero (D-I2), foto o PDF leídos en el móvil con
+> `tesseract.js` servido por la app (D-I1), o texto pegado; revisión por grupos con duplicados (D-I4) y coincidencias entre
+> filas sin elegir por él (D-I5); «Añadir N al borrador» en un paso; lo demás en memoria (D-I3); nada se guarda hasta
+> «Revisar y guardar». `verificar.sh` TODO CORRECTO. **Sin probar:** iPhone, Safari, fotos y PDF reales, Supabase real; a
+> qué Supabase apunta la Preview, sin comprobar. **Siguiente:** parar; Josué prueba la Preview en el iPhone sin guardar
+> datos reales. Detalle en el CHANGELOG, `docs/22` (§7 y §8) y `docs/03` C-95.
+>
 > **📅 ACTUALIZACIÓN (2026-12-05 — 🗂 Horarios · Fase 4 (Constructor manual) terminada con limitaciones documentadas,
 > v3.166.0; rama `claude/horarios-fase4-constructor`, sin integrar en `main` ni publicar):** el editor del borrador (en
 > memoria, decisión A), la hoja de actividad con «Vincular con…», arrastrar y cambiar la duración, duplicar, copiar y vaciar

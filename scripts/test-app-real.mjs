@@ -21781,6 +21781,259 @@ errores.splice(erroresAntes_mh14);
 await page.reload({ waitUntil: 'networkidle' });
 for (const [k, v] of Object.entries(deAntes_mh14)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   🗂 Horarios F5 — importar un horario (`docs/22`, D-I1 a D-I5 de Josué, 2026-12-05)
+   ═══════════════════════════════════════════════════════════════════════════
+   · D-I2: «Importar un horario» de Mis horarios pregunta primero EN QUÉ horario y abre su borrador en la importación;
+   · pegar una tabla: lo válido, «Listas para añadir»; lo que ya está en el horario, «Repetidas» (D-I4); dos filas que se
+     pisan entre sí, «Coinciden entre sí» y NINGUNA entra hasta decidir (D-I5); la que coincide con otro horario activo,
+     «No se pueden añadir» con su motivo (N-1, C-94); una hora que no se lee, a corregir;
+   · resolver (corregir, «No importar») y «Añadir N al borrador»: UN paso (Deshacer lo quita entero), lo que falta sigue
+     en «Importar»; 🚨 nada se escribe hasta «Guardar en mi horario», que llega por el escritor protegido;
+   · D-I1: una foto leída DE VERDAD con el OCR en el navegador, con sus archivos servidos por la app (`/ocr/`), y 🚨 ni
+     una petición fuera de la app mientras lee;
+   · ni un error en la consola. ⚠️ Sufijo `_mh15`. Deja `almacen` como estaba. */
+console.log('\n── Horarios F5 · importar un horario (texto pegado y foto) ──');
+const deAntes_mh15 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh15 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh15-i', 'Instituto MH15', { tipo: 'otro' }), hor_mh4('mh15-c', 'Conservatorio MH15', { tipo: 'otro' })],
+  actividades: [],
+  bloques: [
+    { id: 'm15', horarioId: 'mh15-i', columnaId: 'mh15-i-c1', inicio: '10:00', fin: '11:00', titulo: 'Mates MH15' },
+    { id: 'p15', horarioId: 'mh15-c', columnaId: 'mh15-c-c1', inicio: '12:00', fin: '13:00', titulo: 'Piano MH15' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const foto_mh15 = () => JSON.stringify(almacen.horarioTop);
+const filas_mh15 = () => page.evaluate(() => [...document.querySelectorAll('[data-importar-fila]')].map((e) => ({
+  nombre: e.querySelector('p').innerText.trim(), estado: e.getAttribute('data-importar-estado'), motivo: e.getAttribute('data-importar-motivo'),
+  grupo: e.closest('[data-importar-grupo]')?.getAttribute('data-importar-grupo') || '', texto: e.innerText,
+})));
+const fila_mh15 = async (nombre) => (await filas_mh15()).find((f) => f.nombre === nombre) || null;
+const enFila_mh15 = (nombre, sel) => page.evaluate(([n, s]) => {
+  const f = [...document.querySelectorAll('[data-importar-fila]')].find((e) => e.querySelector('p').innerText.trim() === n);
+  const b = f && f.querySelector(s); if (!b) return false; b.click(); return true;
+}, [nombre, sel]);
+const botonAnadir_mh15 = () => page.evaluate(() => { const b = document.querySelector('[data-importar-anadir] button'); return b ? { texto: (b.querySelector('[data-capa-boton="texto"]') || b).textContent.trim(), apagado: b.disabled } : null; });
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'MH15 — Mis horarios, con dos activos');
+await page.waitForTimeout(600);
+const guardado0_mh15 = foto_mh15();
+const intentos0_mh15 = intentosProtegidos.length;
+
+/* 1 · D-I2: primero, el destino. */
+ok(await pulsar('Importar un horario'), 'MH15 — «Importar un horario»');
+ok(/¿En qué horario quieres importar\?/.test(await esperarTexto(/En qué horario/)), 'MH15 — pregunta primero en qué horario (D-I2)');
+ok(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[data-mis-horarios-destino-opcion]')].map((b) => b.getAttribute('data-mis-horarios-destino-opcion'))))
+  === JSON.stringify(['mh15-i', 'mh15-c']), 'MH15 — …entre los horarios que se pueden editar');
+await page.click('[data-mis-horarios-destino-opcion="mh15-i"]');
+const pant_mh15 = await esperarTexto(/Importar un horario/);
+ok(/Se añade al borrador de «Instituto MH15»/.test(pant_mh15) && /Tu agenda no cambia hasta que lo guardes/.test(pant_mh15), 'MH15 — la pantalla dice el destino y que la agenda no cambia');
+ok(/Desde una foto o un PDF/.test(pant_mh15) && /Se lee en tu móvil: no se envía a ningún sitio/.test(pant_mh15) && /Pegar una tabla o un texto/.test(pant_mh15), 'MH15 — foto o PDF (se lee en el móvil) y pegar texto');
+
+/* 2 · Pegar una tabla con todos los casos. */
+ok(await pulsar('Pegar una tabla o un texto'), 'MH15 — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', [
+  'Hora\tLunes\tMartes\tMiércoles',
+  '8:00-9:00\tLengua MH15\tInglés MH15\t',
+  '9:00-10:00\t\tFrancés MH15\tHistoria MH15',
+  '10:00-11:00\tMates MH15\t\t',
+  '12:00-13:00\tDibujo MH15\t\t',
+  '8:30-9:00\t\tAlemán MH15\t',
+  'por la tarde\t\t\tTaller MH15',
+].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH15 — «Leer el texto»');
+await esperarTexto(/Listas para añadir/);
+{
+  const f = await filas_mh15();
+  const g = (n) => (f.find((x) => x.nombre === n) || {}).grupo;
+  ok(['Lengua MH15', 'Francés MH15', 'Historia MH15'].every((n) => g(n) === 'listas'), `MH15 — Lengua, Francés e Historia: listas (${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+  ok(g('Mates MH15') === 'duplicadas' && /Ya está en tu horario/.test((f.find((x) => x.nombre === 'Mates MH15') || {}).texto), '🚨 MH15 — Mates, que ya está: «Repetidas», con su motivo (D-I4)');
+  ok(g('Inglés MH15') === 'interna' && g('Alemán MH15') === 'interna', '🚨 MH15 — Inglés y Alemán se pisan entre sí: «Coinciden entre sí», ninguna lista (D-I5)');
+  ok(/Se pisa con: Alemán MH15/.test((f.find((x) => x.nombre === 'Inglés MH15') || {}).texto), 'MH15 — …y cada una dice con cuál');
+  ok(g('Dibujo MH15') === 'no' && /Coincidiría con otra actividad de tu horario/.test((f.find((x) => x.nombre === 'Dibujo MH15') || {}).texto) && /Piano MH15/.test((f.find((x) => x.nombre === 'Dibujo MH15') || {}).texto),
+    '🚨 MH15 — Dibujo, a la vez que Piano (otro horario activo): no se puede añadir, y dice con qué (N-1)');
+  const t = f.find((x) => x.nombre === 'Taller MH15') || {};
+  ok(t.grupo === 'no' && t.motivo === 'hora' && /Revisa la hora/.test(t.texto), 'MH15 — Taller, sin una hora que se entienda: «Revisa la hora»');
+}
+ok(JSON.stringify(await botonAnadir_mh15()) === JSON.stringify({ texto: 'Añadir 3 al borrador', apagado: false }), `MH15 — «Añadir 3 al borrador» (${JSON.stringify(await botonAnadir_mh15())})`);
+
+/* 3 · Resolver: Alemán, «No importar» (lo decide él); Taller, su hora. */
+ok(await enFila_mh15('Alemán MH15', '[data-importar-descartar]'), 'MH15 — «No importar» Alemán');
+await page.waitForTimeout(300);
+ok((await fila_mh15('Inglés MH15'))?.grupo === 'listas' && (await fila_mh15('Alemán MH15'))?.grupo === 'descartadas', 'MH15 — …Inglés queda lista y Alemán, «No se importan»');
+ok(await enFila_mh15('Taller MH15', '[data-importar-corregir]'), 'MH15 — «Corregir» Taller');
+await page.fill('[data-importar-campo="inicio"]', '16:00');
+await page.fill('[data-importar-campo="fin"]', '17:00');
+await page.click('[data-importar-aplicar]');
+await page.waitForTimeout(300);
+ok((await fila_mh15('Taller MH15'))?.grupo === 'listas', 'MH15 — con su hora, Taller queda lista');
+ok((await botonAnadir_mh15())?.texto === 'Añadir 5 al borrador', 'MH15 — «Añadir 5 al borrador»');
+ok(foto_mh15() === guardado0_mh15 && intentosProtegidos.length === intentos0_mh15, '🚨 MH15 — revisar no ha escrito nada');
+
+/* 4 · Añadir al borrador: un paso, reversible; lo que falta sigue en «Importar». */
+await page.click('[data-importar-anadir] button');
+const ed_mh15 = await esperarTexto(/Borrador · Instituto MH15/);
+ok(/Añadidas 5 actividades al borrador\. «Deshacer» las quita todas\. Lo que falta sigue en «Importar»\./.test(ed_mh15), 'MH15 — vuelve al borrador: «Añadidas 5…», cómo deshacerlo y que lo que falta sigue');
+ok(/Importar \(3 sin añadir\)/.test(ed_mh15), 'MH15 — «Importar (3 sin añadir)»: Mates, Dibujo y Alemán se conservan');
+ok(/5 cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 'MH15 — «5 cambios»');
+ok(await pulsar('Deshacer en el borrador'), 'MH15 — «Deshacer»');
+await page.waitForTimeout(300);
+ok(/Sin cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 'MH15 — …quita la importación entera de una vez');
+ok(await pulsar('Rehacer en el borrador'), 'MH15 — «Rehacer»');
+await page.waitForTimeout(300);
+ok(foto_mh15() === guardado0_mh15 && intentosProtegidos.length === intentos0_mh15, '🚨 MH15 — el borrador con lo importado no ha escrito nada');
+ok(await pulsar('Importar (3 sin añadir)'), 'MH15 — volver a «Importar»');
+{
+  const f = await filas_mh15();
+  ok(f.length === 3 && f.some((x) => x.nombre === 'Mates MH15') && f.some((x) => x.nombre === 'Dibujo MH15') && f.some((x) => x.nombre === 'Alemán MH15'), 'MH15 — …están las tres que faltaban, con su estado');
+}
+ok(await pulsar('Volver al borrador'), 'MH15 — «Borrador»');
+
+/* 5 · Guardar: por el camino de siempre (N-1 sobre todo, copia «confirmacion», escritor protegido). */
+ok(await pulsar('Revisar y guardar'), 'MH15 — «Revisar y guardar»');
+ok(/No coincide con nada/.test(await esperarTexto(/No coincide con nada/)), 'MH15 — «No coincide con nada»');
+ok(await pulsar('Guardar en mi horario'), 'MH15 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => bloquesDe_mh4('mh15-i').length === 6, 10000), `🚨 MH15 — LLEGA A LA CUENTA (${bloquesDe_mh4('mh15-i').length} actividades en Instituto)`);
+{
+  const b = bloquesDe_mh4('mh15-i');
+  const act = (id) => (almacen.horarioTop.actividades || []).find((a) => a.id === id);
+  const nombre = (x) => (x.actividadId && act(x.actividadId) ? act(x.actividadId).nombre : x.titulo);
+  const n = b.map(nombre);
+  ok(['Lengua MH15', 'Inglés MH15', 'Francés MH15', 'Historia MH15', 'Taller MH15'].every((x) => n.includes(x)) && n.filter((x) => x === 'Mates MH15').length === 1
+    && !n.includes('Dibujo MH15') && !n.includes('Alemán MH15'), `🚨 MH15 — …las cinco, sin Mates repetida, ni Dibujo, ni Alemán (${n.join(', ')})`);
+  ok(b.some((x) => nombre(x) === 'Taller MH15' && x.columnaId === 'mh15-i-c3' && x.inicio === '16:00'), 'MH15 — …Taller, el miércoles a las 16:00 (como se corrigió)');
+}
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => [x.id, x.inicio, x.fin])) === JSON.stringify([['p15', '12:00', '13:00']]), '🚨 MH15 — …y el otro horario, intacto');
+ok(intentosProtegidos.slice(intentos0_mh15).some((i) => i.llegada), 'MH15 — …por el escritor protegido');
+await esperarTexto(/Guardado en tu agenda/);
+
+/* 6 · D-I1: una foto, leída de verdad en el navegador. La imagen se dibuja aquí (datos de prueba). */
+const fotoBuf_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 900, height: 400 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:1px solid #333;padding:10px 14px;font-size:20px}table{border-collapse:collapse}</style>
+    <table><tr><th>Hora</th><th>Lunes</th><th>Martes</th><th>Jueves</th></tr>
+    <tr><td>16:00-17:00</td><td>Solfeo</td><td>Coro</td><td>Armonía</td></tr>
+    <tr><td>17:00-18:00</td><td>Orquesta</td><td></td><td>Solfeo</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Importar un horario'), 'MH15 — otra vez «Importar un horario»');
+await page.click('[data-mis-horarios-destino-opcion="mh15-c"]');
+await esperarTexto(/Se añade al borrador de «Conservatorio MH15»/);
+const fuera_mh15 = [];
+const oirFuera_mh15 = (r) => { const u = r.url(); if (!u.startsWith(`http://127.0.0.1:${PUERTO}/`) && !u.startsWith(SUPA) && !u.startsWith('data:') && !u.startsWith('blob:')) fuera_mh15.push(u); };
+const ocr_mh15 = [];
+const oirOcr_mh15 = (r) => { const m = r.url().match(/\/ocr\/([\w.-]+)/); if (m) ocr_mh15.push(m[1]); };
+page.on('request', oirFuera_mh15);
+page.on('request', oirOcr_mh15);
+const t0_mh15 = Date.now();
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horario-prueba.png', mimeType: 'image/png', buffer: fotoBuf_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="leyendo"]')), 3000)
+  && /Se lee en tu móvil: no se envía a ningún sitio/.test(await ver()), 'MH15 — «Leyendo…» con «Se lee en tu móvil: no se envía a ningún sitio»');
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), `MH15 — la foto se ha leído (${Math.round((Date.now() - t0_mh15) / 100) / 10} s en este Chromium)`);
+page.off('request', oirFuera_mh15);
+page.off('request', oirOcr_mh15);
+{
+  const f = await filas_mh15();
+  const listas = f.filter((x) => x.grupo === 'listas').map((x) => x.nombre);
+  ok(['Solfeo', 'Coro', 'Armonía', 'Orquesta'].every((n) => listas.includes(n)) && f.length === 5, `🚨 MH15 — de la foto salen las cinco actividades, listas (${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+}
+ok(fuera_mh15.length === 0, `🚨 MH15 — ni una petición fuera de la app mientras lee (${fuera_mh15.slice(0, 3).join(' | ')})`);
+ok(ocr_mh15.includes('worker.min.js') && ocr_mh15.includes('spa.traineddata.gz') && ocr_mh15.some((x) => /^tesseract-core-(simd-)?lstm\.wasm\.js$/.test(x)), `MH15 — …lo que necesita el OCR lo sirve la propia app, en /ocr/ (${[...new Set(ocr_mh15)].join(', ')})`);
+/* PDF (I-4) — de verdad, generados aquí por Chromium (datos de prueba): uno malformado y uno en blanco dan su aviso y no
+   cambian nada; uno con texto se lee con pdf.js SIN cargar el OCR; uno escaneado (solo una imagen) se lee con el OCR. */
+const pdf_mh15 = async (html) => {
+  const pg = await browser.newPage();
+  await pg.setContent(html);
+  const b = await pg.pdf({ format: 'A4', printBackground: true });
+  await pg.close();
+  return b;
+};
+const subirPdf_mh15 = async (nombre, buffer) => {
+  ocr_mh15.length = 0;
+  page.on('request', oirFuera_mh15); page.on('request', oirOcr_mh15);
+  await page.setInputFiles('[data-importar] input[type="file"]', { name: nombre, mimeType: 'application/pdf', buffer });
+  const llego = await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]') || !!document.querySelector('[data-importar-error]')), 90000);
+  page.off('request', oirFuera_mh15); page.off('request', oirOcr_mh15);
+  return llego ? page.evaluate(() => ({ revision: !!document.querySelector('[data-importar="revision"]'), error: document.querySelector('[data-importar-error]')?.innerText.trim() || '' })) : null;
+};
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · PDF — «Empezar con otra foto o texto»');
+{
+  const r = await subirPdf_mh15('roto.pdf', Buffer.from('%PDF-1.4\nesto no es un PDF de verdad\n%%EOF'));
+  ok(r && !r.revision && r.error === 'No se ha podido abrir ese PDF.', `MH15 · PDF — uno malformado: «No se ha podido abrir ese PDF.», sin revisión (${JSON.stringify(r)})`);
+  const v = await subirPdf_mh15('vacio.pdf', Buffer.alloc(0));
+  ok(v && !v.revision && v.error === 'No se ha podido abrir ese PDF.', `MH15 · PDF — un archivo vacío: el mismo aviso (${JSON.stringify(v)})`);
+}
+{
+  const r = await subirPdf_mh15('en-blanco.pdf', await pdf_mh15('<html><body></body></html>'));
+  ok(r && !r.revision && /No se ha encontrado la fila de los días/.test(r.error), `MH15 · PDF — una página en blanco: se intenta con el OCR y dice que no encuentra los días (${JSON.stringify(r)})`);
+}
+{
+  const t0 = Date.now();
+  const r = await subirPdf_mh15('horario-texto.pdf', await pdf_mh15(`<style>body{font-family:Arial}td,th{border:1px solid #333;padding:8px 12px;font-size:14px}table{border-collapse:collapse}</style>
+    <h3>Horario de prueba</h3><table><tr><th>Hora</th><th>Lunes</th><th>Miércoles</th><th>Viernes</th></tr>
+    <tr><td>8:00-9:00</td><td>Química</td><td>Latín</td><td>Física</td></tr>
+    <tr><td>9:00-10:00</td><td>Geografía</td><td></td><td>Educación física</td></tr></table>`));
+  const f = await filas_mh15();
+  /* Química (lunes 8–9) coincide con Lengua MH15, guardada antes en Instituto (activo): N-1 también para un PDF. */
+  ok(r && r.revision && JSON.stringify(f.map((x) => [x.nombre, x.grupo])) === JSON.stringify([['Química', 'no'], ['Latín', 'listas'], ['Física', 'listas'], ['Geografía', 'listas'], ['Educación física', 'listas']])
+    && /Lengua MH15/.test((f.find((x) => x.nombre === 'Química') || {}).texto),
+    `🚨 MH15 · PDF — uno con texto: sus cinco actividades; Química, a la vez que Lengua (otro horario activo), no se puede añadir (N-1) (${Math.round((Date.now() - t0) / 100) / 10} s; ${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+  ok(ocr_mh15.length === 0, `MH15 · PDF — …leído con su texto, sin cargar el OCR (${ocr_mh15.join(', ')})`);
+}
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · PDF — otra vez');
+{
+  const t0 = Date.now();
+  const r = await subirPdf_mh15('horario-escaneado.pdf', await pdf_mh15(`<body style="margin:0"><img src="data:image/png;base64,${fotoBuf_mh15.toString('base64')}"></body>`));
+  const f = await filas_mh15();
+  const listas = f.filter((x) => x.grupo === 'listas').map((x) => x.nombre);
+  ok(r && r.revision && ['Solfeo', 'Coro', 'Armonía', 'Orquesta'].every((n) => listas.includes(n)) && f.length === 5,
+    `🚨 MH15 · PDF — uno escaneado (solo una imagen): se lee con el OCR y salen las cinco (${Math.round((Date.now() - t0) / 100) / 10} s; ${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+  ok(ocr_mh15.includes('spa.traineddata.gz'), 'MH15 · PDF — …con el OCR servido por la app');
+}
+ok(fuera_mh15.length === 0, `🚨 MH15 · PDF — ni una petición fuera de la app leyendo los PDF (${fuera_mh15.slice(0, 3).join(' | ')})`);
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 · PDF — leer los PDF no ha escrito nada');
+/* Una foto con la letra MUY grande (como una foto de cerca hecha con el móvil): leída de una vez salía basura; con la
+   segunda lectura a la escala buena (`ladoParaReleer`), sale la tabla. */
+const grande_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 1400, height: 700 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:4px solid #333;padding:24px 30px;font-size:64px}table{border-collapse:collapse}</style>
+    <table><tr><th>Hora</th><th>Lunes</th><th>Martes</th></tr><tr><td>18:00-19:00</td><td>Violín</td><td>Canto</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 — «Empezar con otra foto o texto»');
+page.on('request', oirFuera_mh15);
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horario-grande.png', mimeType: 'image/png', buffer: grande_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), 'MH15 — la foto con letra grande se ha leído');
+page.off('request', oirFuera_mh15);
+{
+  const f = await filas_mh15();
+  ok(JSON.stringify(f.map((x) => [x.nombre, x.grupo])) === JSON.stringify([['Violín', 'listas'], ['Canto', 'listas']]), `🚨 MH15 — …y salen sus dos actividades (${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+}
+ok(fuera_mh15.length === 0, '🚨 MH15 — …también sin ninguna petición fuera de la app');
+ok(await pulsar('Volver al borrador'), 'MH15 — se vuelve al borrador sin añadir nada');
+ok(/Importar \(2 sin añadir\)/.test(await ver()) && /Sin cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 'MH15 — …el borrador sin cambios y la importación conservada');
+ok(await pulsar('Volver a Mis horarios'), 'MH15 — se sale');
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 — leer la foto no ha escrito nada');
+
+const nuevos_mh15 = errores.slice(erroresAntes_mh15).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh15.length === 0, `MH15 — ni un error en la consola${nuevos_mh15.length ? `: ${nuevos_mh15.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh15);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh15)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
 /* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────
    Diagnóstico de `docs/21` §11 (el vídeo del iPhone): con una cuenta SIN las funciones protegidas, la app ofrecía
    «Editar horario», el primer guardado fallaba y bloqueaba, y al recargar volvía a ofrecerlo. Desde C-1 el escritor

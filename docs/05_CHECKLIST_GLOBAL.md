@@ -1040,7 +1040,7 @@ que manda sobre todas las que vengan — **no se pregunta, se anota y se sigue**
 ## Ω-H. HORARIOS — REDISEÑO EN 8 FASES (`docs/17` §13)
 
 > Detalle y fuentes: `docs/claude/11_horarios.md`; la Fase 4, bloque a bloque, en `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`.
-> Ramas sin integrar ni publicar: `claude/horarios-fase3-compacto` (v3.165.0) y `claude/horarios-fase4-constructor` (v3.166.0).
+> Ramas sin integrar ni publicar: `claude/horarios-fase3-compacto` (v3.165.0) y `claude/horarios-fase4-constructor` (v3.167.0: Fases 4 y 5).
 
 - [x] **Fase 3 — Horario · Mis horarios · vista semanal · gestión** (v3.165.0, 2026-12-04): terminada con limitaciones
       documentadas (conclusión B; R-1 a R-3 sin corregir; sin probar en el iPhone).
@@ -1051,4 +1051,8 @@ que manda sobre todas las que vengan — **no se pregunta, se anota y se sigue**
   - [x] F4-7 exportar día o semana en PNG o PDF · [x] F4-8 cierre (recorrido, `verificar.sh`, documentación, versión)
   - [ ] Revisión en el iPhone (Josué) · [ ] dos cuestiones de diseño de F4-6 (`docs/21` §6, Josué)
   - [ ] Lo que espera a la entrega B: borrador persistente, «este día y los siguientes», vigencia por actividad, categorías, `diasOcultos`
-- [ ] Fases 5 a 8 (importación, Asistente, integraciones y sincronización, verificación y lanzamiento): sin empezar.
+- [x] **Fase 5 — Importación** (v3.167.0, 2026-12-05): cerrada en código con limitaciones documentadas (`docs/22` §7 y §8).
+  - [x] I-0 alcance · [x] I-1 horas, días y tablas · [x] I-2 por filas con N-1 (C-94), duplicados (D-I4) y coincidencias entre filas (D-I5)
+  - [x] I-3 cajas a tabla, dudas y foto girada · [x] I-4 OCR en el aparato (D-I1) y PDF · [x] I-5 destino (D-I2), revisión y «Añadir al borrador» (D-I3)
+  - [ ] Prueba en el iPhone (Josué): foto real, PDF, texto pegado; tiempo y memoria en Safari · [ ] umbral de confianza con fotos reales (D-I6)
+- [ ] Fases 6 a 8 (Asistente, integraciones y sincronización, verificación y lanzamiento): sin empezar.

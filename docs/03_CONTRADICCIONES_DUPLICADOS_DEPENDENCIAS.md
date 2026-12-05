@@ -2469,3 +2469,42 @@ actividad, categorías, `diasOcultos`); dos cuestiones de diseño de F4-6 siguen
 preguntar el tipo con una plantilla; «Una plantilla tuya»); R-1 a R-3 sin corregir; sin probar en el iPhone, Safari,
 Supabase real ni PostgREST. Integrar en `main` exige antes la instalación en producción (C-90) y su autorización. Informe
 final: `docs/21` §10.
+
+### C-94 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-05) · Fase 5: ¿una importación con conflictos se bloquea entera o por filas?
+
+**Contradicción:** la política de conflictos de `docs/19` dice «Importar: se bloquea ante un conflicto y se conserva la
+importación preparada». Josué (encargo del 2026-12-05) aprueba: «Se aceptan las filas válidas. Se rechazan únicamente las
+filas que provoquen coincidencias nuevas o agravadas. No se rechaza un archivo entero por contener algunas filas
+incorrectas.»
+
+**Lectura que respeta las dos partes (regla 49):** el bloqueo es **por fila**. La fila que introduce una coincidencia nueva
+o agravada (N-1, `comprobarCambio`, sin tocar el motor) **no entra** en el borrador y **se conserva** en la importación
+preparada con su motivo, para corregirla; las válidas entran. Seguimiento: `docs/22_HORARIOS_IMPORTACION.md`.
+
+**Lo que no cambia:** N-1, C-92, C-93 A (borrador en memoria), la confirmación del borrador (vuelve a comprobar N-1 sobre
+todo), DEP-35 y que nada se incorpora sin revisión (`docs/17` §C).
+
+### C-95 — ✅ DECIDIDA POR JOSUÉ, CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-05) · Fase 5: D-I1 a D-I5 de la importación
+
+**Decisiones de Josué («Continuación autorizada», 2026-12-05):** D-I1 OCR con `tesseract.js` dentro del aparato, sin
+enviar imágenes fuera (evaluar tamaño, rendimiento, consumo e iPhone; no afirmar que está validado en iPhone sin
+probarlo); D-I2 elegir el horario de destino antes de importar; D-I3 la importación preparada en memoria, como el
+borrador, sin guardarse sola; D-I4 duplicados detectados, no importados y mostrados con su motivo; D-I5 coincidencias entre
+filas del mismo archivo detectadas, sin elegir arbitrariamente cuál conservar, presentadas para resolverlas antes de
+confirmar, respetando N-1.
+
+**Contradicciones resueltas al aplicarlas (regla 49):**
+- **D-I5 contra la lectura anterior de C-94** («de dos filas que coinciden entre sí, entra la primera»): se da la vuelta.
+  Ninguna de las filas que se pisan entre sí entra; las dos se muestran («Coinciden entre sí», cada una dice con cuál) y
+  Josué las resuelve corrigiendo una o con «No importar» en la que elija.
+- **D-I5 («antes de confirmar la importación») contra C-94** («entran las válidas; no se rechaza el archivo entero»):
+  «Añadir N al borrador» añade solo las filas listas; las que coinciden entre sí, las dudosas sin revisar y las rechazadas
+  se quedan en la importación preparada para después. Ninguna se elige por él y el archivo no se rechaza entero.
+- **D-I2 con un horario que aún no existe:** el destino es un horario existente que se pueda editar. Para uno nuevo, se crea
+  antes con «Crear un horario» (crear escribe, y la importación no escribe por su cuenta).
+- **D-I4, qué es «el mismo»:** mismo día, inicio, fin y nombre (sin mayúsculas, acentos ni espacios de más). Contra el
+  horario de destino tal como está en el borrador y entre las filas del archivo (se importa una).
+
+**Lo que no cambia:** el motor de conflictos (`comprobarCambio`), N-1, C-92, C-93 A, C-94 (por filas), DEP-35 (nada se
+escribe hasta «Revisar y guardar» del borrador, por el escritor protegido) y `aplicarImportacion` (sigue sin usarse en
+ninguna pantalla). Seguimiento y medidas: `docs/22_HORARIOS_IMPORTACION.md` §3.1, §5 y §8.
