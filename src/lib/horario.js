@@ -52,6 +52,9 @@
 
 import { uid, todayISO, addDays } from './helpers';
 import { DIAS_SEMANA, diaDeFecha } from './fechasSemana';
+import {
+  normalizarTemporadas, normalizarHorasTemporada, normalizarEnTemporadas, normalizarEnDias, temporadaDeFecha, bloqueEnTemporada,
+} from './temporadasHorario';
 
 /* ===========================================================================
    1 · TIPOS DE HORARIO (apartado 4)
@@ -164,16 +167,18 @@ export const CAMPOS_CONOCIDOS_HORARIO = Object.freeze({
     'mochila', 'mochilas', 'inventario', 'kits', 'dependencias', 'reglas', 'completadas', 'automatizaciones',
     'historialAuto', 'avisos']),
   horario: Object.freeze(['id', 'nombre', 'tipo', 'periodo', 'descripcion', 'desde', 'hasta', 'porDefecto', 'columnas',
-    'filas', 'activo', 'archivado', 'icono', 'color', 'zonaHoraria', 'ciclo', 'creadoEn', 'actualizadoEn']),
+    'filas', 'activo', 'archivado', 'icono', 'color', 'zonaHoraria', 'ciclo', 'creadoEn', 'actualizadoEn',
+    // D-I9, D-I11 (Josué, 2026-12-07): las temporadas horarias, la elegida a mano, el contexto y el grupo o clase.
+    'temporadas', 'temporadaManual', 'contexto', 'grupoClase']),
   columna: Object.freeze(['id', 'nombre', 'corto', 'dia', 'posicion', 'visible', 'color', 'icono', 'tipo', 'bloqueada', 'grupo']),
-  fila: Object.freeze(['id', 'inicio', 'fin', 'etiqueta', 'posicion', 'visible', 'tipo', 'color']),
+  fila: Object.freeze(['id', 'inicio', 'fin', 'etiqueta', 'posicion', 'visible', 'tipo', 'color', 'horasTemporada', 'enTemporadas', 'enDias']),
   // `profesor` y `activa` son los nombres antiguos que el normalizador traduce a `persona` y `estado`.
   actividad: Object.freeze(['id', 'nombre', 'tipo', 'color', 'icono', 'asignaturaId', 'material', 'ubicacion', 'persona',
     'profesor', 'corto', 'descripcion', 'prioridad', 'alias', 'etiquetas', 'favorita', 'estado', 'activa', 'visibilidad',
     'notas', 'grupoId', 'padreId', 'origen', 'origenId', 'creadoEn', 'actualizadoEn']),
   bloque: Object.freeze(['id', 'horarioId', 'columnaId', 'actividadId', 'inicio', 'fin', 'titulo', 'ubicacion', 'notas',
     'etiquetas', 'colorPropio', 'iconoPropio', 'filaId', 'descripcion', 'posicion', 'recurrencia', 'creadoEn',
-    'actualizadoEn']),
+    'actualizadoEn', 'horasTemporada']),
   recurrencia: Object.freeze(['clase', 'ancla']),
   excepcion: Object.freeze(['id', 'fecha', 'tipo', 'bloqueId', 'horarioId', 'cambios', 'motivo']),
   cambios: Object.freeze(['inicio', 'fin', 'actividadId', 'titulo', 'ubicacion']),
@@ -527,6 +532,11 @@ export function normalizarHorarioObj(guardado) {
       visible: f?.visible !== false,
       tipo,
       color: (f?.color || '').trim(),
+      // D-I9 y D-I10 — solo si los trae: una franja de siempre conserva exactamente su forma.
+      ...(f?.horasTemporada !== undefined ? { horasTemporada: normalizarHorasTemporada(f.horasTemporada) } : {}),
+      ...(f?.enTemporadas !== undefined ? { enTemporadas: normalizarEnTemporadas(f.enTemporadas) } : {}),
+      // Descansos por días: solo si los trae (ausente = todos los días, como cualquier franja de siempre).
+      ...(f?.enDias !== undefined ? { enDias: normalizarEnDias(f.enDias) } : {}),
     };
   });
   return {
@@ -549,6 +559,12 @@ export function normalizarHorarioObj(guardado) {
     ciclo: g.ciclo && Number.isFinite(Number(g.ciclo.semanas)) ? g.ciclo : null,
     creadoEn: g.creadoEn || null,
     actualizadoEn: g.actualizadoEn || g.creadoEn || null,
+    // D-I9 (temporadas horarias) y D-I11 (contexto y grupo o clase). Solo si los trae: un horario de siempre conserva
+    // exactamente su forma (y su huella). Su significado lo lee `temporadasHorario.js`.
+    ...(g.temporadas !== undefined ? { temporadas: normalizarTemporadas(g.temporadas) } : {}),
+    ...(g.temporadaManual !== undefined ? { temporadaManual: typeof g.temporadaManual === 'string' ? g.temporadaManual.trim() : '' } : {}),
+    ...(g.contexto !== undefined ? { contexto: typeof g.contexto === 'string' ? g.contexto.trim() : '' } : {}),
+    ...(g.grupoClase !== undefined ? { grupoClase: typeof g.grupoClase === 'string' ? g.grupoClase.trim() : '' } : {}),
   };
 }
 
@@ -830,6 +846,8 @@ export function normalizarBloque(guardado) {
     recurrencia: normalizarRecurrencia(g.recurrencia),
     creadoEn: g.creadoEn || null,
     actualizadoEn: g.actualizadoEn || g.creadoEn || null,
+    // D-I9 — las horas de este bloque en otra temporada (solo donde cambian). Solo si las trae.
+    ...(g.horasTemporada !== undefined ? { horasTemporada: normalizarHorasTemporada(g.horasTemporada) } : {}),
   };
 }
 
@@ -962,6 +980,9 @@ export function resolverDia(estado, fecha, { asignaturas = [], horarioId = null 
     // esconde (apartado 8). La que no resuelve es la oculta.
     const columnas = horario.columnas.filter((c) => c.dia === dia && c.visible !== false);
     if (!columnas.length) continue;
+    // D-I9 — la temporada que toca esa fecha (o la elegida a mano). Las actividades son las mismas: solo cambian sus
+    // horas, si el bloque las tiene para esa temporada. Una excepción de ese día sigue mandando sobre todo.
+    const temporada = temporadaDeFecha(horario, fecha);
 
     for (const bloque of e.bloques.filter((b) => b.horarioId === horario.id && columnas.some((c) => c.id === b.columnaId))) {
       const cancelado = excepcionesHoy.find((x) => x.tipo === 'cancelado' && x.bloqueId === bloque.id);
@@ -971,7 +992,8 @@ export function resolverDia(estado, fecha, { asignaturas = [], horarioId = null 
       if (!tocaEsaSemana(bloque.recurrencia, fecha)) continue;
 
       const cambio = excepcionesHoy.find((x) => x.tipo === 'modificado' && x.bloqueId === bloque.id);
-      salida.push(componerEvento(e, horario, bloque, cambio, asignaturas));
+      const ev = componerEvento(e, horario, bloqueEnTemporada(bloque, temporada), cambio, asignaturas);
+      salida.push(temporada ? { ...ev, temporada: temporada.nombre, temporadaId: temporada.id, temporadaManual: temporada.manual } : ev);
     }
   }
 

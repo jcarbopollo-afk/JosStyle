@@ -26,37 +26,47 @@ import { SelectorDeArchivos } from '../components/selectorArchivos';
 import { GiroDeCarga } from '../components/accesibilidadMotion';
 import { ACEPTA_IMAGEN_O_PDF, MB } from '../lib/seleccionArchivos';
 import { DIAS_SEMANA } from '../lib/horario';
+import { textoDias } from '../lib/temporadasHorario';
 import {
   TEXTOS_IMPORTACION, tablaDeTexto, interpretarCeldas, cajasATabla, prepararImportacion, corregirFila, marcarFila,
-  revisarImportacion, incorporarImportacion,
+  revisarImportacion, incorporarImportacion, elegirOpcion, profesorPropuesto, confirmarProfesor, quitarProfesor,
+  CONTEXTOS_HORARIO, contextoHorario, VERSIONES_HORARIAS, confirmarContexto, decidirVersiones, descansosDeImportacion,
+  elegirDescanso, nombrarHorario, destinoEsNuevo,
 } from '../lib/importacionHorario';
 import { leerArchivoDeHorario, TEXTOS_OCR } from '../lib/ocrHorario';
 
 export const TEXTOS_PANTALLA_IMPORTAR = Object.freeze({
-  sinDias: 'No se ha encontrado la fila de los días (Lunes, Martes…). Prueba con una foto en la que se vea entera, o pega el horario como texto.',
+  sinDias: 'No se ha encontrado la fila de los días (ni una columna con ellos: Lunes, Dilluns, Monday…). Prueba con una foto en la que se vea entera, o pega el horario como texto.',
   sinFilas: 'No se ha encontrado ninguna actividad. Revisa que la tabla tenga los días arriba y las horas a la izquierda.',
   formato: 'Copia la tabla de una hoja de cálculo o de un documento: los días en la primera fila y las horas en la primera columna (por ejemplo, «8:00-9:00»). Separa las columnas con tabuladores o con punto y coma.',
 });
 
+/* Qué parece cada paréntesis: una propuesta, no un dato (`tipoDeParentesis`). El texto se importa tal cual. */
+const TEXTOS_PARENTESIS = Object.freeze({ persona: 'profesor/a, probablemente', grupo: 'grupo o modalidad', nota: 'nota' });
 const nombreDia = (d) => (DIAS_SEMANA.find((x) => x.dia === d) || {}).label || 'Sin día';
 const textoFila = (f) => `${f.nombre || 'Sin nombre'} · ${f.dia ? nombreDia(f.dia).toLowerCase() : 'sin día'}${f.inicio && f.fin ? ` · ${f.inicio}–${f.fin}` : ''}`;
 
 /* Las filas leídas de una o varias páginas o del texto pegado → `{ filas, error }`. */
 export function filasDeLectura({ texto = null, paginas = null } = {}) {
+  /* `documento`: lo que la tabla dice de sí misma (título, franjas con su otra hora, celdas vacías), de la PRIMERA tabla
+     con cabecera; las celdas vacías, de todas. Lo analiza `prepararImportacion` (`analizarDocumento`). */
   if (texto !== null) {
-    const { filas } = interpretarCeldas(tablaDeTexto(texto));
-    return filas.length ? { filas, error: null } : { filas: [], error: TEXTOS_PANTALLA_IMPORTAR.sinFilas };
+    const r = interpretarCeldas(tablaDeTexto(texto));
+    const documento = { esquina: r.esquina, encima: [], franjas: r.franjas, vacias: r.vacias };
+    return r.filas.length ? { filas: r.filas, documento, error: null } : { filas: [], documento: null, error: TEXTOS_PANTALLA_IMPORTAR.sinFilas };
   }
   const todas = [];
-  let algunaCabecera = false;
+  let documento = null;
   for (const palabras of paginas || []) {
     const t = cajasATabla(palabras);
     if (!t.cabecera) continue;
-    algunaCabecera = true;
-    todas.push(...interpretarCeldas(t.tabla, { marcas: t.marcas }).filas);
+    const r = interpretarCeldas(t.tabla, { marcas: t.marcas });
+    if (!documento) documento = { esquina: r.esquina, encima: t.encima || [], franjas: r.franjas, vacias: [] };
+    documento.vacias.push(...r.vacias);
+    todas.push(...r.filas);
   }
-  if (!algunaCabecera) return { filas: [], error: TEXTOS_PANTALLA_IMPORTAR.sinDias };
-  return todas.length ? { filas: todas, error: null } : { filas: [], error: TEXTOS_PANTALLA_IMPORTAR.sinFilas };
+  if (!documento) return { filas: [], documento: null, error: TEXTOS_PANTALLA_IMPORTAR.sinDias };
+  return todas.length ? { filas: todas, documento, error: null } : { filas: [], documento: null, error: TEXTOS_PANTALLA_IMPORTAR.sinFilas };
 }
 
 function Boton({ children, onClick, tono, disabled, ...resto }) {
@@ -73,11 +83,12 @@ function Boton({ children, onClick, tono, disabled, ...resto }) {
 }
 
 /* Una fila de la revisión: lo leído, por qué no está lista (en palabras), y corregirla, darla por buena o no importarla. */
-function FilaImportada({ fila: f, porId, accent, onCorregir, onMarcar }) {
+function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', onCorregir, onMarcar, onElegir, onProfesor }) {
   const [editando, setEditando] = useState(false);
   const [campos, setCampos] = useState({ dia: f.dia || '', inicio: f.inicio, fin: f.fin, nombre: f.nombre });
   const color = f.estado === 'lista' ? COLORS.positive : f.estado === 'descartada' ? COLORS.textMuted : COLORS.warning;
   const otra = (id) => (porId.get(id) ? textoFila(porId.get(id)) : '');
+  const profesor = f.estado !== 'descartada' ? profesorPropuesto(f) : null;
   return (
     <div className="rounded-xl px-3 py-2" data-importar-fila={f.id} data-importar-estado={f.estado} data-importar-motivo={f.motivo || ''}
       style={{ background: COLORS.surface, border: `1px solid ${hexToRgba(color, 0.45)}` }}>
@@ -85,6 +96,56 @@ function FilaImportada({ fila: f, porId, accent, onCorregir, onMarcar }) {
       <p className="text-xs" style={{ color: COLORS.textMuted }}>
         {f.dia ? nombreDia(f.dia) : 'Sin día'}{f.inicio && f.fin ? ` · ${f.inicio}–${f.fin}` : ' · sin horas'}
       </p>
+      {f.franja && f.franja.alternativas && f.franja.alternativas.length > 0 && (f.notasVersion ? (
+        <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-franja="version">{f.notasVersion}</p>
+      ) : (
+        <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-franja="">
+          {f.franja.paralela
+            ? `En el documento: ${f.franja.texto.replace(/\s+/g, ' ')}. Arriba puedes decir qué significa la hora entre paréntesis.`
+            : `En el documento: ${f.franja.texto.replace(/\s+/g, ' ')}. La hora entre paréntesis no se ha podido leer bien: si hace falta, corrígela con «Corregir».`}
+        </p>
+      ))}
+      {f.celda && f.celda.opciones && (f.celda.alternativas || f.celda.opciones.some((o) => o.parentesis.length)) && f.estado !== 'descartada' && (
+        <div className="mt-1" data-importar-opciones="">
+          {f.celda.alternativas && (
+            <p className="text-xs" style={{ color: COLORS.textMuted }}>
+              {`En esta franja hay ${f.celda.opciones.length} opciones (optativas o grupos). Elige la tuya: las demás no se importan como actividades; se guardan en sus notas.`}
+            </p>
+          )}
+          {f.celda.opciones.map((o, k) => (
+            <div key={k} className="flex flex-wrap items-center gap-2 mt-1" data-importar-opcion={k}>
+              <span className="text-xs" style={{ color: COLORS.text }}>
+                {o.asignatura || o.texto}
+                {o.parentesis.map((p) => ` · ${TEXTOS_PARENTESIS[p.tipo]}: ${p.texto}`).join('')}
+              </span>
+              {f.celda.alternativas && (f.opcion === k ? (
+                <span className="text-xs font-semibold flex items-center gap-1" style={{ color: COLORS.positive }} data-importar-elegida={k}>
+                  <Check size={12} aria-hidden="true" /> La tuya
+                </span>
+              ) : (
+                <Boton onClick={() => onElegir(f.id, k)} data-importar-elegir={k}>Es la mía</Boton>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {f.notas && f.estado !== 'descartada' && (
+        <p className="text-xs mt-1" style={{ color: COLORS.textMuted }} data-importar-notas="">{`Notas: ${f.notas}`}</p>
+      )}
+      {profesor && !profesor.confirmado && (
+        <div className="mt-1 flex flex-wrap items-center gap-2" data-importar-profesor-propuesta="">
+          <span className="text-xs" style={{ color: COLORS.text }}>
+            {`¿«${profesor.texto}» es tu ${persona}? Si lo confirmas, se guarda aparte, como ${persona}, y la actividad se llama «${profesor.nombre}».`}
+          </span>
+          <Boton onClick={() => onProfesor(f.id, true)} data-importar-profesor="si">{`Sí, guardarlo como ${persona}`}</Boton>
+        </div>
+      )}
+      {f.persona && f.estado !== 'descartada' && (
+        <div className="mt-1 flex flex-wrap items-center gap-2" data-importar-profesor-confirmado="">
+          <span className="text-xs" style={{ color: COLORS.text }}>{`${persona.charAt(0).toUpperCase()}${persona.slice(1)}: ${f.persona}`}</span>
+          <Boton onClick={() => onProfesor(f.id, false)} data-importar-profesor="quitar">Quitar</Boton>
+        </div>
+      )}
       {f.estado !== 'descartada' && f.dudosos.length > 0 && !f.revisada && (
         <ul className="mt-1" data-importar-dudosos="">
           {f.dudosos.map((m) => (
@@ -148,6 +209,151 @@ function FilaImportada({ fila: f, porId, accent, onCorregir, onMarcar }) {
   );
 }
 
+/* Lo que el documento dice de sí mismo (Josué, 2026-12-07): su título, qué horario es, las dos versiones horarias, los
+   descansos y las celdas sin clase. El contexto y el significado de la otra hora los confirma Josué; lo demás se enseña
+   tal como se ha leído (nada de esto se inventa: sin título, se pregunta; un hueco dudoso se dice). */
+const TEXTOS_DOCUMENTO = Object.freeze({
+  titulo: (t) => `Título del documento: «${t}»`,
+  sinTitulo: 'El documento no trae un título claro.',
+  grupo: (g) => `Grupo o clase: ${g}. Se guarda en el horario como su grupo; no es el título.`,
+  nombre: 'Nombre del horario',
+  nombrePregunta: '¿Cómo quieres llamar a este horario?',
+  nombreVacio: (n) => `Si lo dejas vacío, se queda «${n}».`,
+  nombreNoCambia: (n) => `«${n}» ya tiene actividades: su nombre y su tipo no cambian.`,
+  queEs: '¿Qué horario es?',
+  parece: (x) => `Por el título, parece: ${x}. Confírmalo o elige otro.`,
+  elige: 'Elige qué es: así se interpreta mejor (quién es la persona entre paréntesis, qué huecos son descansos).',
+  versiones: 'Cada franja trae dos horas: una sin paréntesis y otra entre paréntesis. ¿Qué significa?',
+  versionesNo: 'Algunas franjas traen otra hora entre paréntesis, pero no todas o no encajan entre sí: revísalo en cada fila.',
+  descansos: 'Descansos',
+  descansosAyuda: 'Se añaden como franjas «Descanso» del horario (no son actividades), solo en los días en que hay clase justo antes y justo después. Una celda vacía no es un descanso.',
+  descansosParalela: 'Los de septiembre y junio se añaden solo si arriba dices que la otra hora es de septiembre y junio.',
+  sinDescansos: 'No hay huecos entre franjas.',
+  vacias: (n) => `Sin clase (${n}): estas celdas están vacías en el documento y no se importan.`,
+});
+const nombreVersion = (version, significado) => {
+  const v = VERSIONES_HORARIAS[significado];
+  if (version === 'paralela') return v ? v.paralela : 'Hora entre paréntesis';
+  return v && v.principal ? v.principal : 'Horario principal';
+};
+
+function DocumentoImportado({ preparada, accent, onContexto, onVersiones, onDescanso, onNombre, nuevo = false, destino = '' }) {
+  const d = preparada && preparada.documento;
+  if (!d) return null;
+  const contexto = contextoHorario(d.contexto);
+  const significado = d.versiones && d.versiones.significado;
+  const opcionesVersion = ['sep_jun', 'otra'].filter((id) => id === 'otra' || !contexto || contexto.versiones.includes(id));
+  const descansos = descansosDeImportacion(preparada);
+  const Chip = ({ activo, children, ...resto }) => (
+    <button type="button" {...resto} aria-pressed={activo}
+      className="px-2.5 py-1.5 rounded-full text-xs font-semibold toque-44"
+      style={{ background: activo ? hexToRgba(accent || COLORS.positive, 0.18) : COLORS.surface2, border: `1px solid ${activo ? (accent || COLORS.positive) : COLORS.border}`, color: COLORS.text }}>
+      {children}
+    </button>
+  );
+  return (
+    <Card>
+      <div className="space-y-3" data-importar-documento="">
+        <p className="text-sm font-semibold" style={{ color: COLORS.text }} data-importar-titulo={d.titulo ? d.titulo.texto : ''}>
+          {d.titulo ? TEXTOS_DOCUMENTO.titulo(d.titulo.texto) : TEXTOS_DOCUMENTO.sinTitulo}
+        </p>
+        {d.grupo && (
+          <p className="text-xs" style={{ color: COLORS.text }} data-importar-grupo={d.grupo.texto}>{TEXTOS_DOCUMENTO.grupo(d.grupo.texto)}</p>
+        )}
+        {nuevo ? (
+          <div data-importar-nombre={d.titulo ? 'titulo' : 'pregunta'}>
+            <Field label={d.titulo ? TEXTOS_DOCUMENTO.nombre : TEXTOS_DOCUMENTO.nombrePregunta}>
+              <TextInput value={d.nombreHorario || ''} onChange={(e) => onNombre(e.target.value)} placeholder={destino} data-importar-campo="nombre-horario" />
+            </Field>
+            {!String(d.nombreHorario || '').trim() && (
+              <p className="text-[11px] -mt-1" style={{ color: COLORS.textMuted }}>{TEXTOS_DOCUMENTO.nombreVacio(destino)}</p>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs" style={{ color: COLORS.textMuted }} data-importar-nombre="no">{TEXTOS_DOCUMENTO.nombreNoCambia(destino)}</p>
+        )}
+
+        <div data-importar-contexto={d.contexto || ''} data-importar-contexto-confirmado={d.contextoConfirmado ? 'si' : 'no'}>
+          <p className="text-xs font-semibold" style={{ color: COLORS.text }}>{TEXTOS_DOCUMENTO.queEs}</p>
+          {!d.contextoConfirmado && (
+            <p className="text-xs" style={{ color: COLORS.textMuted }}>{contexto ? TEXTOS_DOCUMENTO.parece(contexto.label) : TEXTOS_DOCUMENTO.elige}</p>
+          )}
+          <div className="flex flex-wrap gap-1.5 mt-1">
+            {CONTEXTOS_HORARIO.map((c) => (
+              <Chip key={c.id} activo={d.contextoConfirmado && d.contexto === c.id} onClick={() => onContexto(d.contextoConfirmado && d.contexto === c.id ? null : c.id)} data-importar-contexto-elegir={c.id}>
+                {d.contextoConfirmado && d.contexto === c.id ? `✓ ${c.label}` : c.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        {d.versiones && d.versiones.hay && (
+          <div data-importar-versiones={significado || (d.versiones.completa && d.versiones.coherente ? 'pregunta' : 'no')}>
+            {d.versiones.completa && d.versiones.coherente ? (
+              <>
+                <p className="text-xs" style={{ color: COLORS.text }}>{TEXTOS_DOCUMENTO.versiones}</p>
+                <div className="flex flex-col gap-1.5 mt-1">
+                  {opcionesVersion.map((id) => (
+                    <Chip key={id} activo={significado === id} onClick={() => onVersiones(significado === id ? null : id)} data-importar-version={id}>
+                      {significado === id ? `✓ ${VERSIONES_HORARIAS[id].pregunta}` : VERSIONES_HORARIAS[id].pregunta}
+                    </Chip>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs" style={{ color: COLORS.warning }}>{TEXTOS_DOCUMENTO.versionesNo}</p>
+            )}
+          </div>
+        )}
+
+        <div data-importar-descansos="">
+          <p className="text-xs font-semibold" style={{ color: COLORS.text }}>{TEXTOS_DOCUMENTO.descansos}</p>
+          {(descansos.principal.length > 0 || descansos.paralela.length > 0) && (
+            <p className="text-xs" style={{ color: COLORS.textMuted }}>{TEXTOS_DOCUMENTO.descansosAyuda}</p>
+          )}
+          {descansos.paralela.length > 0 && significado !== 'sep_jun' && (
+            <p className="text-xs" style={{ color: COLORS.textMuted }} data-importar-descansos-paralela="">{TEXTOS_DOCUMENTO.descansosParalela}</p>
+          )}
+          {!descansos.principal.length && !descansos.paralela.length && (
+            <p className="text-xs" style={{ color: COLORS.textMuted }}>{TEXTOS_DOCUMENTO.sinDescansos}</p>
+          )}
+          {['principal', 'paralela'].filter((v) => descansos[v].length).map((v) => (
+            <div key={v} className="mt-1">
+              {descansos.paralela.length > 0 && <p className="text-xs" style={{ color: COLORS.textMuted }}>{nombreVersion(v, significado)}</p>}
+              {descansos[v].map((h) => (
+                <div key={h.id} className="flex flex-wrap items-center gap-2 mt-0.5" data-importar-descanso={h.id} data-clase={h.clase} data-incluido={h.incluido ? 'si' : 'no'}>
+                  <p className="text-xs flex items-center gap-1" style={{ color: h.incluido ? COLORS.text : COLORS.warning }}>
+                    {h.incluido ? <Check size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />}
+                    {h.clase === 'solapa' ? `Dos franjas se pisan · ${h.desde}–${h.hasta}: revisa las horas`
+                      : h.incluido ? `Descanso · ${h.desde}–${h.hasta} · ${h.minutos} min${h.clase === 'escrito' ? ' (lo dice el documento)' : ''}`
+                        : h.clase === 'revisar' ? `Hueco de ${h.minutos} min · ${h.desde}–${h.hasta}: puede ser un descanso, no es seguro`
+                          : `Hueco de ${h.minutos} min · ${h.desde}–${h.hasta}: no se añade como descanso`}
+                    {h.clase !== 'solapa' && h.dias.length > 0 && <span data-importar-descanso-dias={h.dias.join(',')}>{` · ${textoDias(h.dias)}`}</span>}
+                  </p>
+                  {h.clase !== 'solapa' && (
+                    <Boton onClick={() => onDescanso(h.id, !h.incluido)} data-importar-descanso-elegir={h.incluido ? 'no' : 'si'}>
+                      {h.incluido ? 'No es un descanso' : 'Es un descanso'}
+                    </Boton>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {d.vacias && d.vacias.length > 0 && (
+          <div data-importar-vacias={d.vacias.length}>
+            <p className="text-xs" style={{ color: COLORS.textMuted }}>{TEXTOS_DOCUMENTO.vacias(d.vacias.length)}</p>
+            <p className="text-xs" style={{ color: COLORS.textMuted }}>
+              {d.vacias.map((x) => `${nombreDia(x.dia).toLowerCase()} ${x.inicio}–${x.fin}`).join(' · ')}
+            </p>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 const GRUPOS = [
   { id: 'interna', titulo: 'Coinciden entre sí', ayuda: 'Estas filas se pisan entre ellas. Corrige la hora o el día de alguna, o elige cuál no importar: ninguna se añade hasta que lo decidas.', es: (f) => f.estado === 'rechazada' && f.motivo === 'interna' },
   { id: 'revisar', titulo: 'Por revisar', ayuda: 'Algo no se ha leído con seguridad. Corrígelo o toca «Está bien».', es: (f) => f.estado === 'por_revisar' },
@@ -182,9 +388,9 @@ export default function ImportarHorarioView({
     : null), [preparada, borrador, hoy, asignaturas, leerEstado]);
   const porId = useMemo(() => new Map((revision ? revision.filas : []).map((f) => [f.id, f])), [revision]);
 
-  const empezarCon = ({ filas, error: e }) => {
+  const empezarCon = ({ filas, documento = null, error: e }) => {
     if (e) { setError(e); setPaso('fuente'); return; }
-    setError(''); setPreparada(prepararImportacion(filas)); setPaso('revision');
+    setError(''); setPreparada(prepararImportacion(filas, documento)); setPaso('revision');
   };
 
   const leerArchivo = async (archivo) => {
@@ -233,7 +439,7 @@ export default function ImportarHorarioView({
       const r = incorporarImportacion(leerEstado().estado, borrador, preparada, { hoy, asignaturas });
       if (r.error) { setAviso(r.error); return; }
       if (!r.incorporadas.length) { setAviso('No hay filas listas para añadir.'); return; }
-      onIncorporar({ borrador: r.borrador, preparada: r.preparada.filas.length ? r.preparada : null, incorporadas: r.incorporadas });
+      onIncorporar({ borrador: r.borrador, preparada: r.preparada.filas.length ? r.preparada : null, incorporadas: r.incorporadas, destino: r.destino || null });
     };
     return (
       <div className="space-y-3" data-importar="revision">
@@ -245,6 +451,11 @@ export default function ImportarHorarioView({
             <p className="text-xs px-1" style={{ color: COLORS.textMuted }} data-importar-cuenta={`${c.lista}/${c.por_revisar}/${c.rechazada}/${c.descartada}`}>
               {`${c.lista} ${c.lista === 1 ? 'lista' : 'listas'} · ${c.por_revisar} por revisar · ${c.rechazada} sin poder añadir · ${c.descartada} sin importar`}
             </p>
+            <DocumentoImportado preparada={preparada} accent={accent} nuevo={destinoEsNuevo(borrador)} destino={destino}
+              onDescanso={(id, si) => { setAviso(''); setPreparada((p) => elegirDescanso(p, id, si)); }}
+              onNombre={(t) => { setAviso(''); setPreparada((p) => nombrarHorario(p, t)); }}
+              onContexto={(id) => { setAviso(''); setPreparada((p) => confirmarContexto(p, id)); }}
+              onVersiones={(v) => { setAviso(''); setPreparada((p) => decidirVersiones(p, v)); }} />
             {GRUPOS.map((g) => {
               const filas = revision.filas.filter(g.es);
               if (!filas.length) return null;
@@ -254,8 +465,11 @@ export default function ImportarHorarioView({
                   {g.ayuda && <p className="text-xs px-1" style={{ color: COLORS.textMuted }}>{g.ayuda}</p>}
                   {filas.map((f) => (
                     <FilaImportada key={`${f.id}-${f.dia}-${f.inicio}-${f.fin}-${f.nombre}`} fila={f} porId={porId} accent={accent}
+                      persona={(contextoHorario(preparada.documento && preparada.documento.contexto) || {}).persona || 'profesor/a'}
                       onCorregir={(id, campos) => { setAviso(''); setPreparada((p) => corregirFila(p, id, campos)); }}
-                      onMarcar={(id, m) => { setAviso(''); setPreparada((p) => marcarFila(p, id, m)); }} />
+                      onMarcar={(id, m) => { setAviso(''); setPreparada((p) => marcarFila(p, id, m)); }}
+                      onElegir={(id, k) => { setAviso(''); setPreparada((p) => elegirOpcion(p, id, k)); }}
+                      onProfesor={(id, si) => { setAviso(''); setPreparada((p) => (si ? confirmarProfesor(p, id) : quitarProfesor(p, id))); }} />
                   ))}
                 </div>
               );

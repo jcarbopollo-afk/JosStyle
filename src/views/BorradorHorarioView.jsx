@@ -31,7 +31,9 @@ import {
   copiarDiaEnBorrador, confirmarBorradorEnEstado, confirmarBorrador, materialDeTexto, horasTrasArrastre, arrastrarEnBorrador, duplicarEnBorrador,
   franjasDelBorrador, anadirFranjaEnBorrador, editarFranjaEnBorrador, quitarFranjaEnBorrador, generarFranjasEnBorrador,
   franjasLibresDelDia,
+  temporadasDelBorrador, elegirTemporadaEnBorrador, TEXTOS_TEMPORADAS,
 } from '../lib/borradorHorario';
+import { temporadaDeFecha } from '../lib/temporadasHorario';
 import ImportarHorarioView from './ImportarHorarioView';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -73,8 +75,15 @@ function BotonPequeno({ children, onClick, tono, disabled, ...resto }) {
 
 /* ── LA HOJA DE UNA ACTIVIDAD (`docs/20` §11.2) ──────────────────────────────────────────────────────────────────── */
 
-function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onGuardar, onEliminar, onCancelar, onDuplicar }) {
+function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onGuardar, onEliminar, onCancelar, onDuplicar, temporadas = [] }) {
   const [nombre, setNombre] = useState(inicial.nombre);
+  /* D-I9 — las horas en las demás temporadas: vacías = «igual que en la principal». */
+  const principal = temporadas.find((t) => t.principal) || null;
+  const otras = temporadas.filter((t) => !t.principal);
+  const [horasT, setHorasT] = useState(() => Object.fromEntries(otras.map((t) => {
+    const h = (inicial.horasTemporada || {})[t.id];
+    return [t.id, { inicio: h ? h.inicio : '', fin: h ? h.fin : '' }];
+  })));
   const [dias, setDias] = useState(inicial.dias);
   const [inicio, setInicio] = useState(inicial.inicio);
   const [fin, setFin] = useState(inicial.fin);
@@ -106,6 +115,13 @@ function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onG
     if (materialDeTexto(material).join('\n') !== materialDeTexto(inicial.material).join('\n')) cambios.material = materialDeTexto(material);
     if (notas !== inicial.notas) cambios.notas = notas;
     if ((vinculo || null) !== (inicial.asignaturaId || null)) cambios.asignaturaId = vinculo || null;
+    const horasCambiadas = {};
+    for (const t of otras) {
+      const antes = (inicial.horasTemporada || {})[t.id] || { inicio: '', fin: '' };
+      const ahora = horasT[t.id] || { inicio: '', fin: '' };
+      if (antes.inicio !== ahora.inicio || antes.fin !== ahora.fin) horasCambiadas[t.id] = ahora.inicio || ahora.fin ? ahora : null;
+    }
+    if (Object.keys(horasCambiadas).length) cambios.horasTemporada = horasCambiadas;
     if (repeticion !== inicial.repeticion || (repeticion === 'alternas' && empieza !== inicial.empieza)) {
       cambios.repeticion = repeticion;
       cambios.ancla = repeticion === 'alternas' ? (empieza === 'siguiente' ? addDays(lunesDe(hoy), 7) : lunesDe(hoy)) : '';
@@ -157,10 +173,32 @@ function HojaActividad({ inicial, esNueva, estado, asignaturas, accent, hoy, onG
           {esNueva ? 'Puedes marcar varios días.' : 'Marca más días para repetirla: se añade una copia en cada uno.'}
         </p>
 
+        {principal && <span className="block text-xs mb-1 font-semibold" style={{ color: COLORS.text }} data-borrador-temporada-principal="">{principal.nombre}</span>}
         <div className="grid grid-cols-2 gap-2">
           <Field label="Empieza"><TextInput type="time" value={inicio} onChange={(e) => { setInicio(e.target.value); setError(''); }} data-borrador-campo="inicio" /></Field>
           <Field label="Termina"><TextInput type="time" value={fin} onChange={(e) => { setFin(e.target.value); setError(''); }} data-borrador-campo="fin" /></Field>
         </div>
+        {otras.map((t) => {
+          const h = horasT[t.id] || { inicio: '', fin: '' };
+          const poner = (k, v) => { setError(''); setHorasT((x) => ({ ...x, [t.id]: { ...h, [k]: v } })); };
+          return (
+            <div key={t.id} data-borrador-temporada-horas={t.id}>
+              <span className="block text-xs mb-1 font-semibold" style={{ color: COLORS.text }}>{t.nombre}</span>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Empieza"><TextInput type="time" value={h.inicio} onChange={(e) => poner('inicio', e.target.value)} data-borrador-campo={`inicio-${t.id}`} /></Field>
+                <Field label="Termina"><TextInput type="time" value={h.fin} onChange={(e) => poner('fin', e.target.value)} data-borrador-campo={`fin-${t.id}`} /></Field>
+              </div>
+              {h.inicio || h.fin ? (
+                <button type="button" onClick={() => setHorasT((x) => ({ ...x, [t.id]: { inicio: '', fin: '' } }))}
+                  className="text-[11px] font-semibold -mt-1 mb-2 toque-44" style={{ color: accent }} data-borrador-temporada-igual={t.id}>
+                  {TEXTOS_TEMPORADAS.igual(principal ? principal.nombre : 'la principal')}
+                </button>
+              ) : (
+                <p className="text-[11px] -mt-1 mb-2" style={{ color: COLORS.textMuted }}>{`Vacío: ${TEXTOS_TEMPORADAS.igual(principal ? principal.nombre : 'la principal').toLowerCase()}.`}</p>
+              )}
+            </div>
+          );
+        })}
 
         <button type="button" onClick={() => setMas((x) => !x)} aria-expanded={mas} data-borrador-mas=""
           className="text-xs font-semibold mb-3 toque-44" style={{ color: accent }}>
@@ -310,6 +348,51 @@ function MenuDia({ dia, accent, onCopiar, onVaciar, onCerrar }) {
   );
 }
 
+/* ── TEMPORADAS HORARIAS (D-I9) ─────────────────────────────────────────────────────────────────────────────────────
+   Ver: qué temporada se pinta aquí (no cambia nada). Se usa: la que usa la agenda, automática por la fecha o elegida a
+   mano; cambiarla es un cambio del borrador, que llega a la agenda al guardar (N-1 incluido). */
+function PanelTemporadas({ temporadas, vista, hoy, accent, onVer, onElegir }) {
+  const chip = (activo) => ({
+    background: activo ? hexToRgba(accent, 0.18) : COLORS.surface2,
+    border: `1px solid ${activo ? accent : COLORS.border}`, color: COLORS.text,
+  });
+  return (
+    <Card>
+      <div data-borrador-temporadas={temporadas.manual || 'auto'}>
+        <p className="text-sm font-semibold" style={{ color: COLORS.text }}>{TEXTOS_TEMPORADAS.titulo}</p>
+        <p className="text-xs mb-2" style={{ color: COLORS.textMuted }}>{TEXTOS_TEMPORADAS.ayuda}</p>
+        <span className="block text-xs mb-1 font-medium" style={{ color: COLORS.textMuted }}>Ver en el editor</span>
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          {temporadas.lista.map((t) => (
+            <button key={t.id} type="button" onClick={() => onVer(t.id)} aria-pressed={vista && vista.id === t.id}
+              data-borrador-temporada-ver={t.id} className="px-2.5 py-1.5 rounded-full text-xs font-semibold toque-44" style={chip(vista && vista.id === t.id)}>
+              {t.nombre}
+            </button>
+          ))}
+        </div>
+        <span className="block text-xs mb-1 font-medium" style={{ color: COLORS.textMuted }}>La que usa tu agenda</span>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => onElegir('')} aria-pressed={!temporadas.manual} data-borrador-temporada-usar=""
+            className="px-2.5 py-1.5 rounded-full text-xs font-semibold toque-44" style={chip(!temporadas.manual)}>
+            {TEXTOS_TEMPORADAS.automatica}
+          </button>
+          {temporadas.lista.map((t) => (
+            <button key={t.id} type="button" onClick={() => onElegir(t.id)} aria-pressed={temporadas.manual === t.id}
+              data-borrador-temporada-usar={t.id} className="px-2.5 py-1.5 rounded-full text-xs font-semibold toque-44" style={chip(temporadas.manual === t.id)}>
+              {t.nombre}
+            </button>
+          ))}
+        </div>
+        {hoy && (
+          <p className="text-xs mt-2" style={{ color: COLORS.text }} data-borrador-temporada-hoy={hoy.id}>
+            {`${TEXTOS_TEMPORADAS.ahora(hoy.nombre)} (${hoy.manual ? TEXTOS_TEMPORADAS.manual.toLowerCase() : 'por la fecha'}).`}
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 /* ── LA SEMANA DEL BORRADOR ───────────────────────────────────────────────────────────────────────────────────────── */
 
 /* Una actividad del borrador: tocarla abre su hoja; su asa ⋮⋮ la mueve y su borde de abajo cambia la duración
@@ -435,7 +518,7 @@ function PanelFranjas({ franjas, accent, onAnadir, onEditar, onQuitar, onGenerar
         <div className="space-y-1 mb-2">
           {franjas.map((f) => (editando && editando.id === f.id ? (
             <div key={f.id} className="rounded-lg p-2" style={{ background: COLORS.surface2 }} data-borrador-franja-editar={f.id}>
-              {f.conHora && (
+              {(f.conHora || f.descanso) && (
                 <div className="grid grid-cols-2 gap-2">
                   <Field label="Empieza"><TextInput type="time" value={editando.inicio} onChange={(e) => { setEditando({ ...editando, inicio: e.target.value }); setError(''); }} data-borrador-franja-campo="inicio" /></Field>
                   <Field label="Termina"><TextInput type="time" value={editando.fin} onChange={(e) => { setEditando({ ...editando, fin: e.target.value }); setError(''); }} data-borrador-franja-campo="fin" /></Field>
@@ -443,7 +526,7 @@ function PanelFranjas({ franjas, accent, onAnadir, onEditar, onQuitar, onGenerar
               )}
               <Field label="Nombre (opcional)"><TextInput value={editando.etiqueta} onChange={(e) => setEditando({ ...editando, etiqueta: e.target.value })} placeholder="Recreo" data-borrador-franja-campo="etiqueta" /></Field>
               <div className="flex flex-wrap gap-2">
-                <BotonPequeno onClick={() => conError(onEditar(f.id, f.conHora ? { inicio: editando.inicio, fin: editando.fin, etiqueta: editando.etiqueta } : { etiqueta: editando.etiqueta }), () => setEditando(null))} data-borrador-franja-aplicar="">Aplicar</BotonPequeno>
+                <BotonPequeno onClick={() => conError(onEditar(f.id, f.conHora || f.descanso ? { inicio: editando.inicio, fin: editando.fin, etiqueta: editando.etiqueta } : { etiqueta: editando.etiqueta }), () => setEditando(null))} data-borrador-franja-aplicar="">Aplicar</BotonPequeno>
                 <BotonPequeno onClick={() => { setEditando(null); setError(''); }}>Cancelar</BotonPequeno>
               </div>
             </div>
@@ -461,9 +544,10 @@ function PanelFranjas({ franjas, accent, onAnadir, onEditar, onQuitar, onGenerar
             </div>
           ) : (
             <div key={f.id} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5" style={{ background: COLORS.surface2 }} data-borrador-franja-fila={f.id}>
-              <span className="text-xs font-semibold" style={{ color: COLORS.text }}>{f.conHora ? `${f.inicio}–${f.fin}` : '—'}</span>
-              {f.etiqueta && <span className="text-xs" style={{ color: COLORS.textMuted }}>{f.etiqueta}</span>}
-              <span className="text-[11px] ml-auto" style={{ color: COLORS.textMuted }}>{f.conHora ? `${f.minutos} min` : ''}</span>
+              <span className="text-xs font-semibold" style={{ color: COLORS.text }}>{f.conHora || f.descanso ? `${f.inicio}–${f.fin}` : '—'}</span>
+              {f.etiqueta && <span className="text-xs" style={{ color: COLORS.textMuted }} data-borrador-franja-etiqueta={f.descanso ? 'descanso' : ''}>{f.etiqueta}</span>}
+              {f.alcance && <span className="text-[11px]" style={{ color: COLORS.textMuted }} data-borrador-franja-alcance={f.dias.join(',')}>{f.alcance}</span>}
+              <span className="text-[11px] ml-auto" style={{ color: COLORS.textMuted }}>{f.conHora || f.descanso ? `${f.minutos} min` : ''}</span>
               <BotonPequeno onClick={() => { setQuitar(null); setError(''); setEditando({ id: f.id, inicio: f.inicio, fin: f.fin, etiqueta: f.etiqueta }); }} aria-label={`Editar la franja ${f.etiqueta || `${f.inicio}–${f.fin}`}`}>Editar</BotonPequeno>
               <BotonPequeno tono="negativo" onClick={() => { setEditando(null); setQuitar(f.id); }} aria-label={`Quitar la franja ${f.etiqueta || `${f.inicio}–${f.fin}`}`}>Quitar</BotonPequeno>
             </div>
@@ -624,8 +708,14 @@ export default function BorradorHorarioView({
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
 
   const todas = useMemo(() => [...asignaturas, ...(borrador ? borrador.asignaturasNuevas : [])], [asignaturas, borrador]);
-  const semana = useMemo(() => semanaDelBorrador(borrador, { asignaturas }), [borrador, asignaturas]);
-  const franjas = useMemo(() => franjasDelBorrador(borrador), [borrador]);
+  /* D-I9 — las temporadas del horario: cuál se está VIENDO aquí (por defecto, la que toca hoy) y cuál usa la agenda. */
+  const temporadas = useMemo(() => temporadasDelBorrador(borrador), [borrador]);
+  const [verTemporada, setVerTemporada] = useState(null);
+  const horarioAhora = borrador ? normalizarHorarioTop(borrador.estado).horarios.find((h) => h.id === horarioId) : null;
+  const temporadaHoy = horarioAhora ? temporadaDeFecha(horarioAhora, hoy) : null;
+  const vista = temporadas.lista.find((t) => t.id === verTemporada) || (temporadaHoy && temporadas.lista.find((t) => t.id === temporadaHoy.id)) || null;
+  const semana = useMemo(() => semanaDelBorrador(borrador, { asignaturas, temporadaId: vista ? vista.id : null }), [borrador, asignaturas, vista]);
+  const franjas = useMemo(() => franjasDelBorrador(borrador, { temporadaId: vista ? vista.id : null }), [borrador, vista]);
   const diferencias = useMemo(() => diferenciasDelBorrador(borrador, { asignaturas }), [borrador, asignaturas]);
   const hayCambios = hayCambiosEnBorrador(borrador);
   const horario = borrador ? normalizarHorarioTop(borrador.estado).horarios.find((h) => h.id === horarioId) : null;
@@ -675,7 +765,9 @@ export default function BorradorHorarioView({
     setHoja({
       bloqueId: c.id,
       inicial: {
-        nombre: c.nombre, dias: dia && dia.dia ? [dia.dia] : [], inicio: c.inicio, fin: c.fin, color: c.color || '',
+        nombre: c.nombre, dias: dia && dia.dia ? [dia.dia] : [],
+        inicio: c.horasPrincipal ? c.horasPrincipal.inicio : c.inicio, fin: c.horasPrincipal ? c.horasPrincipal.fin : c.fin,
+        horasTemporada: c.horasTemporada || {}, color: c.color || '',
         aula: c.aula || '', profesor: c.profesor || '', material: (c.material || []).join(', '), notas: c.notas || '',
         asignaturaId: c.asignaturaId || null, vinculoExiste: Boolean(c.vinculoExiste),
         repeticion: alternas ? 'alternas' : 'siempre',
@@ -697,10 +789,17 @@ export default function BorradorHorarioView({
       <ImportarHorarioView destino={horario.nombre || 'Horario'} borrador={borrador} leerEstado={leerEstado} hoy={hoy}
         asignaturas={asignaturas} accent={accent} preparada={importacion}
         onSalir={(p) => { setImportacion(p && p.filas && p.filas.length ? p : null); setImportando(false); }}
-        onIncorporar={({ borrador: b, preparada, incorporadas }) => {
+        onIncorporar={({ borrador: b, preparada, incorporadas, destino: d }) => {
           setBorrador(b); setImportacion(preparada); setImportando(false);
           const n = incorporadas.length;
-          setAviso({ tipo: 'hecho', texto: `${n === 1 ? 'Añadida 1 actividad' : `Añadidas ${n} actividades`} al borrador. «Deshacer» ${n === 1 ? 'la quita' : 'las quita todas'}.${preparada ? ' Lo que falta sigue en «Importar».' : ''}` });
+          /* D-I9, D-I10, D-I11 — lo que cambió del horario además de las actividades, en palabras. */
+          const extra = [
+            d && d.nombre ? `nombre «${d.nombre}»` : '',
+            d && d.grupo ? `grupo ${d.grupo}` : '',
+            d && d.temporadas ? `temporadas ${d.temporadas.join(' y ')}` : '',
+            d && d.descansos ? `${d.descansos} ${d.descansos === 1 ? 'descanso' : 'descansos'}` : '',
+          ].filter(Boolean);
+          setAviso({ tipo: 'hecho', texto: `${n === 1 ? 'Añadida 1 actividad' : `Añadidas ${n} actividades`} al borrador${extra.length ? ` (y ${extra.join(', ')})` : ''}. «Deshacer» ${n === 1 ? 'la quita' : 'las quita todas'}.${preparada ? ' Lo que falta sigue en «Importar».' : ''}` });
         }} />
     );
   }
@@ -796,7 +895,7 @@ export default function BorradorHorarioView({
 
       {hoja ? (
         <HojaActividad key={hoja.bloqueId || 'nueva'} inicial={hoja.inicial} esNueva={!hoja.bloqueId} estado={borrador.estado}
-          asignaturas={todas} accent={accent} hoy={hoy} onGuardar={guardarHoja} onCancelar={() => setHoja(null)}
+          asignaturas={todas} accent={accent} hoy={hoy} onGuardar={guardarHoja} onCancelar={() => setHoja(null)} temporadas={temporadas.lista}
           onEliminar={hoja.bloqueId ? () => { aplicar((s) => eliminarBloque(s, hoja.bloqueId)); setHoja(null); } : null}
           onDuplicar={hoja.bloqueId ? () => {
             const r = aplicar((s) => duplicarEnBorrador(s, { bloqueId: hoja.bloqueId, hoy }));
@@ -808,11 +907,16 @@ export default function BorradorHorarioView({
           } : null} />
       ) : (
         <>
+          {temporadas.lista.length > 0 && (
+            <PanelTemporadas temporadas={temporadas} vista={vista} hoy={temporadaHoy} accent={accent}
+              onVer={(id) => setVerTemporada(id)}
+              onElegir={(id) => aplicar((s) => elegirTemporadaEnBorrador(s, { horarioId, id }))} />
+          )}
           <PrimaryButton accent={accent} icon={Plus} onClick={() => abrirNueva(null)}>Añadir actividad</PrimaryButton>
           {franjasAbiertas ? (
             <PanelFranjas franjas={franjas} accent={accent} onCerrar={() => setFranjasAbiertas(false)}
               onAnadir={() => aplicar((s) => anadirFranjaEnBorrador(s, { horarioId }))}
-              onEditar={(filaId, datos) => aplicar((s) => editarFranjaEnBorrador(s, { horarioId, filaId, ...datos }))}
+              onEditar={(filaId, datos) => aplicar((s) => editarFranjaEnBorrador(s, { horarioId, filaId, ...datos, temporadaId: vista ? vista.id : null }))}
               onQuitar={(filaId) => aplicar((s) => quitarFranjaEnBorrador(s, { horarioId, filaId }))}
               onGenerar={(datos) => {
                 const r = aplicar((s) => generarFranjasEnBorrador(s, { horarioId, ...datos }));
@@ -835,7 +939,7 @@ export default function BorradorHorarioView({
                 onClase={abrirClase} onAnadir={() => abrirNueva(d.dia)}
                 libres={franjasLibresDelDia(franjas, d.clases)}
                 onAnadirEnFranja={(f) => abrirNueva(d.dia, { inicio: f.inicio, fin: f.fin })}
-                onArrastre={(c, dy, modo) => aplicar((st) => arrastrarEnBorrador(st, { bloqueId: c.id, dy, modo }))}
+                onArrastre={(c, dy, modo) => aplicar((st) => arrastrarEnBorrador(st, { bloqueId: c.id, dy, modo, temporadaId: vista ? vista.id : null }))}
                 menu={(
                   <MenuDia dia={d} accent={accent} onCerrar={() => setMenuDia(null)}
                     onCopiar={(dia, destino, sust) => {

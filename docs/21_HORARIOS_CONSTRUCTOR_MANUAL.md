@@ -521,3 +521,238 @@ antes de poder editar); solo se da si las funciones desaparecen a mitad de sesi�
 **Lo que no está probado (R1):** el iPhone; un Supabase real (el doble de Chromium imita PostgREST, no lo es); que la
 Preview apunte al proyecto de pruebas (sigue §11.6). **C-1 no hace que esa Preview pueda guardar**: solo hace que lo diga
 desde el principio.
+
+## 13. El aviso «sin protección» en la Preview de la Fase 5 (2026-12-05, investigación sin cambios de código)
+
+Josué, en la Preview de `44e736e` (v3.167.0): al entrar en Horarios sale «Tu cuenta todavía no tiene la protección de
+los cambios del horario…», desaparece «Editar horarios» y no se guarda nada.
+
+### 13.1 Qué comprobación lo provoca (código)
+
+- `App.jsx` llama a `w.comprobarProtocolo()` al crear el escritor (C-1). Esta función llama a `asegurarProtocolo()` →
+  `transporte.protocolo()` → `rpc/protegido_protocolo` (`src/lib/supabase.js:480`), que es **una lectura**.
+- `llamarProtegido` (`src/lib/supabase.js:448`) solo devuelve `sinFunciones` con **PGRST202, 42883 o un 404 de la ruta**.
+  `motivoDeTransporte` lo convierte en `sin_protocolo` → `bloquear('sin_protocolo')` → `motivoBloqueo()` =
+  `horario_protocolo` → `aplicarSoloLecturaHorario` → aviso y sin «Editar horarios».
+- **Sin conexión, sin sesión (401/JWT) o un error del servidor NO dan este aviso**: quedan pendientes y no bloquean.
+  Por eso este texto en concreto solo sale cuando el servidor contesta que la función **no existe**.
+- **El código hace lo que debe:** `test-escritor-operaciones` 154/154 y recorrido parcial «Horarios C-1» 37/37 (hoy). No
+  hay fallo de clasificación ni de inicialización que corregir. Quitar o aflojar esta comprobación rompería C-1 y DEP-35.
+
+### 13.2 La base de datos
+
+- **Producción `gbletrhhdppuiwrpoppf`** (la URL y la clave publicable se han leído del paquete público de
+  `jos-style.vercel.app`; la clave no se muestra ni se guarda). Se han hecho dos llamadas anónimas de solo lectura, sin
+  sesión y sin escribir nada:
+  - `rpc/protegido_protocolo` → **HTTP 404, PGRST202** «Could not find the function public.protegido_protocolo».
+  - Como control, una función inventada → la misma respuesta.
+  - PGRST202 sale de la caché de esquema de PostgREST, que no depende de permisos: una función instalada pero sin
+    permiso para `anon` daría 42501 (permiso denegado), no 404.
+  - **Conclusión: en producción el protocolo protegido NO está instalado.** Cuadra con lo documentado («en producción,
+    nada instalado»; la instalación D3/C-90 sigue pendiente).
+- **Pruebas `jyknycylusfqgjyfjhps`:** recibió la instalación completa en E2-0 (2026-11-22). **Sin comprobar hoy**: no hay
+  clave publicable de ese proyecto en la sesión ni en el repositorio (`.env.local` es un ejemplo) y no se ha buscado otra.
+
+### 13.3 A qué Supabase apunta la Preview
+
+- **Sin comprobar directamente:** la Preview pide inicio de sesión en Vercel (302 a `vercel.com/sso-api`), así que no se
+  puede leer su paquete, y las variables de entorno de Vercel no se ven desde la sesión.
+- **Deducción, que no prueba:** el aviso exige que el Supabase de la Preview conteste «la función no existe». Producción
+  contesta exactamente eso; el de pruebas tenía la instalación. Por eso lo más probable es que **la Preview apunte a
+  producción**. La otra posibilidad es que apunte al de pruebas y la instalación de E2-0 ya no esté.
+- ⚠️ **Si apunta a producción:** todo lo que no es el horario (Estudios, tareas, ajustes…) se guarda en la cuenta real
+  desde la Preview. El horario no, porque lo para la protección.
+
+### 13.4 Causa exacta
+
+**Es infraestructura, no código.** El Supabase de la Preview no tiene las funciones `protegido_*`
+(`supabase/horarios-instalacion.sql`), y C-1 lo detecta al cargar y pone Horarios en solo lectura, como estaba diseñado.
+La edición de Horarios **no puede funcionar** en esa Preview hasta que se cumpla una de dos condiciones:
+- **(a)** que la Preview apunte al Supabase de pruebas con la instalación;
+- **(b)** que se instale el protocolo en el Supabase al que apunta.
+
+Si ese es producción, la instalación es el paso C-90 previo a integrar en `main` y no se propone como arreglo de la
+Preview.
+
+### 13.5 Lo que haría falta (todo necesita a Josué; nada hecho)
+
+1. **Comprobar el destino de la Preview (solo leer):**
+   - Ve a Vercel → proyecto `jos-style` → Settings → Environment Variables → `VITE_SUPABASE_URL`.
+   - Mira qué valor tiene asignado el entorno **Preview** y si su subdominio es `jyknycylusfqgjyfjhps` o
+     `gbletrhhdppuiwrpoppf`. No copies la clave.
+2. **Si es producción**, la opción recomendada es que Josué cambie (o autorice cambiar) las dos variables del entorno
+   **Preview** al proyecto de pruebas:
+   - `VITE_SUPABASE_URL`;
+   - `VITE_SUPABASE_ANON_KEY`.
+
+   Después hay que volver a desplegar la Preview, porque Vite fija las variables al construir. Para eso basta un nuevo
+   despliegue de la rama desde Vercel; no hace falta commit.
+3. **Comprobar el proyecto de pruebas.** Con la sesión de Josué en su editor SQL, ejecutar la consulta de solo lectura
+   `select public.protegido_protocolo() -> 'reglas';` (la de `supabase/horarios-instalacion.sql`, paso 3). Si da error
+   «function does not exist», hay que reinstalar allí `supabase/horarios-instalacion.sql` con su autorización expresa.
+4. **Instalar en producción:** no como arreglo de la Preview. Es C-90 (antes de integrar en `main`), con su
+   autorización y su vuelta atrás.
+
+### 13.6 Punto de continuidad
+
+- **Estado de la edición de Horarios en la Preview:** en solo lectura por diseño (C-1). No se pierde nada: la protección
+  hace lo que debe.
+- **Cambios:** ninguno en el código, en Vercel ni en Supabase; solo esta sección (sin commit).
+- **Siguiente paso:** esperar a que Josué compruebe la variable del paso 1 y decida entre 2 y 3. Hasta saberlo, no usar
+  la Preview con datos reales.
+
+### 13.7 Intento de leer el destino desde los recursos públicos de la Preview (2026-12-06, solo lectura)
+
+- **Preview investigada:** `https://jos-style-7afvgwbhm-jcarbopollo-afks-projects.vercel.app` (`44e736e`, v3.167.0).
+- **Resultado: no se ha podido determinar.** **Todas** las rutas de la Preview contestan **302 a `vercel.com/sso-api`**
+  (la protección de despliegues de Vercel). Es así también para los archivos estáticos:
+  - `/`, `/index.html` y `/manifest.webmanifest`;
+  - `/assets/index-BT19Erdt.css`, un nombre real del build;
+  - `/ocr/spa.traineddata.gz`.
+
+  No se llega a ningún JavaScript compilado, así que no se puede leer `VITE_SUPABASE_URL`. El alias por rama
+  (`jos-style-git-…`) no resuelve (502, sin DNS público).
+- **La aplicación no enseña el host de Supabase** en ninguna pantalla (`grep` en `src/`), así que tampoco se ve desde
+  dentro.
+- **Se mantiene lo de §13.3 como deducción, no como prueba:** lo más probable es producción.
+- **Alternativas, todas de Josué y de solo lectura:**
+  1. **El código del despliegue en Vercel (recomendada).** Ve a Vercel → proyecto → Deployments → este despliegue →
+     pestaña *Source* (o *Output*, la que esté). Abre `assets/index-….js` y busca `supabase.co`. El subdominio que
+     aparezca delante es el proyecto: `jyknycylusfqgjyfjhps` es pruebas y `gbletrhhdppuiwrpoppf` es producción. No hay
+     que copiar nada más.
+  2. **Desde Safari, con la sesión de Vercel ya iniciada en la Preview.** Abre directamente la URL de
+     `/assets/index-….js`; el nombre exacto sale en el código fuente de la página o en la pestaña *Output*. Busca
+     `supabase.co` igual que en la opción 1.
+  3. **Indicio débil.** Entra en la Preview con tu cuenta, **sin guardar nada**. Si salen tus datos reales (Estudios,
+     tareas…), apunta a producción. No es concluyente si tienes la misma cuenta en los dos proyectos.
+  4. **Enlace para compartir.** El botón *Share* del despliegue genera un enlace temporal que salta la protección; con
+     él se podría repetir esta lectura desde la sesión. Crear ese enlace es una acción en Vercel y la decide Josué.
+- **Sin cambios:** ni Vercel, ni Supabase, ni código, ni datos. Nada de commit.
+
+### 13.8 Segundo intento con el enlace «Share» de Vercel (2026-12-06, solo lectura)
+
+- **Enlace probado:** `https://jos-style-git-claude-horarios-abe5ec-jcarbopollo-afks-projects.vercel.app`, copiado
+  por Josué desde Vercel → *Share* sin cambiar permisos. Es el **alias de la rama**, y no lleva el parámetro de acceso
+  temporal (`?_vercel_share=…`) que añade Vercel cuando genera un enlace que salta la protección.
+- **Resultado: tampoco se ha podido determinar.**
+  - `curl` contesta **302 a `vercel.com/sso-api`**.
+  - En Chromium (Playwright) acaba en **`vercel.com/login`** («Login – Vercel») y no carga ningún script de la aplicación.
+  - **La sesión de Claude no tiene inicio de sesión en Vercel** (ni token ni cookies), así que no hay ninguna «sesión
+    autenticada de Vercel» desde la que leer. No se ha intentado sortear la protección.
+- **La alternativa más sencilla sigue siendo la de §13.7.1:** que Josué, ya dentro de Vercel, abra el despliegue →
+  *Source*/*Output* → `assets/index-….js`, busque `supabase.co` y diga solo el subdominio.
+  - Otra opción: que el enlace *Share* que copie sea el que **termina en `?_vercel_share=…`**. Si el panel no lo
+    ofrece, generarlo puede exigir activar algo en Vercel, y eso lo decide él.
+- **Sin cambios:** ni Vercel, ni Supabase, ni código, ni datos; sin commit.
+
+### 13.9 Tercer intento: vías locales y metadatos del despliegue (2026-12-06, solo lectura)
+
+- **Despliegue:** commit `44e736eea7a184171bf216c04370dadee80486e6`, entorno *Preview*, creado por `vercel[bot]`, estado
+  `success`. Página de inspección en Vercel, sacada del estado del commit en GitHub:
+  `https://vercel.com/jcarbopollo-afks-projects/jos-style/3JtEnFLV7zcyWYXiGhQTyAbSPfNi`.
+- **Vías comprobadas, ninguna da el proyecto:**
+  1. **Vercel CLI:** no está instalada. No hay credenciales de Vercel en la sesión (ni `~/.vercel`, ni
+     `com.vercel.cli`, ni variables `VERCEL_*`/`VITE_*`, ni `.vercel/` en el repositorio).
+  2. **API de Vercel:** sin token contesta **403**. La página de inspección exige iniciar sesión en Vercel.
+  3. **Metadatos de GitHub** (despliegue, sus estados, estado del commit y *check-runs*): solo dan entorno, SHA, estado y
+     enlaces. El `payload` va vacío y no hay ningún dato de la configuración.
+  4. **La Preview y su alias:** protegidos (§13.7 y §13.8).
+  5. **Diagnóstico en el repositorio:** no hay ninguno que muestre el host de Supabase. Solo `src/lib/supabase.js:19-20`
+     lee `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`, y ninguna pantalla lo enseña. `.env.local` es un ejemplo
+     (`ejemplo.supabase.co`).
+  6. **Compilación local:** **no sirve como prueba**. No hay forma de demostrar que usaría las mismas variables que el
+     despliegue.
+- **Resultado: no identificado.** No se da por hecho «producción» por compartir el error (la deducción de §13.3 sigue
+  siendo solo eso).
+- **El único paso pendiente, de Josué y de solo lectura:**
+  1. Ya dentro de Vercel, abre la página de inspección de arriba → pestaña *Source* (u *Output*) → `assets/index-….js`.
+  2. Busca `supabase.co` y comunica **solo el subdominio** que va delante.
+- **Sin cambios:** ni Vercel, ni Supabase, ni código, ni datos; sin commit.
+
+### 13.10 Corrección de la conexión de la Preview (2026-12-06, autorizada por Josué; EN CURSO, parada)
+
+- **Diagnóstico de partida (Josué, leído en el JavaScript de la Preview):** la Preview apunta a **producción**
+  (`gbletrhhdppuiwrpoppf`).
+- **Autorizado:** cambiar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` **solo en Preview** al proyecto de pruebas
+  `jyknycylusfqgjyfjhps`, crear un despliegue Preview nuevo y comprobarlo. **No autorizado:** tocar Production,
+  ejecutar SQL o instalar funciones, cambiar datos, hacer merge o PR, cambiar `main` ni publicar.
+- **Credenciales, por el formulario seguro del entorno** (el valor nunca pasa por el chat ni por la sesión):
+  - Token de Vercel para `api.vercel.com`: **funciona**, con alcance del proyecto `jos-style`.
+  - Token para `api.supabase.com`: **rechazado** (401 «JWT could not be decoded», dos veces, con un minuto entre una y
+    otra). Lo guardado no es un token personal de Supabase válido; los válidos empiezan por `sbp_`.
+- **Configuración actual de Vercel, leída sin valores:** son dos entradas *sensitive*, cada una con destino
+  `['production', 'preview']`, sin rama:
+  - `VITE_SUPABASE_URL`, id `2wLqaR52…`;
+  - `VITE_SUPABASE_ANON_KEY`, id `BKavaWvg…`.
+- **Plan para tocar solo Preview:**
+  1. En cada entrada existente, quitar `preview` del destino sin reenviar su valor: queda solo en Production, con el
+     mismo id y el mismo valor.
+  2. Crear dos entradas nuevas, solo para `preview`, con la URL y la clave publicable de pruebas.
+  3. Lanzar un despliegue Preview nuevo de `44e736e`.
+  4. Leer su JavaScript para confirmar `jyknycylusfqgjyfjhps`.
+  5. Consultar el protocolo en pruebas, solo lectura y sin sesión: 404 PGRST202 = falta; 401/403 42501 = instalado.
+- **Estado: nada cambiado todavía** en Vercel ni en Supabase. Production y Preview siguen como estaban, con la Preview en
+  solo lectura en Horarios, que es lo seguro.
+- **Lo que hace falta para seguir:** que Josué cree un token personal en Supabase (cuenta → *Access Tokens*, empieza por
+  `sbp_`) y lo ponga en el secreto de red de `api.supabase.com` del entorno de Claude. El otro camino es que él mismo
+  ponga en Vercel las dos variables de Preview; en ese caso Claude hace el resto.
+- **Actualización (2026-12-06, segundo token de Supabase, `sbp_`):** el token nuevo **es válido**, pero solo ve
+  **un** proyecto: `gbletrhhdppuiwrpoppf` (producción, `ACTIVE_HEALTHY`).
+  - Pedir las claves de `jyknycylusfqgjyfjhps` → **403**, «sin privilegios».
+  - El proyecto de pruebas está en **otra cuenta u organización** de Supabase: el «Supabase independiente» de E2-0.
+  - Sobre producción solo se ha hecho la lista de proyectos (lectura). Nada más.
+  - **Sigue sin cambiarse nada** en Vercel ni en Supabase.
+  - **Para seguir hace falta** el token `sbp_` de la cuenta **dueña del proyecto de pruebas**, que sustituya al actual
+    en el formulario de `api.supabase.com`. La otra vía es la opción B de arriba: que Josué ponga las dos variables de
+    Preview en Vercel.
+  - Recomendación: revocar el token actual, que solo da acceso a producción, en cuanto deje de hacer falta.
+
+### 13.11 Corrección aplicada: la Preview apunta a pruebas (2026-12-06, autorizada por Josué)
+
+- **Credencial de Supabase:** un tercer token `sbp_`, de la cuenta dueña del proyecto de pruebas, guardado por el
+  formulario seguro. Solo ve `jyknycylusfqgjyfjhps`. Se leyó la lista de claves y se conservó **solo la publicable** (la
+  misma clase de clave que usa producción) en un archivo temporal privado, borrado al terminar. Las claves secretas no
+  se han usado ni guardado. Ninguna clave aparece en el chat, en los registros ni en este documento.
+- **Protocolo en pruebas, comprobado sin sesión y de solo lectura:**
+  - `protegido_protocolo`, `protegido_estado`, `protegido_leer`, `protegido_copia_vista` y `protegido_espacio`
+    contestan **42501, «permission denied»**: la función existe y está cerrada para `anon`, como manda
+    `horarios-instalacion.sql`.
+  - Como control, una función inventada contesta **PGRST202**.
+  - No se han llamado `protegido_aplicar` ni `protegido_copia_eliminar`, que escriben.
+  - **Conclusión: la instalación de E2-0 sigue en pruebas.** En producción falta (§13.2).
+- **Vercel, antes → después** (todas las entradas *sensitive* y sin rama; no se ha leído ni enviado ningún valor de
+  Production):
+
+  | Entrada | Antes | Después |
+  |---|---|---|
+  | `VITE_SUPABASE_URL` id `2wLqaR52…` | production + preview | **solo production** (mismo id, mismo valor, no reenviado) |
+  | `VITE_SUPABASE_ANON_KEY` id `BKavaWvg…` | production + preview | **solo production** (mismo id, mismo valor, no reenviado) |
+  | `VITE_SUPABASE_URL` id `KMInJF1m…` | — | **nueva, solo preview** → `https://jyknycylusfqgjyfjhps.supabase.co` |
+  | `VITE_SUPABASE_ANON_KEY` id `YHDN9zMm…` | — | **nueva, solo preview** → la clave publicable de pruebas |
+
+- **Production intacta:**
+  - Sus dos entradas conservan id, tipo y valor; solo se les quitó el destino `preview`.
+  - No se ha hecho ningún despliegue de producción: el último sigue siendo `dpl_4zMFjhV4…`, de antes de hoy.
+  - `jos-style.vercel.app` sigue sirviendo un paquete con `gbletrhhdppuiwrpoppf`.
+- **Despliegue Preview nuevo**, creado por la API de Vercel desde GitHub; no hay commit nuevo:
+  - id `dpl_2eRCFnUPanHgDXbU25PgeYosAvJ6`, rama `claude/horarios-fase4-constructor`, SHA
+    `44e736eea7a184171bf216c04370dadee80486e6`, estado **READY**, destino Preview (no producción);
+  - **v3.167.0**: C-1 y Fase 5;
+  - URL: `https://jos-style-hzh8ay24g-jcarbopollo-afks-projects.vercel.app`;
+  - el alias de la rama `jos-style-git-claude-horarios-abe5ec-jcarbopollo-afks-projects.vercel.app` apunta ahora a
+    este despliegue.
+- **JavaScript compilado, leído desde los archivos de salida del despliegue por la API de Vercel:**
+  - El nuevo (`assets/index-DiCTpbUY.js`) contiene **solo `jyknycylusfqgjyfjhps`** y la versión 3.167.0.
+  - Control: el antiguo (`dpl_3JtEnFLV…`, `assets/index-D3Q8itkn.js`) contiene `gbletrhhdppuiwrpoppf`. **La URL
+    antigua `jos-style-7afvgwbhm-…` sigue apuntando a producción**, porque un despliegue no cambia: no hay que usarla.
+- **Lo que sigue sin probar (R1):**
+  - Iniciar sesión en la Preview nueva: hace falta una cuenta **en el proyecto de pruebas**, que es distinto del de
+    producción. Si no existe, se crea desde la propia app en ese proyecto; sus datos son de prueba.
+  - Que C-1 deje editar con sesión: el protocolo con sesión, `protegido_protocolo() -> 'reglas'`, no se ha llamado
+    porque hace falta un usuario.
+  - Guardar un horario de prueba de punta a punta.
+  - Todo en Safari en el iPhone.
+- **Credenciales guardadas en el entorno de Claude (JC LIFESTYLE):** el token de Vercel y el token `sbp_` de la cuenta
+  de pruebas. Recomendado: revocarlos (y también el `sbp_` de la cuenta de producción del segundo intento) cuando ya no
+  hagan falta.
+- **Sin cambios:** Supabase (ni SQL ni datos), `main`, código, ni commit ni push.

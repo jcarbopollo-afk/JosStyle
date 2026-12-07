@@ -21947,7 +21947,7 @@ page.off('request', oirOcr_mh15);
   ok(['Solfeo', 'Coro', 'Armonía', 'Orquesta'].every((n) => listas.includes(n)) && f.length === 5, `🚨 MH15 — de la foto salen las cinco actividades, listas (${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
 }
 ok(fuera_mh15.length === 0, `🚨 MH15 — ni una petición fuera de la app mientras lee (${fuera_mh15.slice(0, 3).join(' | ')})`);
-ok(ocr_mh15.includes('worker.min.js') && ocr_mh15.includes('spa.traineddata.gz') && ocr_mh15.some((x) => /^tesseract-core-(simd-)?lstm\.wasm\.js$/.test(x)), `MH15 — …lo que necesita el OCR lo sirve la propia app, en /ocr/ (${[...new Set(ocr_mh15)].join(', ')})`);
+ok(ocr_mh15.includes('worker.min.js') && ocr_mh15.includes('spa.traineddata.gz') && ocr_mh15.includes('cat.traineddata.gz') && ocr_mh15.some((x) => /^tesseract-core-(simd-)?lstm\.wasm\.js$/.test(x)), `MH15 — …lo que necesita el OCR lo sirve la propia app, en /ocr/ (${[...new Set(ocr_mh15)].join(', ')})`);
 /* PDF (I-4) — de verdad, generados aquí por Chromium (datos de prueba): uno malformado y uno en blanco dan su aviso y no
    cambian nada; uno con texto se lee con pdf.js SIN cargar el OCR; uno escaneado (solo una imagen) se lee con el OCR. */
 const pdf_mh15 = async (html) => {
@@ -22001,6 +22001,223 @@ ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · PDF — otra vez');
 }
 ok(fuera_mh15.length === 0, `🚨 MH15 · PDF — ni una petición fuera de la app leyendo los PDF (${fuera_mh15.slice(0, 3).join(' | ')})`);
 ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 · PDF — leer los PDF no ha escrito nada');
+/* Horarios F5 · horario real (2026-12-06) — una foto de un horario como el de un instituto catalán (datos de prueba,
+   dibujados aquí): días en catalán, la franja doble «8:00-8:55 / (8:00-8:45)», una celda alta con cuatro optativas
+   (la franja queda centrada y la primera optativa, encima), optativas con barra, recreos (PATI) y celdas vacías. Se lee
+   con el OCR de verdad. Nada se añade solo: lo dudoso queda por revisar, y elegir la opción es corregir la fila. */
+const catalan_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 1200, height: 700 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:1px solid #333;padding:8px 12px;font-size:18px;vertical-align:middle;text-align:center}table{border-collapse:collapse}</style>
+    <table><tr><th></th><th>DILLUNS</th><th>DIMARTS</th><th>DIMECRES</th><th>DIJOUS</th><th>DIVENDRES</th></tr>
+    <tr><td>20:00-20:55<br>(20:00-20:45)</td><td>MATES CCSS (PAULA)<br>LLATÍ (GRACIELA)<br>GREC (KARINA)<br>ECONOMIA (LOLES)</td><td>FRANCÉS (CRISTINA)</td><td></td><td>HISTÒRIA (BORJA)</td><td>GREC (KARINA) /<br>ECONOMIA (LOLES)</td></tr>
+    <tr><td>20:55-21:50</td><td>LITERAT.UNIV (GONZALO)</td><td>Educación física</td><td>Matemàtiques</td><td></td><td>Lengua castellana</td></tr>
+    <tr><td>22:00-22:30</td><td>PATI</td><td>PATI</td><td>PATI</td><td>PATI</td><td>PATI</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · catalán — «Empezar con otra foto o texto»');
+fuera_mh15.length = 0;
+page.on('request', oirFuera_mh15);
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horari-1r-batx.png', mimeType: 'image/png', buffer: catalan_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), 'MH15 · catalán — la foto se ha leído (cabecera DILLUNS…DIVENDRES reconocida)');
+page.off('request', oirFuera_mh15);
+{
+  const f = await filas_mh15();
+  const resumen = JSON.stringify(f.map((x) => [x.nombre, x.estado, x.motivo]));
+  /* El OCR puede estropear alguna línea de las optativas (depende mucho de la escala, con cualquier idioma: `docs/22`
+     §10): lo que se exige es la estructura. Las letras catalanas se comprueban aparte, con la foto siguiente. */
+  const lunes = f.find((x) => /MATES/.test(x.nombre));
+  ok(lunes && lunes.estado === 'por_revisar' && /opciones/.test(lunes.texto) && /En el documento: 20:00-20:55 \(20:00-20:45\)/.test(lunes.texto),
+    `🚨 MH15 · catalán — el lunes a primera hora: UNA fila con las optativas, por revisar, con la franja doble a la vista (${resumen})`);
+  ok(f.filter((x) => /MATES|LLAT|RACINDO/.test(x.nombre)).length === 1, 'MH15 · catalán — …las optativas no se parten en varias actividades (ni la primera se va a otra fila)');
+  ok(lunes && (lunes.texto.match(/profesor\/a, probablemente/g) || []).length >= 2, 'MH15 · catalán — …y de cada una se dice qué parece el paréntesis (profesor/a, probablemente), sin decidirlo');
+  const listas = f.filter((x) => x.estado === 'lista').map((x) => x.nombre);
+  ok(listas.length >= 3 && listas.every((n) => /LITERAT|Educaci|Matem|Lengua/.test(n)),
+    `🚨 MH15 · catalán — listas solo celdas claras de la franja clara: nada de la franja doble, de las optativas ni de los recreos (${JSON.stringify(listas)})`);
+  ok(f.filter((x) => x.nombre === 'PATI').length === 5 && f.filter((x) => x.nombre === 'PATI').every((x) => x.estado === 'por_revisar' && /parece un descanso/.test(x.texto)),
+    'MH15 · catalán — los cinco PATI, por revisar como recreo');
+  ok(f.every((x) => x.estado !== 'rechazada'), `MH15 · catalán — ninguna rechazada: ni coincidencias falsas entre optativas ni internas (${resumen})`);
+  ok(f.filter((x) => /ECONOM/.test(x.nombre) && !/MATES/.test(x.nombre)).every((x) => x.estado === 'por_revisar'), 'MH15 · catalán — la celda del viernes (optativas) no queda lista aunque el OCR pierda una opción');
+  ok(f.length >= 12 && f.length <= 13, `MH15 · catalán — una fila por celda con texto (${f.length})`);
+  /* D-I7 b (Josué, 2026-12-06): «Es la mía» → la fila es esa optativa; las demás, a sus notas (no son actividades). Elegir
+     NO da por buena la franja doble: la fila sigue por revisar hasta mirarla. */
+  ok(await enFila_mh15(lunes ? lunes.nombre : '', '[data-importar-elegir="0"]'), 'MH15 · catalán — «Es la mía» en la primera opción');
+  const despues = await filas_mh15();
+  const elegida = despues.find((x) => /^MATES CCSS/.test(x.nombre) && !/\//.test(x.nombre));
+  ok(elegida && elegida.nombre === 'MATES CCSS (PAULA)' && /La tuya/.test(elegida.texto) && /Notas: Otras opciones en esta franja: /.test(elegida.texto),
+    `🚨 MH15 · catalán — …la fila pasa a ser esa opción y las demás van a sus notas (${elegida ? JSON.stringify(elegida.texto) : JSON.stringify(despues.map((x) => x.nombre))})`);
+  ok(elegida && elegida.estado === 'por_revisar' && /Revisa la hora/.test(elegida.texto), '🚨 MH15 · catalán — …y sigue por revisar por la franja doble (elegir no la da por buena)');
+  /* D-I8 b: el profesor se PROPONE; solo con «Sí» va aparte. */
+  ok(elegida && /¿«PAULA» es tu profesor\/a\?/.test(elegida.texto) && !/Profesor\/a: PAULA/.test(elegida.texto), 'MH15 · catalán — se propone «PAULA» como profesor/a, sin guardarlo');
+  ok(await enFila_mh15('MATES CCSS (PAULA)', '[data-importar-profesor="si"]'), 'MH15 · catalán — «Sí, guardarlo como profesor/a»');
+  const conProfe = await fila_mh15('MATES CCSS');
+  ok(conProfe && /Profesor\/a: PAULA/.test(conProfe.texto) && !/es tu profesor/.test(conProfe.texto), `🚨 MH15 · catalán — …la actividad se llama «MATES CCSS» y el profesor va aparte (${JSON.stringify((await filas_mh15()).map((x) => x.nombre))})`);
+  ok(await enFila_mh15('MATES CCSS', '[data-importar-profesor="quitar"]') && !!(await fila_mh15('MATES CCSS (PAULA)')), 'MH15 · catalán — «Quitar» lo deja como venía');
+  ok(await enFila_mh15('MATES CCSS (PAULA)', '[data-importar-profesor="si"]'), 'MH15 · catalán — se vuelve a confirmar');
+  ok(await enFila_mh15('MATES CCSS', '[data-importar-bien]') && (await fila_mh15('MATES CCSS'))?.estado === 'lista', 'MH15 · catalán — mirada la franja («Está bien»), queda lista');
+}
+ok(fuera_mh15.length === 0, '🚨 MH15 · catalán — leída sin ninguna petición fuera de la app');
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 · catalán — leer y revisar no ha escrito nada');
+/* Letras catalanas (`IDIOMAS_OCR` = catalán + castellano, `docs/22` §10): solo con los datos del castellano salían
+   «Matematiques», «Angles» y «Ciéncies». Ahora se conservan tal cual vienen; nada se traduce. */
+const acentos_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 1200, height: 600 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:1px solid #333;padding:10px 14px;font-size:20px}table{border-collapse:collapse}</style>
+    <table><tr><th></th><th>DILLUNS</th><th>DIMARTS</th><th>DIMECRES</th></tr>
+    <tr><td>21:00-21:55</td><td>Matemàtiques</td><td>Història</td><td>Anglès</td></tr>
+    <tr><td>21:55-22:50</td><td>Ciències naturals</td><td>Llengua catalana</td><td>Educació física</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · acentos — «Empezar con otra foto o texto»');
+fuera_mh15.length = 0;
+page.on('request', oirFuera_mh15);
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horari-accents.png', mimeType: 'image/png', buffer: acentos_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), 'MH15 · acentos — la foto se ha leído');
+page.off('request', oirFuera_mh15);
+{
+  const f = await filas_mh15();
+  const nombres = f.map((x) => x.nombre);
+  ok(['Matemàtiques', 'Anglès', 'Ciències naturals', 'Llengua catalana'].every((n) => nombres.includes(n)),
+    `🚨 MH15 · acentos — las letras catalanas se conservan: Matemàtiques, Anglès, Ciències (${JSON.stringify(nombres)})`);
+  ok(f.length === 6, `MH15 · acentos — una fila por celda (${f.length})`);
+}
+ok(fuera_mh15.length === 0, '🚨 MH15 · acentos — sin ninguna petición fuera de la app');
+/* Horarios F5 · el documento (Josué, 2026-12-07, con su horario real): el título «1HCS» de la esquina, qué horario es (se
+   pregunta: el título no lo dice), las dos versiones horarias (la principal y la del paréntesis: se dice UNA vez qué
+   significan y no se duplica ninguna clase), los descansos (huecos de 20 min entre franjas) y las celdas vacías (sin
+   clase, no son actividades). Datos de prueba con la forma del horario real, pegados como texto. */
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · documento — «Empezar con otra foto o texto»');
+ok(await pulsar('Pegar una tabla o un texto'), 'MH15 · documento — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', [
+  '1HCS\tDILLUNS\tDIMARTS\tDIMECRES',
+  '"4:00-4:55\n(4:00-4:45)"\t"ANGLÉS\n(GRACIELA)"\t"GREC (KARINA)\nECONOMIA (LOLES)"\t"HISTÒRIA\n(BORJA)"',
+  '"4:55-5:50\n(4:45-5:30)"\t"CASTELLÀ\n(GONZALO)"\t"RELIGIÓ\n(PEP)"\t',
+  '"6:10-7:05\n(5:30-6:15)"\t"FILOSOFIA\n(JOSE T)"\t"VALENCIÀ\n(KARINA)"\t"TUTORIA\n(GONZALO)"',
+].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH15 · documento — «Leer el texto»');
+await page.waitForSelector('[data-importar-documento]', { timeout: 10000 }).catch(() => {});
+const doc_mh15 = () => page.evaluate(() => {
+  const d = document.querySelector('[data-importar-documento]');
+  if (!d) return null;
+  const q = (s) => d.querySelector(s);
+  return {
+    titulo: q('[data-importar-titulo]')?.getAttribute('data-importar-titulo'),
+    grupo: q('[data-importar-grupo]')?.getAttribute('data-importar-grupo') || null,
+    nombre: q('[data-importar-nombre]')?.getAttribute('data-importar-nombre') || null,
+    contexto: q('[data-importar-contexto]')?.getAttribute('data-importar-contexto'),
+    confirmado: q('[data-importar-contexto]')?.getAttribute('data-importar-contexto-confirmado'),
+    versiones: q('[data-importar-versiones]')?.getAttribute('data-importar-versiones') || null,
+    descansos: [...d.querySelectorAll('[data-importar-descanso]')].map((x) => [x.getAttribute('data-importar-descanso'), x.getAttribute('data-clase'), x.innerText.trim(), x.getAttribute('data-incluido')]),
+    vacias: q('[data-importar-vacias]')?.innerText || '',
+    texto: d.innerText,
+  };
+});
+const pulsarDoc_mh15 = (sel) => page.evaluate((s) => { const b = document.querySelector(`[data-importar-documento] ${s}`); if (!b) return false; b.click(); return true; }, sel);
+{
+  const d = await doc_mh15();
+  const f = await filas_mh15();
+  /* D-I11 (Josué, 2026-12-07): «1HCS» es el grupo o clase, no el título (antes se tomaba como título: se da la vuelta). */
+  ok(d && d.titulo === '' && /El documento no trae un título claro/.test(d.texto), `🚨 MH15 · documento — «1HCS» NO es el título: el documento no trae uno claro (${d && d.titulo})`);
+  ok(d && d.grupo === '1HCS' && /Grupo o clase: 1HCS/.test(d.texto), `🚨 MH15 · documento — «1HCS» se conserva como grupo o clase (${d && d.grupo})`);
+  ok(d && d.nombre === 'no' && /ya tiene actividades: su nombre y su tipo no cambian/.test(d.texto), 'MH15 · documento — el horario de destino ya tiene actividades: su nombre no se toca');
+  ok(!f.some((x) => /1HCS/.test(x.nombre)), 'MH15 · documento — «1HCS» no es ninguna asignatura');
+  ok(d && d.contexto === '' && d.confirmado === 'no' && /¿Qué horario es\?/.test(d.texto) && /Elige qué es/.test(d.texto), 'MH15 · documento — el título no dice qué horario es: se pregunta, sin elegir nada');
+  ok(d && d.versiones === 'pregunta' && /Cada franja trae dos horas/.test(d.texto), 'MH15 · documento — se ven las dos horas de cada franja y se pregunta UNA vez qué significan');
+  ok(d && d.descansos.length === 1 && d.descansos[0][1] === 'revisar' && /Hueco de 20 min · 05:50–06:10/.test(d.descansos[0][2]), `MH15 · documento — sin contexto, el hueco de 20 min se enseña como posible descanso, sin darlo por seguro (${JSON.stringify(d && d.descansos)})`);
+  ok(d && /Sin clase \(1\)/.test(d.vacias) && /miércoles 04:55–05:50/.test(d.vacias), `MH15 · documento — la celda vacía: «sin clase», no se importa (${d && d.vacias})`);
+  ok(f.length === 8 && !f.some((x) => x.estado === 'lista'), `MH15 · documento — 8 filas (una por celda con algo), ninguna lista hasta decir qué es la otra hora (${JSON.stringify(f.map((x) => [x.nombre, x.estado]))})`);
+  ok(f.filter((x) => /GREC/.test(x.nombre)).length === 1, 'MH15 · documento — GREC / ECONOMIA: UNA fila (optativas, no dos clases a la vez)');
+}
+ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="colegio"]'), 'MH15 · documento — «Colegio»');
+{
+  const d = await doc_mh15();
+  ok(d && d.contexto === 'colegio' && d.confirmado === 'si', 'MH15 · documento — confirmado: colegio');
+  ok(d && d.descansos.length === 1 && d.descansos[0][1] === 'descanso' && d.descansos[0][3] === 'si' && /Descanso · 05:50–06:10 · 20 min/.test(d.descansos[0][2]), `🚨 MH15 · documento — en un colegio, el hueco de 20 min es un descanso, y se añadirá como franja (${JSON.stringify(d && d.descansos)})`);
+  ok(d && /franjas «Descanso»/.test(d.texto) && !/patio/i.test(d.texto), 'MH15 · documento — se dice «Descanso» (nunca «patio») y que va como franja');
+  const dias_mh15 = await page.evaluate(() => [...document.querySelectorAll('[data-importar-descanso-dias]')].map((x) => x.getAttribute('data-importar-descanso-dias')));
+  ok(JSON.stringify(dias_mh15) === '["1,2"]' && /Descanso · 05:50–06:10 · 20 min\s*· lun, mar$/m.test(d.descansos[0][2]), `🚨 MH15 · documento — el descanso, solo lunes y martes: el miércoles no hay clase justo antes (${JSON.stringify(dias_mh15)} ${d.descansos[0][2]})`);
+}
+ok(await pulsarDoc_mh15('[data-importar-version="sep_jun"]'), 'MH15 · documento — «de octubre a mayo / septiembre y junio»');
+{
+  const d = await doc_mh15();
+  const f = await filas_mh15();
+  ok(d && d.versiones === 'sep_jun', 'MH15 · documento — decidido una vez para todo el horario');
+  const angles = f.find((x) => x.nombre === 'ANGLÉS (GRACIELA)');
+  ok(angles && angles.estado === 'lista' && /Septiembre y junio: 04:00–04:45/.test(angles.texto) && !/Revisa la hora/.test(angles.texto), `🚨 MH15 · documento — cada fila conserva su otra hora y queda lista, sin elegir fila a fila (${angles && JSON.stringify(angles.texto)})`);
+  ok(f.filter((x) => x.estado === 'lista').length === 7 && (f.find((x) => /GREC/.test(x.nombre)) || {}).estado === 'por_revisar', `MH15 · documento — 7 listas; la de optativas sigue por revisar (${JSON.stringify(f.map((x) => [x.nombre, x.estado]))})`);
+  ok(f.length === 8, 'MH15 · documento — ninguna clase duplicada');
+  ok(/Sí, guardarlo como profesor\/a/.test(angles ? angles.texto : ''), 'MH15 · documento — en un colegio, el paréntesis es el profesor/a');
+  const filo = f.find((x) => /FILOSOFIA/.test(x.nombre));
+  ok(filo && /¿«JOSE T» es tu profesor\/a\?/.test(filo.texto), 'MH15 · documento — «JOSE T» se propone como profesor/a (sin guardarlo)');
+}
+ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="trabajo"]'), 'MH15 · documento — se cambia a «Trabajo»');
+{
+  const d = await doc_mh15();
+  const f = await filas_mh15();
+  ok(d && d.versiones === 'pregunta' && !/septiembre y junio/i.test(d.texto.split('¿Qué significa?')[1] || ''), 'MH15 · documento — en un trabajo no se ofrece «septiembre y junio» y la decisión se vuelve a preguntar');
+  ok(d && d.descansos.every((x) => x[1] === 'revisar'), 'MH15 · documento — …y no se aplican las reglas del colegio a los huecos');
+  ok(/es tu responsable\?/.test((f.find((x) => x.nombre === 'ANGLÉS (GRACIELA)') || {}).texto || ''), 'MH15 · documento — …y la persona del paréntesis es «responsable»');
+}
+ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="colegio"]') && await pulsarDoc_mh15('[data-importar-version="sep_jun"]'), 'MH15 · documento — de vuelta: colegio y septiembre y junio');
+ok(((await filas_mh15()).filter((x) => x.estado === 'lista').length === 7), 'MH15 · documento — otra vez 7 listas');
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 · documento — revisar el documento no ha escrito nada');
+{
+  /* D-I9 y D-I10 en la app: añadir al borrador crea las temporadas y el descanso; el editor deja ver cada temporada y
+     elegirla a mano; un Deshacer lo quita todo. Nada se escribe (es el borrador). */
+  const sep_mh15 = await page.evaluate(() => (document.querySelector('[data-importar-documento]')?.innerText || '').includes('Sin clase'));
+  ok(sep_mh15, 'MH15 · temporadas — en la revisión');
+  ok(await pulsar('Añadir 7 al borrador'), 'MH15 · temporadas — «Añadir 7 al borrador»');
+  await page.waitForSelector('[data-borrador-temporadas]', { timeout: 10000 }).catch(() => {});
+  const aviso = await ver();
+  ok(/Añadidas 7 actividades al borrador \(y grupo 1HCS, temporadas Octubre a mayo y Septiembre y junio, 1 descanso\)/.test(aviso), `🚨 MH15 · temporadas — el aviso dice lo que cambia del horario (${(aviso.match(/Añadidas[^.]*\./) || [''])[0]})`);
+  const temporadas = () => page.evaluate(() => {
+    const t = document.querySelector('[data-borrador-temporadas]');
+    const angles = [...document.querySelectorAll('[data-borrador-tarjeta]')].find((x) => /ANGLÉS/.test(x.innerText));
+    return {
+      usar: t?.getAttribute('data-borrador-temporadas') || null,
+      hoy: t?.querySelector('[data-borrador-temporada-hoy]')?.innerText || '',
+      ver: [...(t?.querySelectorAll('[data-borrador-temporada-ver]') || [])].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('data-borrador-temporada-ver')),
+      angles: angles ? angles.querySelector('[data-borrador-hora]')?.innerText : null,
+      tarjetas: document.querySelectorAll('[data-borrador-tarjeta]').length,
+    };
+  });
+  const clic = (sel) => page.evaluate((s2) => { const b = document.querySelector(s2); if (!b) return false; b.click(); return true; }, sel);
+  let t = await temporadas();
+  ok(t.usar === 'auto' && /Ahora se usa: (Octubre a mayo|Septiembre y junio) \(por la fecha\)/.test(t.hoy), `🚨 MH15 · temporadas — el editor tiene las dos temporadas, en automático, y dice cuál toca hoy (${t.hoy})`);
+  const tarjetasPrincipal = (await clic('[data-borrador-temporada-ver="principal"]')) && (await temporadas());
+  ok(tarjetasPrincipal && tarjetasPrincipal.angles === '04:00–04:55', `MH15 · temporadas — viendo octubre a mayo, ANGLÉS 04:00–04:55 (${tarjetasPrincipal && tarjetasPrincipal.angles})`);
+  const tarjetasSep = (await clic('[data-borrador-temporada-ver="sep_jun"]')) && (await temporadas());
+  ok(tarjetasSep && tarjetasSep.angles === '04:00–04:45' && JSON.stringify(tarjetasSep.ver) === '["sep_jun"]', `🚨 MH15 · temporadas — viendo septiembre y junio, la MISMA clase a 04:00–04:45 (${tarjetasSep && tarjetasSep.angles})`);
+  ok(tarjetasSep && tarjetasPrincipal && tarjetasSep.tarjetas === tarjetasPrincipal.tarjetas, 'MH15 · temporadas — las mismas actividades en las dos temporadas: nada duplicado');
+  ok(await clic('[data-borrador-temporada-usar="sep_jun"]'), 'MH15 · temporadas — «Septiembre y junio» a mano');
+  t = await temporadas();
+  ok(t.usar === 'sep_jun' && /Ahora se usa: Septiembre y junio \(elegida a mano\)/.test(t.hoy), `🚨 MH15 · temporadas — elegida a mano, y se dice (${t.hoy})`);
+  ok(await clic('[data-borrador-temporada-usar=""]'), 'MH15 · temporadas — «Automática, según la fecha»');
+  ok((await temporadas()).usar === 'auto', 'MH15 · temporadas — de vuelta en automático');
+  ok(await clic('[data-borrador-franjas-abrir]'), 'MH15 · temporadas — «Franjas horarias»');
+  const descansoFranja = await page.evaluate(() => [...document.querySelectorAll('[data-borrador-franja-etiqueta="descanso"]')].map((x) => x.closest('[data-borrador-franja-fila]').innerText.replace(/\s+/g, ' ')));
+  ok(descansoFranja.length === 0, `MH15 · temporadas — viendo septiembre y junio, el descanso de octubre a mayo no está (${JSON.stringify(descansoFranja)})`);
+  await clic('[data-borrador-franjas-cerrar]');
+  await clic('[data-borrador-temporada-ver="principal"]');
+  await clic('[data-borrador-franjas-abrir]');
+  const descansoP = await page.evaluate(() => [...document.querySelectorAll('[data-borrador-franja-etiqueta="descanso"]')].map((x) => x.closest('[data-borrador-franja-fila]').innerText.replace(/\s+/g, ' ')));
+  ok(descansoP.length === 1 && /05:50–06:10 Descanso Solo Octubre a mayo · lun, mar 20 min/.test(descansoP[0])
+    && (await page.evaluate(() => document.querySelector('[data-borrador-franja-alcance]')?.getAttribute('data-borrador-franja-alcance'))) === '1,2', `🚨 MH15 · temporadas — viendo octubre a mayo, la franja «Descanso» 05:50–06:10, que dice de qué temporada y de qué días es (lunes y martes) (${JSON.stringify(descansoP)})`);
+  await clic('[data-borrador-franjas-cerrar]');
+  /* Elegir a mano y volver a automática son dos pasos del borrador: se deshacen antes, uno a uno. */
+  ok(await clic('[data-borrador-deshacer]') && await clic('[data-borrador-deshacer]'), 'MH15 · temporadas — «Deshacer» dos veces (las dos elecciones de temporada)');
+  ok((await temporadas()).usar === 'auto', 'MH15 · temporadas — …y vuelve a como quedó al importar');
+  ok(await clic('[data-borrador-deshacer]'), 'MH15 · temporadas — «Deshacer» una vez más');
+  const despues = await page.evaluate(() => ({ temporadas: !!document.querySelector('[data-borrador-temporadas]'), cuenta: document.querySelector('[data-borrador-cuenta]')?.innerText || '' }));
+  ok(!despues.temporadas && /Sin cambios/.test(despues.cuenta), `🚨 MH15 · temporadas — UN Deshacer quita la importación entera: clases, temporadas y descanso (${JSON.stringify(despues)})`);
+  ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']) && !(almacen.horarioTop.horarios || []).some((h) => h && h.temporadas), '🚨 MH15 · temporadas — nada se ha escrito (todo era el borrador)');
+  ok(await pulsar('Importar (1 sin añadir)'), 'MH15 · temporadas — se vuelve a «Importar» (queda la fila de optativas)');
+}
 /* Una foto con la letra MUY grande (como una foto de cerca hecha con el móvil): leída de una vez salía basura; con la
    segunda lectura a la escala buena (`ladoParaReleer`), sale la tabla. */
 const grande_mh15 = await (async () => {
@@ -22032,6 +22249,76 @@ ok(nuevos_mh15.length === 0, `MH15 — ni un error en la consola${nuevos_mh15.le
 errores.splice(erroresAntes_mh15);
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 for (const [k, v] of Object.entries(deAntes_mh15)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios · temporadas y descansos en el editor de siempre (Josué, 2026-12-07, `docs/22` §13) ──────────────────
+   Antes de la Preview: la hoja de una clase abierta desde la agenda dice de qué temporada son las horas que enseña y,
+   con «Todos los días iguales», cambia SOLO esas (antes las escribía en silencio como horas de octubre a mayo). La
+   cuadrícula dice que enseña la temporada principal y pinta cada descanso solo en sus días. Sufijo `_mh16`. Deja
+   `almacen` como estaba. */
+console.log('\n── Horarios · temporadas y descansos en el editor de siempre ──');
+const deAntes_mh16 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh16 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh16', 'Colegio MH16', {
+    tipo: 'escolar', temporadaManual: 'sep_jun',
+    temporadas: [{ id: 'principal', nombre: 'Octubre a mayo', meses: [10, 11, 12, 1, 2, 3, 4, 5], principal: true }, { id: 'sep_jun', nombre: 'Septiembre y junio', meses: [9, 6], principal: false }],
+    filas: [
+      { id: 'mh16-f1', inicio: '08:00', fin: '09:00', posicion: 0 },
+      { id: 'mh16-d', tipo: 'separador', etiqueta: 'Descanso', inicio: '09:00', fin: '09:20', posicion: 1, enTemporadas: ['principal'], enDias: [1, 2] },
+      { id: 'mh16-f2', inicio: '09:20', fin: '10:20', posicion: 2 },
+      { id: 'mh16-ds', tipo: 'separador', etiqueta: 'Descanso', inicio: '08:45', fin: '09:15', posicion: 3, enTemporadas: ['sep_jun'] },
+    ],
+  })],
+  actividades: [],
+  bloques: D7_mh4.map((d) => ({ id: `mh16-l-${d}`, horarioId: 'mh16', columnaId: `mh16-c${d}`, inicio: '08:00', fin: '09:00', titulo: 'Lengua MH16', horasTemporada: { sep_jun: { inicio: '08:00', fin: '08:45' } } })),
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH16 — se abre Horario');
+await esperarTexto(/Lengua MH16|Colegio MH16/);
+ok(await pulsar('Semana'), 'MH16 — la vista Semana');
+ok(await esperarQue_abis(() => tocarSel_mh7('button[data-horario-semana-actividad="Lengua MH16"]'), 8000), 'MH16 — tocar Lengua (con la temporada «Septiembre y junio» elegida a mano)');
+ok(await esperarQue_abis(async () => /Cambiar hora/.test(await ver()), 5000), 'MH16 — …abre su detalle');
+{
+  const h = await page.evaluate(() => ({ t: document.querySelector('[data-bloque-temporada]')?.getAttribute('data-bloque-temporada') || '', texto: document.querySelector('[data-bloque-temporada]')?.closest('div')?.innerText || '' }));
+  ok(h.t === 'sep_jun' && /08:00 – 08:45/.test(h.texto) && /Horas de Septiembre y junio/.test(h.texto), `🚨 MH16 — el detalle dice de qué temporada son las horas que enseña (${JSON.stringify(h)})`);
+}
+ok(await pulsar('Cambiar hora'), 'MH16 — «Cambiar hora»');
+ok(/Cambias las horas de Septiembre y junio\. Las de las demás temporadas no cambian\./.test(await ver()), 'MH16 — …y avisa de qué temporada cambia');
+await page.fill('[data-bloque-campo="fin"]', '08:50');
+ok(await pulsar('Todos los días iguales'), 'MH16 — «Todos los días iguales» con 08:00–08:50');
+ok(await esperarQue_abis(async () => bloquesDe_mh4('mh16').some((b) => b.horasTemporada && b.horasTemporada.sep_jun && b.horasTemporada.sep_jun.fin === '08:50'), 8000), 'MH16 — …se guarda');
+{
+  const bs = bloquesDe_mh4('mh16');
+  const cambiado = bs.filter((b) => b.horasTemporada.sep_jun.fin === '08:50');
+  ok(cambiado.length === 1 && cambiado[0].inicio === '08:00' && cambiado[0].fin === '09:00', `🚨 MH16 — cambia SOLO la hora de septiembre y junio; la de octubre a mayo sigue 08:00–09:00 (${JSON.stringify(cambiado.map((b) => [b.inicio, b.fin, b.horasTemporada]))})`);
+  ok(bs.filter((b) => b.horasTemporada.sep_jun.fin === '08:45' && b.fin === '09:00').length === 6, 'MH16 — …y las otras seis clases, intactas');
+  const h = (almacen.horarioTop.horarios || []).find((x) => x.id === 'mh16');
+  ok(h && h.temporadaManual === 'sep_jun' && h.temporadas.length === 2 && h.filas.find((f) => f.id === 'mh16-d').enDias.join(',') === '1,2', 'MH16 — al guardar, las temporadas y los días del descanso siguen ahí');
+}
+ok(await pulsar('Cerrar'), 'MH16 — se cierra el detalle');
+ok(await pulsar('Editar horario'), 'MH16 — «Editar horario»');
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-rejilla-temporada]')), 6000), 'MH16 — …sale la cuadrícula');
+{
+  const g = await page.evaluate(() => ({
+    t: document.querySelector('[data-rejilla-temporada]')?.getAttribute('data-rejilla-temporada') || '',
+    texto: document.querySelector('[data-rejilla-temporada]')?.innerText || '',
+    descansos: [...document.querySelectorAll('[data-rejilla-descanso]')].map((x) => x.getAttribute('data-rejilla-descanso')),
+  }));
+  ok(g.t === 'principal' && /Horas de Octubre a mayo/.test(g.texto), `🚨 MH16 — la cuadrícula dice que enseña y cambia las horas de Octubre a mayo (${g.texto})`);
+  ok(JSON.stringify(g.descansos) === '["1","2"]', `🚨 MH16 — el descanso solo se pinta lunes y martes, y el de septiembre y junio no sale aquí (${JSON.stringify(g.descansos)})`);
+}
+ok(await pulsar('Terminar de editar'), 'MH16 — «Terminar de editar»');
+const nuevos_mh16 = errores.slice(erroresAntes_mh16).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh16.length === 0, `MH16 — ni un error en la consola${nuevos_mh16.length ? `: ${nuevos_mh16.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh16);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh16)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 await page.reload({ waitUntil: 'networkidle' });
 
 /* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────

@@ -3,7 +3,7 @@
    ===========================================================================
    🔒 **Nada sale del aparato.** La foto o el PDF se leen aquí mismo:
    · el reconocimiento de texto es `tesseract.js` (D-I1, autorizado por Josué el 2026-12-05) y TODO lo que necesita
-     (el worker, el núcleo WebAssembly y los datos del español) se sirve desde la propia aplicación, en `/ocr/`
+     (el worker, el núcleo WebAssembly y los datos del catalán y del español) se sirve desde la propia aplicación, en `/ocr/`
      (`ocrLocal` de `vite.config.js`): ni CDN ni ningún servidor de terceros, y la imagen nunca viaja;
    · `cacheMethod: 'none'`: los datos del idioma NO se guardan en el aparato (IndexedDB). Los vuelve a pedir a la propia
      aplicación cada vez (el navegador los revalida con su caché HTTP);
@@ -18,7 +18,7 @@
    cada vez, con un solo worker que se cierra al terminar.
    =========================================================================== */
 import { pdfjsLib } from './pdfText';
-import { LADO_PRIMERA_LECTURA, ladoParaReleer, alturaTipica, palabrasDePdf, PALABRAS_MINIMAS_PDF } from './importacionHorario';
+import { LADO_PRIMERA_LECTURA, ladoParaReleer, alturaTipica, palabrasDePdf, PALABRAS_MINIMAS_PDF, puntuarLectura, mejorLectura, ladoAlternativo, regionDeFranjas, sustituirRegion, idiomaDeLectura, fusionarAcentos } from './importacionHorario';
 
 /** Como mucho, estas páginas de un PDF (un horario cabe en una o dos). */
 export const PAGINAS_MAXIMAS = 4;
@@ -104,14 +104,62 @@ async function abrirImagen(archivo) {
    letra ha salido demasiado grande o pequeña, otra a la escala buena. */
 async function leerConEscala(fuente, lector, onEstado, texto) {
   const lado1 = Math.min(LADO_PRIMERA_LECTURA, fuente.lado);
-  onEstado({ texto, progreso: 0 });
-  let palabras = palabrasDeResultado((await lector.recognize(await fuente.lienzo(lado1), {}, { blocks: true })).data);
-  const lado2 = ladoParaReleer(alturaTipica(palabras), lado1, fuente.lado);
-  if (lado2) {
+  const leer = async (lado) => {
     onEstado({ texto, progreso: 0 });
-    palabras = palabrasDeResultado((await lector.recognize(await fuente.lienzo(lado2), {}, { blocks: true })).data);
+    const palabras = palabrasDeResultado((await lector.recognize(await fuente.lienzo(lado), {}, { blocks: true })).data);
+    return { palabras, lado, ...puntuarLectura(palabras) };
+  };
+  let mejor = await leer(lado1);
+  const leidos = [lado1];
+  const lado2 = ladoParaReleer(alturaTipica(mejor.palabras), lado1, fuente.lado);
+  if (lado2) { leidos.push(lado2); mejor = mejorLectura(mejor, await leer(lado2)); }
+  /* Si quedan filas sin franja, se relee SOLO la columna de las franjas como un bloque (modo 6): una franja de dos líneas
+     que el OCR de la página entera perdía sale bien así (2026-12-06, medido en Chromium a 1116, 1600 y 2232 px). Se queda
+     solo si mejora la lectura. */
+  if (mejor.problemas > 0) {
+    const region = regionDeFranjas(mejor.palabras);
+    if (region) {
+      try {
+        const lienzo = await fuente.lienzo(mejor.lado);
+        const r = {
+          left: Math.max(0, Math.floor(region.x0)), top: Math.max(0, Math.floor(region.y0)),
+          width: Math.max(1, Math.min(lienzo.width, Math.ceil(region.x1)) - Math.max(0, Math.floor(region.x0))),
+          height: Math.max(1, Math.min(lienzo.height, Math.ceil(region.y1)) - Math.max(0, Math.floor(region.y0))),
+        };
+        await lector.setParameters({ tessedit_pageseg_mode: MODO_COLUMNA });
+        onEstado({ texto, progreso: 0 });
+        const columna = palabrasDeResultado((await lector.recognize(lienzo, { rectangle: r }, { blocks: true })).data);
+        const palabras = sustituirRegion(mejor.palabras, region, columna);
+        mejor = mejorLectura(mejor, { palabras, lado: mejor.lado, ...puntuarLectura(palabras) });
+      } finally {
+        await lector.setParameters({ tessedit_pageseg_mode: MODO_PAGINA });
+      }
+    }
   }
-  return palabras;
+  /* Si la mejor lectura deja filas sin franja o texto poco seguro, UNA más a otra escala, y se queda la mejor: el OCR
+     cambia mucho con la escala (2026-12-06, un horario de prueba en catalán: a 1600 px perdía la primera franja; a su
+     tamaño y a 2000 px, no). */
+  if (mejor.problemas > 0) {
+    const lado3 = ladoAlternativo(leidos, fuente.lado);
+    if (lado3) mejor = mejorLectura(mejor, await leer(lado3));
+  }
+  /* Un documento con la cabecera en un idioma que tiene su propia lectura (`IDIOMA_OCR_DE_DOCUMENTO`): UNA lectura más,
+     a la misma escala y solo con ese idioma, de la que SOLO se toman acentos (`fusionarAcentos`, `docs/22` §11). */
+  const solo = IDIOMA_OCR_DE_DOCUMENTO[idiomaDeLectura(mejor.palabras)];
+  if (solo) {
+    try {
+      await lector.reinitialize(solo);
+      await lector.setParameters({ tessedit_pageseg_mode: MODO_PAGINA, debug_file: '/dev/null' });
+      onEstado({ texto, progreso: 0 });
+      const otra = palabrasDeResultado((await lector.recognize(await fuente.lienzo(mejor.lado), {}, { blocks: true })).data);
+      return fusionarAcentos(mejor.palabras, otra);
+    } catch {
+      return mejor.palabras;
+    } finally {
+      try { await lector.reinitialize(IDIOMAS_OCR); await lector.setParameters({ tessedit_pageseg_mode: MODO_PAGINA, debug_file: '/dev/null' }); } catch { /* el lector se cierra al terminar */ }
+    }
+  }
+  return mejor.palabras;
 }
 
 /* Dónde sirve la aplicación lo que necesita el OCR (`vite.config.js`, `ocrLocal`): el worker, los dos núcleos y los
@@ -124,10 +172,23 @@ export const ARCHIVOS_OCR = Object.freeze({
   coreSimd: 'tesseract-core-simd-lstm.wasm.js',
   core: 'tesseract-core-lstm.wasm.js',
   idioma: 'spa.traineddata.gz',
+  idiomaCatalan: 'cat.traineddata.gz',
 });
+/* Los idiomas con los que lee el OCR, en este orden: catalán y castellano (`docs/22` §10, 2026-12-06). Solo con el
+   castellano, las letras catalanas se cambiaban («Història» → «Historia», «Anglès» → «Angles»). Con los dos, en un banco
+   de 12 imágenes de prueba (3 letras, 2 tamaños, nítida y desenfocada): catalán 278 → 350 de 360 bien leídos,
+   castellano igual (358 de 360), el mismo tiempo. Los datos del catalán son 0,6 MB más (`@tesseract.js-data/cat`, la
+   variante `best_int`, como la del castellano), servidos también desde la propia aplicación. */
+export const IDIOMAS_OCR = 'cat+spa';
+/* La segunda lectura por idioma del documento (2026-12-07, foto real de un horario en catalán: con «cat+spa» se perdían
+   9 acentos de 35 celdas según la escala; solo con «cat», ninguno). Solo se toman acentos de ella (`fusionarAcentos`).
+   Cuesta una lectura más (≈1,2 s en Chromium de escritorio; en el iPhone, sin medir) y solo en esos documentos. */
+export const IDIOMA_OCR_DE_DOCUMENTO = Object.freeze({ ca: 'cat' });
 /* El modo de segmentación de página: «automático» (3). El de `tesseract.js` por defecto (6, un solo bloque) no lee una
    tabla con bordes: con una imagen de prueba leía 6 palabras de 34 (`docs/22` §8). */
 export const MODO_PAGINA = '3';
+/* Para releer solo la columna de las franjas: «un bloque de texto uniforme» (6). */
+export const MODO_COLUMNA = '6';
 /* Los mensajes de diagnóstico de Tesseract («Estimating resolution as…», porque una foto no trae su resolución) van a
    `/dev/null` del propio worker en vez de a la consola como errores. Fijar la resolución (300 ppp) los quitaba también,
    pero empeoraba la lectura: con una captura de prueba se perdía una palabra corta. */
@@ -135,7 +196,7 @@ export const MODO_PAGINA = '3';
 async function crearLector(onProgreso) {
   const { createWorker } = await import('tesseract.js');
   const base = absoluta(`${RUTA_OCR}/`);
-  const w = await createWorker('spa', 1, {
+  const w = await createWorker(IDIOMAS_OCR, 1, {
     workerPath: `${base}${ARCHIVOS_OCR.worker}`,
     corePath: `${base}${haySimd() ? ARCHIVOS_OCR.coreSimd : ARCHIVOS_OCR.core}`,
     langPath: base.replace(/\/$/, ''),

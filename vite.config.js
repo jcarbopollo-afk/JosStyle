@@ -46,16 +46,17 @@ export function validarCatalogoAlCompilar({ bruto } = {}) {
 
 /* 🔒 Horarios F5 · I-4 (D-I1, autorizado por Josué el 2026-12-05) — **el OCR se sirve desde la propia aplicación.**
    Importar un horario lee la foto en el móvil con `tesseract.js` (`src/lib/ocrHorario.js`). Lo que necesita (su worker,
-   el núcleo WebAssembly con y sin SIMD y los datos del español) se copia TAL CUAL de `node_modules` a `/ocr/`: al
+   el núcleo WebAssembly con y sin SIMD y los datos del catalán y del español) se copia TAL CUAL de `node_modules` a `/ocr/`: al
    compilar, como archivos del despliegue; en desarrollo, servidos por Vite. Así ni la foto ni ninguna petición salen a
    un CDN o a un tercero. Nombre fijo y no `?url`: `tesseract.js` 7 pide el idioma como «directorio/spa.traineddata.gz».
    Solo se descargan al importar (no van en el arranque). ⚠️ Pesan unos 10 MB en el despliegue; cada aparato baja solo
-   un núcleo (≈ 3,9 MB) y el idioma (2,1 MB). */
+   un núcleo (≈ 3,9 MB) y los idiomas (castellano 2,1 MB + catalán 0,6 MB, `docs/22` §10). */
 export const ARCHIVOS_OCR = Object.freeze({
   'worker.min.js': 'node_modules/tesseract.js/dist/worker.min.js',
   'tesseract-core-simd-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
   'tesseract-core-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js',
   'spa.traineddata.gz': 'node_modules/@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz',
+  'cat.traineddata.gz': 'node_modules/@tesseract.js-data/cat/4.0.0_best_int/cat.traineddata.gz',
 });
 export function ocrLocal() {
   const origen = (nombre) => new URL(`./${ARCHIVOS_OCR[nombre]}`, import.meta.url);

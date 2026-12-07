@@ -42,6 +42,7 @@ import { LatidoAlMarcar, CambioDeContenido } from '../components/motion';
 import { CambiarFecha } from '../components/quickAdd';
 import { lineaDeTiempoDelDia } from '../lib/lineaDeTiempoDia';
 import { semanaDeLaAgenda } from '../lib/semanaHorario';
+import { temporadasDe, alcanceDeFranja } from '../lib/temporadasHorario';
 import { COLORS } from '../tokens';
 import { hexToRgba, todayISO, addDays } from '../lib/helpers';
 import { Card, SectionTitle, Field, TextInput, Select, PrimaryButton, GhostBtn, ListRow } from '../components/ui';
@@ -241,6 +242,14 @@ function Cuadricula({ rejilla, accent, edicion, visual, onCelda, onBloque, onMen
   const ANCHO_COL = columnas.length <= 5 && escala <= 1 ? 0 : Math.round(92 * escala);
 
   return (
+    <>
+    {/* D-I9 — la cuadrícula enseña y cambia las horas de la temporada principal: se dice, para que nadie corrija aquí
+        una hora de septiembre y junio creyendo que es la suya. */}
+    {rejilla.temporada && (
+      <p className="text-[11px] mb-2" style={{ color: COLORS.textMuted }} data-rejilla-temporada={rejilla.temporada.id}>
+        Horas de {rejilla.temporada.nombre}. Las de las demás temporadas se ven en Día y Semana, y se cambian en el editor de este horario.
+      </p>
+    )}
     <div className="flex" style={{ gap: 4 }}>
       {/* La columna de horas, fuera del scroll. */}
       <div style={{ width: ANCHO_HORA, flexShrink: 0 }}>
@@ -275,7 +284,12 @@ function Cuadricula({ rejilla, accent, edicion, visual, onCelda, onBloque, onMen
             <div key={fila.id} className="flex" style={{ gap: 4, height: ALTO }}>
               {fils.map((celda) => (
                 <div key={celda.columna.id} className="flex-1 py-0.5" style={{ minWidth: ANCHO_COL || 0 }}>
-                  {celda.bloques.length === 0 ? (
+                  {/* D-I10 — un descanso se ve como tal solo los días en que existe; no es un hueco donde crear nada. */}
+                  {celda.descanso && celda.bloques.length === 0 ? (
+                    <div className="w-full h-full rounded-lg flex items-center justify-center" style={{ background: COLORS.surface2 }} data-rejilla-descanso={celda.columna.dia || ''}>
+                      <span className="text-[9px] truncate" style={{ color: COLORS.textMuted }}>{celda.descanso}</span>
+                    </div>
+                  ) : celda.bloques.length === 0 ? (
                     /* 🔎 Entrega A — sin `onCelda` (solo lectura) la celda vacía es un
                        hueco, no un botón que no haría nada. */
                     onCelda ? (
@@ -308,6 +322,7 @@ function Cuadricula({ rejilla, accent, edicion, visual, onCelda, onBloque, onMen
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -393,7 +408,7 @@ function NuevoBloque({ estado, columna, fila, accent, asignaturas, onCrear, onCe
    hubo un cambio se carga todos los lunes del curso.
 
    El editor lo impone además desde abajo: sin alcance no escribe. */
-function PanelBloque({ bloque, columnas, accent, fecha, onEditar, onMover, onDuplicar, onEliminar, onAbrirActividad, onCerrar, soloLectura = false }) {
+function PanelBloque({ bloque, columnas, accent, fecha, onEditar, onMover, onDuplicar, onEliminar, onAbrirActividad, onCerrar, soloLectura = false, temporada = null }) {
   const [modo, setModo] = useState(null);        // 'hora' | 'mover' | 'duplicar' | 'borrar'
   const [inicio, setInicio] = useState(bloque.inicio);
   const [fin, setFin] = useState(bloque.fin);
@@ -401,7 +416,8 @@ function PanelBloque({ bloque, columnas, accent, fecha, onEditar, onMover, onDup
   const [error, setError] = useState('');
 
   const aplicar = (alcance) => {
-    const r = onEditar(bloque.id, { inicio, fin }, { alcance, fecha });
+    /* D-I9 — las horas se cambian en la temporada en la que se abrió la clase (la que se ve), no en otra. */
+    const r = onEditar(bloque.id, { inicio, fin }, { alcance, fecha, temporadaId: temporada ? temporada.id : null });
     if (r?.error) { setError(r.error); return; }
     setModo(null); setError('');
   };
@@ -420,6 +436,7 @@ function PanelBloque({ bloque, columnas, accent, fecha, onEditar, onMover, onDup
             <p className="text-sm font-semibold truncate" style={{ color: COLORS.text }}>{bloque.titulo}</p>
           )}
           <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }}>{bloque.inicio} – {bloque.fin}</p>
+          {temporada && <p className="text-[11px]" style={{ color: COLORS.textMuted }} data-bloque-temporada={temporada.id}>Horas de {temporada.nombre}</p>}
           {/* Apartados 54 y 55 — solo si existen. Nada de filas vacías. */}
           {bloque.aula && <p className="text-[11px] mt-1" style={{ color: COLORS.textMuted }}>Aula {bloque.aula}</p>}
           {bloque.profesor && <p className="text-[11px]" style={{ color: COLORS.textMuted }}>{bloque.profesor}</p>}
@@ -440,9 +457,14 @@ function PanelBloque({ bloque, columnas, accent, fecha, onEditar, onMover, onDup
       {modo === 'hora' && (
         <div className="mt-3">
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Desde"><TextInput value={inicio} onChange={(e) => setInicio(e.target.value)} placeholder="08:00" /></Field>
-            <Field label="Hasta"><TextInput value={fin} onChange={(e) => setFin(e.target.value)} placeholder="09:00" /></Field>
+            <Field label="Desde"><TextInput value={inicio} onChange={(e) => setInicio(e.target.value)} placeholder="08:00" data-bloque-campo="inicio" /></Field>
+            <Field label="Hasta"><TextInput value={fin} onChange={(e) => setFin(e.target.value)} placeholder="09:00" data-bloque-campo="fin" /></Field>
           </div>
+          {temporada && (
+            <p className="text-[11px] mb-2" style={{ color: COLORS.textMuted }} data-bloque-temporada-editar={temporada.id}>
+              Cambias las horas de {temporada.nombre}. Las de las demás temporadas no cambian.
+            </p>
+          )}
           {/* LA pregunta del apartado 53. Dos botones, sin uno "por defecto". */}
           <p className="text-[11px] mb-2" style={{ color: COLORS.textMuted }}>¿Qué quieres cambiar?</p>
           <div className="flex flex-col gap-2">
@@ -630,6 +652,8 @@ function PanelFranjas({ horario, estado, accent, onAnadir, onEditar, onEliminar 
         ) : (
           <ListRow key={f.id} last={i === filas.length - 1} onClick={() => { setEditando(f.id); setInicio(f.inicio); setFin(f.fin); }}>
             <span className="text-xs font-semibold" style={{ color: COLORS.text }}>{f.inicio} – {f.fin}</span>
+            {/* D-I9 y D-I10 — una franja de una sola temporada o de unos días lo dice: sus horas son las de ahí. */}
+            {alcanceDeFranja(f, horario) && <span className="text-[11px]" style={{ color: COLORS.textMuted }} data-franja-alcance="">{f.etiqueta ? `${f.etiqueta} · ` : ''}{alcanceDeFranja(f, horario)}</span>}
             <span className="text-[11px] ml-auto" style={{ color: COLORS.textMuted }}>
               {duracionMinutos(f.inicio, f.fin)} min
             </span>
@@ -2814,6 +2838,11 @@ export default function HorarioView({
      elegido: desde la agenda conjunta se abre una clase de cualquier horario (y `moverBloque` ya rechaza un día ajeno). */
   const horarioDelBloque = bloque && bloque.horarioId ? normalizarHorarioTop(estado).horarios.find((h) => h.id === bloque.horarioId) : null;
   const columnasDelBloque = horarioDelBloque ? columnasDe(horarioDelBloque) : columnas;
+  /* D-I9 — en qué temporada se abrió la clase: la del día (Día, Semana, Hoy) o, desde la cuadrícula, la principal (que es
+     la que enseña). Sin temporadas, ninguna, y todo sigue como siempre. */
+  const temporadasDelBloque = horarioDelBloque ? temporadasDe(horarioDelBloque) : [];
+  const temporadaDelBloque = !temporadasDelBloque.length ? null
+    : (bloque && bloque.temporadaId && temporadasDelBloque.find((t) => t.id === bloque.temporadaId)) || temporadasDelBloque[0];
   const semanaAgenda = vista === 'semana' && !editandoSemana ? semanaDeLaAgenda(estado, fecha, { asignaturas, hoy, ahora: ahoraTexto }) : null;
   const agenda = vistaAgenda(estado, { desde: fecha, dias: 7, asignaturas });
 
@@ -2983,7 +3012,7 @@ export default function HorarioView({
 
       {bloque && (
         <PanelBloque
-          bloque={bloque} columnas={columnasDelBloque} accent={accent}
+          bloque={bloque} columnas={columnasDelBloque} accent={accent} temporada={temporadaDelBloque}
           onAbrirActividad={(id) => { setBloque(null); setActividadId(id); }}
           fecha={bloque.fechaDelDia || (vista === 'semana' ? null : fecha)}
           onCerrar={() => setBloque(null)}

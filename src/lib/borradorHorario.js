@@ -42,6 +42,10 @@ import {
   anadirFila, editarFila, eliminarFila, contarEnFila, filasDe,
 } from './horarioEditor';
 import { generarFranjas, impactoRegenerarFranjas, regenerarFranjas } from './horarioEstructura';
+import {
+  temporadasDe, horasEnTemporada, bloqueEnTemporada, filasEnTemporada, elegirTemporada, ponerHorasDeTemporada,
+  TEXTOS_TEMPORADAS, alcanceDeFranja, normalizarEnDias,
+} from './temporadasHorario';
 
 const esObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const lista = (x) => (Array.isArray(x) ? x : []);
@@ -262,12 +266,21 @@ function aplicarMasOpciones(e, { actividadId, bloqueIds, mas, asignaturas = [] }
   const recurrencia = def('repeticion')
     ? (mas.repeticion === 'alternas' ? { clase: 'alternas', ancla: diaQueExiste(mas.ancla) ? lunesDe(mas.ancla) : '' } : { clase: 'siempre' })
     : null;
-  const bloques = e.bloques.map((b) => (!ids.has(b.id) ? b : normalizarBloque({
-    ...b,
-    ...(def('aula') ? { ubicacion: String(mas.aula || '') } : {}),
-    ...(def('notas') ? { notas: String(mas.notas || '') } : {}),
-    ...(recurrencia ? { recurrencia: { ...(b.recurrencia || {}), ...recurrencia } } : {}),
-  })));
+  const bloques = e.bloques.map((b) => {
+    if (!ids.has(b.id)) return b;
+    let x = {
+      ...b,
+      ...(def('aula') ? { ubicacion: String(mas.aula || '') } : {}),
+      ...(def('notas') ? { notas: String(mas.notas || '') } : {}),
+      ...(recurrencia ? { recurrencia: { ...(b.recurrencia || {}), ...recurrencia } } : {}),
+    };
+    /* D-I9 — las horas de la clase en otra temporada (`{ [id]: { inicio, fin } | null }`; null = igual que la principal).
+       Ya validadas en `guardarHojaEnBorrador`. */
+    if (def('horasTemporada') && esObjeto(mas.horasTemporada)) {
+      for (const [tid, horas] of Object.entries(mas.horasTemporada)) x = ponerHorasDeTemporada(x, tid, horas).obj;
+    }
+    return normalizarBloque(x);
+  });
   return { ...e, actividades, bloques };
 }
 
@@ -277,6 +290,7 @@ export const TEXTOS_HOJA = Object.freeze({
   horas: 'Esas horas no son válidas: la hora de fin tiene que ser después de la de inicio.',
   sin_ancla: 'Elige la semana en que empieza.',
   vinculo: 'Esa asignatura ya no está en Estudios.',
+  temporada: 'Las horas de otra temporada no son válidas: la hora de fin tiene que ser después de la de inicio.',
   no_existe: 'Esa actividad ya no está en el borrador.',
   otro_horario: 'Esa actividad es de otro horario.',
 });
@@ -302,6 +316,8 @@ export function guardarHojaEnBorrador(estado, { horarioId, bloqueId = null, nomb
   if (!i || !f || !duracionMinutos(i, f)) return fallo('horas');
   if (esObjeto(mas) && mas.repeticion === 'alternas' && !diaQueExiste(mas.ancla)) return fallo('sin_ancla');
   if (esObjeto(mas) && mas.asignaturaId && !lista(asignaturas).some((x) => x && x.id === mas.asignaturaId)) return fallo('vinculo');
+  if (esObjeto(mas) && esObjeto(mas.horasTemporada) && Object.entries(mas.horasTemporada)
+    .some(([tid, h]) => h && (h.inicio || h.fin) && ponerHorasDeTemporada({ inicio: i, fin: f }, tid, h).error)) return fallo('temporada');
   if (!e0.horarios.some((h) => h.id === horarioId)) return { estado: e0, error: TEXTOS_BORRADOR.no_existe, motivo: 'no_existe' };
 
   if (!bloqueId) {
@@ -395,10 +411,20 @@ export function horasTrasArrastre({ inicio, fin, dy = 0, modo = 'mover' } = {}) 
  * coincidencia a medio editar se marca y el único bloqueo es N-1 al guardar (cabecera). Ninguna pantalla pasa `forzar`.
  *   { estado, error }  ·  sin cambio (o sin horas válidas): el mismo estado, sin error (no es un paso)
  */
-export function arrastrarEnBorrador(estado, { bloqueId, dy = 0, modo = 'mover' } = {}) {
+export function arrastrarEnBorrador(estado, { bloqueId, dy = 0, modo = 'mover', temporadaId = null } = {}) {
   const e = normalizarHorarioTop(estado);
   const bloque = e.bloques.find((b) => b.id === bloqueId);
   if (!bloque) return { estado: e, error: 'Ese bloque ya no existe.' };
+  /* D-I9 — viendo otra temporada, se arrastran SUS horas (las de la principal no cambian). */
+  const temporada = temporadaId ? temporadasDe(e.horarios.find((x) => x.id === bloque.horarioId)).find((t) => t.id === temporadaId) : null;
+  if (temporada && !temporada.principal) {
+    const actuales = horasEnTemporada(bloque, temporada.id);
+    const ht = horasTrasArrastre({ inicio: actuales.inicio, fin: actuales.fin, dy, modo });
+    if (!ht || !ht.cambia) return { estado: e, error: null };
+    const r = ponerHorasDeTemporada(bloque, temporada.id, { inicio: ht.inicio, fin: ht.fin });
+    if (r.error) return { estado: e, error: r.error };
+    return { ...e, bloques: e.bloques.map((b) => (b.id === bloque.id ? normalizarBloque({ ...r.obj, actualizadoEn: new Date().toISOString() }) : b)) };
+  }
   const h = horasTrasArrastre({ inicio: bloque.inicio, fin: bloque.fin, dy, modo });
   if (!h || !h.cambia) return { estado: e, error: null };
   return modo === 'duracion'
@@ -419,7 +445,22 @@ export function duplicarEnBorrador(estado, { bloqueId, hoy } = {}) {
   const dur = duracionMinutos(b.inicio, b.fin);
   const f = minutosDe(b.fin);
   const cabeDetras = dur > 0 && f !== null && f !== undefined && f + dur <= 23 * 60 + 59;
-  return duplicarBloque(e, b.id, { inicio: cabeDetras ? b.fin : b.inicio, forzar: true, hoy });
+  const r = duplicarBloque(e, b.id, { inicio: cabeDetras ? b.fin : b.inicio, forzar: true, hoy });
+  /* D-I9 — en cada otra temporada la copia también va justo detrás de la original (con la duración de ESA temporada),
+     no a la misma hora que ella: si no, de septiembre a junio la copia y la original coincidirían. */
+  if (r.error || !r.bloque || !esObjeto(b.horasTemporada) || !Object.keys(b.horasTemporada).length) return r;
+  const horasTemporada = {};
+  for (const [tid, x] of Object.entries(b.horasTemporada)) {
+    const ht = horasEnTemporada(b, tid);
+    const d = duracionMinutos(ht.inicio, ht.fin);
+    const fin = minutosDe(ht.fin);
+    const detras = d > 0 && fin !== null && fin + d <= 23 * 60 + 59;
+    horasTemporada[tid] = detras && cabeDetras
+      ? { inicio: ht.fin, fin: `${String(Math.floor((fin + d) / 60)).padStart(2, '0')}:${String((fin + d) % 60).padStart(2, '0')}` }
+      : x;
+  }
+  const copia = normalizarBloque({ ...r.bloque, horasTemporada });
+  return { ...r, estado: { ...r.estado, bloques: r.estado.bloques.map((y) => (y.id === copia.id ? copia : y)) }, bloque: copia };
 }
 
 /* ── 2 bis³ · FRANJAS HORARIAS (`docs/20` §11.2: «se conserva entera», incluido «Generar franjas») ───────────── */
@@ -439,22 +480,55 @@ const horasValidas = (inicio, fin) => {
 
 /**
  * Las franjas del horario del borrador, en su orden, con cuántas actividades caen en cada una. Derivado; no se guarda.
- *   [{ id, inicio, fin, etiqueta, tipo, conHora, minutos, actividades }]
+ *   [{ id, inicio, fin, etiqueta, tipo, conHora, minutos, actividades, dias, alcance }]
+ * · `dias`: los días en que existe (1 = lunes; [] = todos). `alcance`: dónde existe, en palabras («Solo Septiembre y
+ *   junio · lun, mar, jue»), para que un descanso de unos días no se tome por uno de todos.
  */
-export function franjasDelBorrador(borrador) {
+export function franjasDelBorrador(borrador, { temporadaId = null } = {}) {
   if (!esObjeto(borrador) || !esObjeto(borrador.estado)) return [];
   const e = normalizarHorarioTop(borrador.estado);
   const h = horarioDe(e, borrador.horarioId);
   if (!h) return [];
-  return filasDe(h).map((f) => {
+  /* D-I9 y D-I10 — viendo una temporada, solo sus franjas (un descanso de septiembre y junio no existe de octubre a
+     mayo) y con sus horas; las actividades se cuentan con las horas de esa temporada. */
+  const temporada = temporadaId ? temporadasDe(h).find((t) => t.id === temporadaId) || null : null;
+  const enT = temporada ? { ...e, bloques: e.bloques.map((b) => (b.horarioId === h.id ? bloqueEnTemporada(b, temporada) : b)) } : e;
+  return filasEnTemporada(filasDe(h), temporada).map((f) => {
     const conHora = f.tipo === 'hora';
+    const descanso = f.tipo === 'separador' && Boolean(f.inicio && f.fin);
     return {
-      id: f.id, inicio: f.inicio, fin: f.fin, etiqueta: f.etiqueta || '', tipo: f.tipo, conHora,
-      minutos: conHora ? duracionMinutos(f.inicio, f.fin) : 0,
-      actividades: conHora ? contarEnFila(e, h.id, f) : 0,
+      id: f.id, inicio: f.inicio, fin: f.fin, etiqueta: f.etiqueta || '', tipo: f.tipo, conHora, descanso,
+      minutos: conHora || descanso ? duracionMinutos(f.inicio, f.fin) : 0,
+      actividades: conHora ? contarEnFila(enT, h.id, f) : 0,
+      dias: normalizarEnDias(f.enDias),
+      alcance: alcanceDeFranja(f, h),
     };
   });
 }
+
+/* ── 2 bis⁴ · TEMPORADAS HORARIAS (D-I9) ───────────────────────────────────────────────────────────────────────────
+   Elegir a mano la temporada (o volver a automática) es un cambio del horario como cualquier otro: va en el borrador y
+   llega a la agenda con «Revisar y guardar» (N-1 sobre todo, versión automática y escritor protegido). */
+
+/** Las temporadas del horario del borrador: `{ lista: [{ id, nombre, meses, principal }], manual }` (manual = id o ''). */
+export function temporadasDelBorrador(borrador) {
+  if (!esObjeto(borrador) || !esObjeto(borrador.estado)) return { lista: [], manual: '' };
+  const h = horarioDe(normalizarHorarioTop(borrador.estado), borrador.horarioId);
+  const t = temporadasDe(h);
+  return { lista: t, manual: h && t.some((x) => x.id === h.temporadaManual) ? h.temporadaManual : '' };
+}
+
+/** Elegir a mano la temporada (`id`) o volver a automática (`''`). Operación del borrador: `{ estado, error }`. */
+export function elegirTemporadaEnBorrador(estado, { horarioId, id = '' } = {}) {
+  const e = normalizarHorarioTop(estado);
+  const h = horarioDe(e, horarioId);
+  if (!h) return { estado: e, error: TEXTOS_FRANJAS.horario };
+  const r = elegirTemporada(h, id);
+  if (r.error) return { estado: e, error: r.error };
+  if ((h.temporadaManual || '') === (id || '')) return { estado: e, error: null };
+  return { estado: { ...e, horarios: e.horarios.map((x) => (x.id === horarioId ? r.horario : x)) }, error: null };
+}
+export { TEXTOS_TEMPORADAS };
 
 /** Añadir una franja (sin horas, continúa a la última, como siempre). Con horas imposibles, se dice: no se añade. */
 export function anadirFranjaEnBorrador(estado, { horarioId, inicio = '', fin = '', etiqueta = '' } = {}) {
@@ -465,13 +539,25 @@ export function anadirFranjaEnBorrador(estado, { horarioId, inicio = '', fin = '
 }
 
 /** Cambiar las horas o el nombre de una franja. 🐛 P15: con horas imposibles AVISA (antes se ignoraba en silencio). */
-export function editarFranjaEnBorrador(estado, { horarioId, filaId, inicio, fin, etiqueta } = {}) {
+export function editarFranjaEnBorrador(estado, { horarioId, filaId, inicio, fin, etiqueta, temporadaId = null } = {}) {
   const e = normalizarHorarioTop(estado);
   const h = horarioDe(e, horarioId);
   if (!h) return { estado: e, error: TEXTOS_FRANJAS.horario };
   const f = h.filas.find((x) => x.id === filaId);
   if (!f) return { estado: e, error: TEXTOS_FRANJAS.no_existe };
-  if (f.tipo === 'hora' && (inicio !== undefined || fin !== undefined)
+  const conHoras = f.tipo === 'hora' || (f.tipo === 'separador' && f.inicio && f.fin);
+  /* D-I9 — viendo otra temporada, una franja que también es de otras cambia SOLO sus horas de esa temporada. */
+  const temporada = temporadaId ? temporadasDe(h).find((t) => t.id === temporadaId) || null : null;
+  const soloDeEsa = temporada && Array.isArray(f.enTemporadas) && f.enTemporadas.length === 1 && f.enTemporadas[0] === temporada.id;
+  if (temporada && !temporada.principal && !soloDeEsa && conHoras && (inicio !== undefined || fin !== undefined)) {
+    const actuales = horasEnTemporada(f, temporada.id);
+    const horas = { inicio: inicio !== undefined ? inicio : actuales.inicio, fin: fin !== undefined ? fin : actuales.fin };
+    if (!horasValidas(horas.inicio, horas.fin)) return { estado: e, error: TEXTOS_FRANJAS.horas };
+    const r = ponerHorasDeTemporada(f, temporada.id, horas);
+    const conEtiqueta = etiqueta !== undefined ? { ...r.obj, etiqueta: String(etiqueta).trim() } : r.obj;
+    return { estado: { ...e, horarios: e.horarios.map((x) => (x.id !== horarioId ? x : { ...x, filas: x.filas.map((y) => (y.id === filaId ? conEtiqueta : y)) })) }, error: null };
+  }
+  if (conHoras && (inicio !== undefined || fin !== undefined)
     && !horasValidas(inicio !== undefined ? inicio : f.inicio, fin !== undefined ? fin : f.fin)) {
     return { estado: e, error: TEXTOS_FRANJAS.horas };
   }
@@ -518,13 +604,18 @@ export function franjasLibresDelDia(franjas, clases) {
  * (horarios antiguos), con su nombre. Cada clase con su nombre, color, aula y si coincide con otra de este horario.
  *   { dias: [{ clave, dia, nombre, corto, columnaId, clases: [...] }], total }
  */
-export function semanaDelBorrador(borrador, { asignaturas = [] } = {}) {
+export function semanaDelBorrador(borrador, { asignaturas = [], temporadaId = null } = {}) {
   if (!esObjeto(borrador) || !esObjeto(borrador.estado)) return { dias: [], total: 0 };
   const e = borrador.estado;
   const horario = e.horarios.find((h) => h.id === borrador.horarioId);
   if (!horario) return { dias: [], total: 0 };
   const todas = [...lista(asignaturas), ...lista(borrador.asignaturasNuevas)];
-  const propias = e.bloques.filter((b) => b.horarioId === horario.id);
+  /* D-I9 — viendo una temporada, cada clase con sus horas de esa temporada (y las coincidencias, con esas horas). Las
+     clases son las mismas: no se duplica nada. `horasTemporada` (las guardadas) va a la hoja para poder cambiarlas. */
+  const temporadas = temporadasDe(horario);
+  const temporada = temporadaId ? temporadas.find((t) => t.id === temporadaId) || null : null;
+  const originales = new Map(e.bloques.filter((b) => b.horarioId === horario.id).map((b) => [b.id, b]));
+  const propias = [...originales.values()].map((b) => bloqueEnTemporada(b, temporada));
   const columnas = columnasDe(horario);
   const decorar = (b) => {
     const act = e.actividades.find((a) => a.id === b.actividadId) || null;
@@ -543,6 +634,13 @@ export function semanaDelBorrador(borrador, { asignaturas = [] } = {}) {
       vinculoExiste: Boolean(act && act.asignaturaId && todas.some((x) => x && x.id === act.asignaturaId)),
       recurrencia: b.recurrencia,
       coincide: choques.length > 0,
+      /* D-I9 — las horas de siempre (las de la temporada principal) y las de las demás temporadas. */
+      horasPrincipal: { inicio: originales.get(b.id).inicio, fin: originales.get(b.id).fin },
+      horasTemporada: temporadas.filter((t) => !t.principal).reduce((acc, t) => {
+        const g = originales.get(b.id).horasTemporada;
+        if (g && g[t.id]) acc[t.id] = horasEnTemporada(originales.get(b.id), t.id);
+        return acc;
+      }, {}),
     };
   };
   const ordenar = (xs) => xs.slice().sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : a.fin < b.fin ? -1 : 1));

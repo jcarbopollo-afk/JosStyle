@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
+    "@tesseract.js-data/cat": "1.0.0",
     "@tesseract.js-data/spa": "1.0.0",
     "@zxing/library": "^0.21.3",
     "lucide-react": "^0.383.0",

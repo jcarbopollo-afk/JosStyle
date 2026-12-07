@@ -2508,3 +2508,70 @@ confirmar, respetando N-1.
 **Lo que no cambia:** el motor de conflictos (`comprobarCambio`), N-1, C-92, C-93 A, C-94 (por filas), DEP-35 (nada se
 escribe hasta «Revisar y guardar» del borrador, por el escritor protegido) y `aplicarImportacion` (sigue sin usarse en
 ninguna pantalla). Seguimiento y medidas: `docs/22_HORARIOS_IMPORTACION.md` §3.1, §5 y §8.
+
+### C-96 — ✅ DECIDIDA POR JOSUÉ, CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-07) · Importación: D-I9, D-I10 y D-I11
+
+**Decisiones de Josué (2026-12-07):**
+- **D-I9 B:** una sola planificación con dos temporadas (octubre a mayo; septiembre y junio). La app elige la de la fecha,
+  y se puede consultar y cambiar a mano. Sin duplicar actividades.
+- **D-I10:** los descansos son franjas «Descanso». Huecos de 20–30 min, descansos; de 15 min, a revisión. Ningún descanso
+  sin hueco, ni confundido con una celda vacía. Se conservan al cambiar de temporada.
+- **D-I11:**
+  - el contexto se usa al crear el horario nuevo;
+  - el título solo si está claro; si no, se pregunta el nombre y nunca se inventa;
+  - «1HCS» es el grupo o clase, no el título;
+  - el tipo queda registrado.
+
+**Contradicciones resueltas al aplicarlas (regla 49):**
+- **D-I10 (minutos sin contexto) contra el encargo del 2026-12-07** («no aplicar las reglas del colegio a todo»): los
+  20–30 min se aplican donde están registrados (colegio e instituto, `CONTEXTOS_HORARIO`). En otro contexto, o sin
+  confirmar, todo hueco se enseña a revisar y Josué lo convierte en descanso con un toque. Nunca se crea un descanso que
+  él no vea.
+- **D-I11 («crear el nuevo horario») contra D-I2 (destino antes de importar):** el horario nuevo se crea vacío y después
+  se importa en él. En un destino sin actividades, el nombre (el título, o el que él escriba; vacío = el que tiene) y el
+  tipo se toman del documento. En uno con actividades no se cambian; el contexto y el grupo se registran solo si no los
+  tiene.
+- **D-I9 contra «la otra hora va a las notas»** (§11 de `docs/22`): con la temporada guardada en la clase, la otra hora
+  ya no va a las notas (sería el mismo dato dos veces). Si Josué corrigió las horas de la fila, sí va a las notas, como
+  antes, para no perderla.
+
+**Lo que no cambia:**
+- D-I1 a D-I8 y N-1 (que ahora mira cada temporada);
+- DEP-35: elegir la temporada a mano también va por el borrador y el escritor protegido;
+- C-84;
+- `VERSION_HORARIO` sigue en 1 (subirla es de la entrega B).
+
+Detalle: `docs/22_HORARIOS_IMPORTACION.md` §12.
+
+### C-97 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-07) · Horarios: descansos por días y la temporada que se edita
+
+**Encargo de Josué (2026-12-07, antes de probar la Preview):** cada descanso conserva su temporada y **los días en que
+existe**; no aparece donde no hay un hueco real entre dos clases; sigue siendo independiente de las actividades; sin
+inventar descansos ni cambiar los criterios aprobados; sin cambios de esquema. Y comprobar que la cuadrícula del editor de
+siempre (horas de octubre a mayo) no permite cambiar sin querer las horas de otra temporada.
+
+**Lecturas tomadas (regla 49):**
+- **«Los días en los que existe» contra «no cambies los criterios de detección»:** los minutos (20–30 descanso, 15 a
+  revisar, contexto) no cambian. Lo que cambia es **a qué días se asigna** un hueco: antes, a los días con clase en
+  *alguna* franja antes y en *alguna* después; ahora, a los días con clase en la franja de **justo** antes y en la de
+  **justo** después, que es lo que D-I10 llama «hueco entre dos clases» («horas reales de fin y de inicio»). Un hueco
+  que no es real ningún día no se lista. Con la foto real el resultado no cambia (los huecos de 20 y 30 min, lunes a
+  viernes; el de 15 min, lunes, martes y jueves).
+- **El modelo:** `fila.enDias` (1 = lunes; vacío o ausente = todos), opcional como `enTemporadas`. Es un campo del
+  horario dentro de `horarioTop`: ni tabla, ni clave de `app_data`, ni SQL, ni la entrega B. Una franja de siempre no lo
+  recibe (su forma y su huella no cambian), y la versión anterior lo conserva al guardar (probado con su código, copiado
+  en `scripts/compat/horario-v3.167.0/`).
+- **La cuadrícula:** no se rediseña. Dice «Horas de Octubre a mayo…», no enseña las franjas de otra temporada y pinta un
+  descanso solo en sus días.
+- **El riesgo real encontrado:** la hoja de una clase abierta desde la agenda en septiembre o junio venía con las horas
+  de septiembre y junio, pero «Todos los días iguales» las escribía como horas de octubre a mayo, en silencio. Ahora
+  `editarBloque` recibe la temporada en que se abrió la clase y cambia **solo** las horas de esa temporada (y comprueba
+  las coincidencias con las horas de esa temporada). La hoja lo dice: «Cambias las horas de Septiembre y junio. Las de
+  las demás temporadas no cambian.». Desde la cuadrícula, la temporada es la principal, como siempre.
+- **Duplicar en el borrador:** la copia iba detrás de la original solo en octubre a mayo; en septiembre y junio quedaba
+  encima de ella. Ahora va detrás en cada temporada.
+
+**Lo que no cambia:** D-I1 a D-I11, N-1, DEP-35 (todo por el borrador o el escritor protegido), C-84, `VERSION_HORARIO`
+en 1, y el parche I-6a sin aplicar.
+
+Detalle: `docs/22_HORARIOS_IMPORTACION.md` §13.

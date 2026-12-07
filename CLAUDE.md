@@ -156,6 +156,12 @@ cuenta al cerrar. Solo se para lo que no se puede hacer sin él (SQL que ejecuta
   nunca dos veces, justo antes del mensaje final; si no se envía, no se reintenta.
 - **Al terminar, decirle siempre qué se ha hecho y hasta dónde se ha llegado.** Prioriza entregarle lo actualizado.
 - Cuando reporte un fallo, **pedirle el mensaje de error exacto** antes de asumir nada (R1).
+- 🔗 **Enlace de cada Preview (regla permanente de Josué, 2026-12-05):** al terminar una fase, bloque o tarea que genere
+  una Preview nueva, el informe final lleva **la URL real del despliegue** (la de Vercel para ese commit, sacada de los
+  despliegues de GitHub, `gh api repos/<repo>/deployments` y sus `statuses`), comprobando **rama, commit, que terminó en
+  `success`, y qué fase y versión contiene**. Lo que no se pueda comprobar (la Preview pide inicio de sesión en Vercel, las
+  variables de entorno, a qué Supabase apunta) se dice expresamente. Una URL antigua no vale por seguir funcionando.
+  Detalle: `docs/claude/03_contexto_operativo.md`.
 
 ## Motion System — SELLADO (reglas completas: `docs/claude/01_estado_entregas_y_motion.md`)
 

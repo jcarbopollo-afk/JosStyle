@@ -48,6 +48,12 @@ Las de la tabla de §1 (Josué, 2026-12-05) y C-92, y las cinco de la importaci�
 | **D-I3** | La importación preparada **permanece en memoria**, como el borrador. No se guarda sola en el servidor. | Vive en el estado del editor del borrador (`BorradorHorarioView`): lo que no se añadió se conserva mientras el editor siga abierto («Importar (N sin añadir)»). Ni Supabase ni el aparato. |
 | **D-I4** | **Duplicados**: se detectan y no se importan; se muestran con el motivo. | Misma actividad = mismo día, inicio, fin y nombre (sin mayúsculas, acentos ni espacios de más). La que ya está en el horario de destino (en el borrador): «Ya está en tu horario: no se importa dos veces.»; repetida dentro de lo importado: «Está repetida en lo importado: se importa una sola vez.» Grupo «Repetidas». |
 | **D-I5** | **Coincidencias internas**: se detectan; no se elige arbitrariamente cuál conservar; se presentan y se permiten resolver antes de confirmar, respetando N-1 y lo aprobado. | Dos filas del mismo día cuyas horas se pisan (tocarse no es pisarse): **ninguna** entra; grupo «Coinciden entre sí», cada una dice con cuál se pisa. Se resuelve corrigiendo la hora o el día de alguna, o con «No importar» en la que él elija. Se da la vuelta a la lectura anterior («entra la primera»). |
+| **D-I7** (2026-12-06, opción b) | **Optativas:** se guarda la elegida como actividad; las no elegidas, en las **notas**, sin convertirlas en actividades ni generar coincidencias. | «Es la mía» (`elegirOpcion`): la fila pasa a ser esa opción, con su texto tal cual, y las demás van a sus `notas` («Otras opciones en esta franja: …»), que acaban en las notas del bloque (`conExtrasDeFila`). Elegir resuelve solo la duda de las opciones; la de la franja doble sigue pidiendo revisión. §10.2 |
+| **D-I8** (2026-12-06, opción b) | **Profesor:** se guarda en su campo independiente **solo cuando Josué lo confirma** en la revisión. | La revisión propone el paréntesis que parece una persona (`profesorPropuesto`, solo si es uno). Con «Sí, guardarlo como profesor/a» (`confirmarProfesor`), sale del nombre y va a `actividad.persona`; «Quitar» lo deshace. Un profesor que ya tenía la actividad no se pisa. §10.3 |
+| **Encargo del 2026-12-07** | Las dos horas de cada franja son dos versiones del mismo horario (sin paréntesis, de octubre a mayo; entre paréntesis, septiembre y junio): no se duplican clases ni se pide elegir fila a fila. Una celda vacía es que no hay clase. Los huecos se llaman «Descanso». El importador entiende el título y el contexto, sin inventarlos. | Se pregunta UNA vez qué es la otra hora y se conserva en las notas; vacías, huecos, título y contexto en la tarjeta del documento. §11 |
+| **D-I9** (2026-12-07, opción B) | **Temporadas horarias:** una sola planificación con dos temporadas (octubre a mayo; septiembre y junio). La app elige sola la de la fecha, y se puede consultar y cambiar a mano. Sin duplicar actividades. | `horario.temporadas` y `horario.temporadaManual`; cada clase guarda solo las horas que cambian (`bloque.horasTemporada`). `resolverDia` usa la temporada de la fecha (o la elegida a mano); N-1 mira cada temporada. En el editor: «Temporadas» (ver cada una y elegir cuál usa la agenda) y las horas de cada temporada en la hoja. §12 |
+| **D-I10** (2026-12-07) | **Descansos:** franjas independientes llamadas «Descanso». Huecos de 20 a 30 min, descansos; de 15 min, a revisión; calculados con las horas reales de fin e inicio; ningún descanso sin hueco; una celda vacía no es un descanso; se conservan al cambiar de temporada. | Al añadir al borrador, cada descanso incluido es una franja `separador` «Descanso» con sus horas, de su temporada (`fila.enTemporadas`). El de 15 min solo si Josué toca «Es un descanso». §12 |
+| **D-I11** (2026-12-07) | **Título y contexto:** el contexto se usa al crear el horario nuevo (en la foto validada, colegio). El título, solo si está claro; si no, se pregunta el nombre; nunca se inventa. «1HCS» es el **grupo o clase**, no el título, y no se pierde. El tipo queda registrado. | El título es solo lo de encima de la tabla; la esquina («1HCS») va a `horario.grupoClase`. En un horario nuevo: nombre (el título o el que escriba Josué; vacío = el que tiene) y tipo del contexto; el contexto queda en `horario.contexto`. §12 |
 
 **Lectura que respeta las dos partes (C-95):** con conflictos internos sin resolver, ¿se puede confirmar el resto? D-I5
 pide resolverlos «antes de confirmar la importación» y C-94 dice que las válidas entran y que no se rechaza el archivo
@@ -251,3 +257,987 @@ quitaba, pero perdía una palabra corta).
   WebAssembly. Nada de lo medido aquí vale como medida del iPhone.
 - **La Preview**: que Vercel sirva `/ocr/` (son archivos emitidos por el build en `dist/ocr/`) se comprueba solo si la
   Preview se puede abrir; detrás del inicio de sesión de Vercel no se ha podido ver.
+
+## 9. Horarios escolares reales: auditoría y mejora del importador (2026-12-06, sin commit)
+
+Encargo de Josué tras probar en el iPhone: un horario real de un instituto catalán (días DILLUNS…DIVENDRES, franjas
+«8:00-8:55 / (8:00-8:45)», celdas con varias asignaturas y profesores, optativas «GREC (KARINA) / ECONOMIA (LOLES)»).
+Se amplió después a un importador general: varios idiomas, estructura, profesores, optativas, OCR, confianza y revisión.
+
+> ⚠️ **El horario real adjunto NO llegó a la sesión.** No había ninguna imagen ni PDF en el contenedor. Todo lo de abajo
+> se ha probado con documentos **de prueba hechos con la forma descrita**: tablas, PDF con texto y una foto dibujada en
+> Chromium y leída con el OCR de verdad. **La importación no se declara validada con el horario real hasta probarlo con
+> él** (en el iPhone o adjuntándolo de nuevo).
+
+### 9.1 Diagnóstico: qué fallaba y por qué
+
+| Síntoma | Causa | Dónde |
+|---|---|---|
+| «No se ha encontrado la fila de los días» con DILLUNS… | **Idioma.** `interpretarDia` solo conocía el castellano, y `cajasATabla` exige una línea con 2 días o más | normalización de días |
+| «8:00-8:55 (8:00-8:45)»: la fila sin horas | **Horas.** `interpretarHoras` partía por guiones y salían 3 trozos (`null`). En dos líneas, «(8:00-8:45)» abría una fila nueva sin horas y descolocaba lo de debajo | interpretación de horas y extracción de filas |
+| Cuatro asignaturas en una celda: pegadas en un nombre, o la primera en la fila de arriba | **Estructura.** Las líneas de una celda se juntaban con espacios, y una línea sin franja iba siempre a la fila de ARRIBA. Con la franja centrada en una fila alta, la primera optativa quedaba encima | `cajasATabla` (filas) |
+| Optativas convertidas en un solo nombre largo, o (si se separaban) en coincidencias falsas entre ellas | **Semántica.** No se distinguía asignatura, profesor, grupo ni opción | no existía |
+| Con la foto, la franja de dos líneas se perdía (leída «DEA» o «(0002045)») | **OCR.** Tesseract, leyendo la página entera, pierde esa celda a casi todas las escalas (medido en Chromium: 1116, 1600 y 2060 px mal; 2781 px bien) | `ocrHorario.js` |
+| Celdas centradas más anchas que su día caían en la columna de las franjas | **Estructura.** El límite de la columna era el borde izquierdo del primer día | `cajasATabla` |
+| Acentos catalanes cambiados (HISTÒRIA → HISTORIA, Matemàtiques → Matemátiques) | **OCR.** Solo están los datos del castellano (`spa`) | sin corregir, ver §9.6 |
+
+### 9.2 Arquitectura: primero la estructura, después el contenido
+
+Todo en el motor puro (`src/lib/importacionHorario.js`), probado en Node. Nada se traduce: el texto original de cada
+celda se conserva siempre.
+
+1. **Días en varios idiomas** (`DIAS_POR_IDIOMA`, un diccionario extensible: añadir un idioma es una línea).
+   - **Idiomas:** castellano, catalán/valenciano, gallego, euskera, inglés, francés, italiano, portugués y alemán.
+   - **Formas:** con y sin acento, mayúsculas, abreviaturas («Dl.», «dt», «Mon», «X») y una fecha detrás
+     («Dimecres 15/09»).
+   - **Errores de OCR:** se tolera una letra mal en las formas largas («DIJ0US», «Mi6rcoles»), solo si se parece a un
+     único día.
+   - **Ambigüedad:** una forma que es de dos días no reconoce ninguno. El castellano manda en sus propias abreviaturas
+     («do» es domingo, no Donnerstag).
+2. **Orientación** (`orientarTabla`): días arriba, o días a la izquierda y franjas arriba (se gira). En foto o PDF,
+   `cajasATabla` busca la cabecera de días; si no la hay, la de franjas con días debajo (`modo: 'horas'`).
+3. **Filas** (`cajasATabla`). Cada línea con algo en la columna de las franjas abre una fila. Lo que va entre paréntesis
+   debajo de una franja es de esa franja. Una línea sin franja va a la fila **más cercana en vertical**. Si se coloca
+   fuera de la altura de su franja, es una deducción y la celda queda «partida» (se revisa). Si está más cerca de la
+   cabecera que de la primera franja, se queda como fila propia, sin franja. Las líneas de una celda se conservan
+   separadas (`\n`).
+4. **Franja** (`interpretarFranja`). Admite «08:00-08:55», «8.00 - 8.55», «08:00 a 08:55», «8:00–8:55», con segundos
+   «:00» y con una etiqueta al lado («1a 8:00-8:55», «Recreo 11:00-11:30»).
+   - **Entre paréntesis o corchetes:** NO es el intervalo principal. Se conserva en `alternativas`, y la fila queda
+     dudosa (`hora_doble`), con los dos a la vista.
+   - **Sin un intervalo claro** (dos sin paréntesis, solo el del paréntesis…): la fila queda sin horas (`hora`).
+   - **Qué significa el segundo rango (otro grupo, otro turno, otro curso): no se decide.** En el documento no hay nada
+     que lo diga, así que lo decide quien revisa.
+5. **Celda** (`analizarCelda`): `{ original, lineas, opciones, alternativas, incompleta }`.
+   - **Opciones:** se separan SOLO donde el documento las separa. Puede ser una barra «/» (no una barra dentro de un
+     paréntesis, como «Aula 3/4»), o varias líneas de las que al menos dos traen su propio paréntesis. Una línea sin
+     paréntesis debajo de otra es un nombre partido, no otra asignatura.
+   - **Paréntesis** (`tipoDeParentesis`): la propuesta es «persona» (un nombre propio: «CRISTINA», «Mª José»,
+     «M. ROSA»), «grupo» (cifras, una letra suelta, «grup», «desdoble», «aula», «optativa», «lab»…) o «nota». **No se
+     asume que todo paréntesis es un profesor.** Es solo una propuesta que se enseña («profesor/a, probablemente») y
+     **nunca se guarda sola**.
+   - **Incompleta:** un paréntesis sin pareja («ECONOMÍA LOLES)») indica que el OCR se ha comido algo y se revisa.
+6. **Filas a revisar** (`interpretarCeldas`): una fila por celda con texto.
+   - **Dudas nuevas:** `hora_doble`, `alternativas`, `varias` (3 líneas o más sin opciones claras) y `descanso` (PATI,
+     Recreo, Break, Récréation, Esbarjo…).
+   - **Las optativas NO se parten en varias actividades:** serían varias clases a la vez para la misma persona, y falsas
+     coincidencias entre ellas.
+7. **Texto pegado** (`tablaDeTexto`): las celdas entre comillas conservan sus saltos de línea (así copian Excel, Numbers
+   y Google) y las comillas dobles.
+
+### 9.3 OCR: estrategia según lo que salga (sigue todo en el aparato, sin dependencias nuevas)
+
+- **Puntuar cada lectura** (`puntuarLectura`): problemas = filas sin franja, sin día o con texto poco seguro; puntos =
+  lo reconocido. `mejorLectura` elige la de menos problemas.
+- **Releer solo la columna de las franjas** (`regionDeFranjas` + `sustituirRegion`). Si quedan filas sin franja, esa
+  franja de la imagen se relee como un bloque (modo 6, `MODO_COLUMNA`), con la opción `rectangle` de `tesseract.js`.
+  - **Medido en Chromium:** la franja que se perdía se lee bien así a 1116, 1600 y 2232 px.
+  - **Qué entra:** de la relectura solo entra lo que puede ser una etiqueta (cifras o un día). El borde de la zona corta
+    letras de las celdas de al lado («LIT», «N»), y antes se colaban en los nombres.
+  - Se queda solo si mejora la puntuación.
+- **Otra escala:** si aún hay problemas, UNA lectura más a otra escala (`ladoAlternativo`: el tamaño original, +35 % o
+  −25 %), y gana la mejor.
+- **Coste:** como mucho 2 lecturas de página + 1 de columna + 1 de página. **El tiempo en un iPhone no se ha medido**
+  (R1).
+
+### 9.4 Pantalla de revisión (`ImportarHorarioView.jsx`)
+
+Cada fila enseña ahora, además de lo que ya enseñaba:
+- **La franja tal como venía:** «En el documento: 8:00-8:55 (8:00-8:45). No se sabe a quién corresponde cada horario:
+  elige el tuyo con «Corregir».»
+- **Las opciones de la celda:** cada una con lo que parece su paréntesis («GREC · profesor/a, probablemente: KARINA»).
+  Con optativas sale «En esta franja hay N opciones (optativas o grupos). Elige la tuya; las demás no se importan.» y un
+  botón **«Es la mía»** por opción.
+  - «Es la mía» es **corregir la fila**: su nombre pasa a ser el texto original de esa opción y queda revisada.
+  - No cambia el modelo ni ninguna regla, y la fila vuelve a pasar por duplicados, coincidencias internas y N-1.
+- **Las dudas nuevas en palabras:** «Revisa la celda: son opciones distintas (optativas o grupos); elige la tuya»,
+  «Revisa si lo quieres en tu horario: parece un recreo», «Revisa la hora: la franja trae otro horario entre
+  paréntesis».
+- **El aviso sin días** menciona la fila o la columna, y otros idiomas.
+
+**Decisiones de la Fase 5 intactas:**
+- el destino se elige primero;
+- el borrador vive en memoria y nada se guarda solo;
+- duplicados y repetidas no entran;
+- las coincidencias internas paran a las dos;
+- lo dudoso no entra hasta revisarlo;
+- N-1 y el motor de conflictos sin tocar;
+- guardado por el protocolo protegido.
+
+### 9.5 Modelo de datos: auditoría (D-I7 y D-I8, **las decide Josué**)
+
+- **Actividad** (`normalizarActividad`, `src/lib/horario.js`):
+  - **Ya tiene `persona`**, el profesor de la actividad (HT F2, apartado 11).
+  - Tiene `grupoId`, pero es la agrupación por contexto («Colegio», «Fitness»), **no** un grupo de alternativas.
+  - **Bloque:** `titulo`, `notas` y `etiquetas`. No hay nada que diga «estas actividades son opciones de la misma franja
+    para alumnos distintos».
+- **Por eso hoy no se puede guardar un grupo de optativas.** Dos bloques a la misma hora del mismo horario son una
+  coincidencia (N-1) y la protección los para. Lo hecho no lo necesita: en la revisión se elige la opción propia, y las
+  demás no se importan.
+- **D-I7 · ¿Qué se guarda de las optativas?**
+  - **(a) Recomendada:** solo la opción elegida («Es la mía»). Es lo que hay ahora, sin cambiar el modelo.
+  - **(b)** La elegida, y las demás en las notas del bloque, como texto («Otras opciones: GREC (KARINA)…»). Usa un campo
+    que ya existe, pero escribe datos que no se han pedido.
+  - **(c)** Un grupo de alternativas en el modelo: un campo nuevo en el bloque (por ejemplo `alternativas: [{ texto,
+    actividadId }]`), su normalizador, verlo en Horario y que N-1 no lo cuente como coincidencia. Es un cambio de modelo
+    y de las reglas de coincidencias: necesita decisión, una fase propia y la instalación del protocolo si toca lo
+    protegido.
+- **D-I8 · ¿Qué se hace con el profesor detectado?**
+  - **(a) Ahora:** se importa el texto tal cual, con el paréntesis («FRANCÉS (CRISTINA)»), sin perder nada.
+  - **(b)** Separar: nombre = «FRANCÉS» y `persona` = «CRISTINA» (campo que ya existe), solo cuando el paréntesis se
+    clasifica como persona y Josué lo confirma en la revisión. Afecta a cómo se buscan los duplicados (con el nombre
+    sin profesor).
+  - **(c)** Quitar el paréntesis y no guardar el profesor.
+- **Sin decidir, no se ha cambiado nada de esto:** la importación sigue usando el nombre original completo.
+- **Decididas por Josué el 2026-12-06:** D-I7 **b** y D-I8 **b** (tabla de decisiones y §10).
+
+### 9.6 Pruebas (2026-12-06)
+
+- **`test-importacion-horario`: 321/321.**
+  - 180 de antes. Una comprobación vieja se ha **dado la vuelta**, no borrado: «monday no es un día» pasa a ser
+    «monday es lunes», porque lo pide el encargo.
+  - **+141 nuevas:**
+    - días en 9 idiomas, con errores de OCR y con fecha;
+    - franjas dobles, con corchetes, sin cerrar, con etiqueta, con segundos;
+    - qué hay entre paréntesis (persona, grupo, nota);
+    - celdas con profesor, abreviatura, varias líneas, cuatro optativas, subgrupos, una línea estropeada por el OCR,
+      paréntesis sin pareja;
+    - la tabla de referencia de punta a punta con la revisión: listas solo las 4 celdas claras; optativas, franja doble
+      y recreos por revisar; ninguna coincidencia falsa; «elegir» la deja lista;
+    - días a la izquierda (girada) con idiomas mezclados;
+    - texto pegado con celdas de varias líneas y comillas;
+    - recreos y celdas vacías;
+    - foto con la franja centrada en una fila alta, con perspectiva y giro, con un día mal leído («D1MARTS»), sin
+      separación entre filas, con los días a la izquierda;
+    - documento incompleto;
+    - puntuar y elegir lecturas, otra escala, región de franjas y sustitución;
+    - PDF con texto en catalán (pdf.js de verdad).
+  - **Mutaciones: 8 de 8 cazadas.**
+
+    | Mutación | Fallos |
+    |---|---|
+    | franja doble sin dudar | 8 |
+    | sin asignar a la fila más cercana | 9 |
+    | varias líneas nunca opciones | 6 |
+    | relectura sin filtro | 2 |
+    | paréntesis sin pareja | 2 |
+    | recreos sin dudar | 7 |
+    | nunca girar | 4 |
+    | sin tolerancia OCR en días | 4 |
+- **Recorrido «🗂 Horarios F5 — importar un horario»: 116/116 en Chromium.** Nuevo:
+  - **La foto:** una foto de prueba con la forma del horario catalán, leída con el OCR de verdad del navegador.
+  - **Lo que tiene que salir:** el lunes a primera hora en UNA fila por revisar con sus optativas y la franja doble a la
+    vista; los paréntesis presentados como «profesor/a, probablemente»; listas solo celdas claras; los cinco PATI como
+    recreo; ninguna rechazada; el viernes, aunque el OCR pierda una opción, no queda lista; «Es la mía» la deja lista.
+  - **Sin efectos:** ni una petición fuera de la app y nada escrito.
+- **`bash scripts/verificar.sh`: verde (EXIT 0, «TODO CORRECTO», 2026-12-06).** El build de Vite pasa. El recorrido real en Chromium hace 5240 comprobaciones y la línea del importador, 322. Las pruebas contra PostgREST local se omiten por no estar `HV_PGRST_URL` en esta pasada, igual que antes.
+
+### 9.7 Limitaciones (lo que NO está resuelto o NO se ha probado)
+
+- **El horario real adjunto:** no ha llegado a la sesión. Hay que probarlo en el iPhone, o adjuntarlo otra vez.
+- **Acentos catalanes:** con los datos del castellano el OCR cambia «ò», «à» e «ï» («HISTÒRIA» → «HISTORIA»). Quedan en
+  la revisión y se corrigen a mano.
+  - **Propuesta:** añadir los datos del catalán (`@tesseract.js-data/cat`) y leer con `spa+cat`.
+  - **Coste:** más descarga y más tiempo de lectura en el iPhone, sin medir.
+  - Es una dependencia nueva y no se ha añadido sin decisión.
+- **Celdas combinadas** que abarcan varias franjas («2 horas» en una celda alta), **celdas divididas** y **colores** que
+  identifican grupos: no se detectan. Una celda alta se asigna a la franja más cercana y, si cae fuera de su altura,
+  queda «partida».
+- **Franjas a la derecha** o en las dos columnas: solo se reconoce la columna de la izquierda.
+- **Perspectiva fuerte, poco contraste y fotos de baja resolución:** solo se corrige un giro pequeño. No hay
+  preprocesado de imagen (binarización, enderezado por perspectiva). Se puede estudiar con fotos reales del iPhone, sin
+  librerías grandes.
+- **HEIC, la cámara y la memoria de Safari:** sin probar (R1). Chromium ≠ Safari.
+- **Rendimiento:** hasta 4 lecturas en el peor caso. Sin medir en un iPhone.
+- **El segundo rango de la franja:** no se interpreta nunca solo.
+- **Profesores y optativas:** se proponen, no se guardan aparte (D-I7, D-I8).
+
+### 9.8 Verificación y punto de continuidad
+
+- **Verificación:** `verificar.sh` en verde (§9.6).
+- **Archivos:**
+  - `src/lib/importacionHorario.js`
+  - `src/lib/ocrHorario.js`
+  - `src/views/ImportarHorarioView.jsx`
+  - `scripts/test-importacion-horario.mjs`
+  - `scripts/test-app-real.mjs` (MH15 · catalán)
+  - este documento
+- **Sin commit ni push**, como se pidió. Ni `main`, ni Vercel, ni Supabase, ni SQL.
+- **Siguiente paso:**
+  1. Josué decide D-I7 y D-I8.
+  2. Prueba en el iPhone (Preview de pruebas) con el horario real, sin guardar nada.
+  3. Con lo que salga, ajustar en un encargo nuevo.
+
+## 10. OCR en catalán, D-I7 b y D-I8 b, y la validación con el horario real (2026-12-06, sin commit)
+
+Encargo de Josué (2026-12-06):
+- aprueba D-I7 **b** y D-I8 **b**;
+- pide investigar el catálogo de Tesseract en catalán e implementarlo si es razonable y local (D-I1);
+- pide aclarar la rama;
+- pide preparar la validación con su horario real.
+
+**Sigue sin autorizar:** ni commit, ni push, ni PR, ni merge, ni despliegue.
+
+### 10.0 Rama y entorno: comprobado
+
+- **Directorio de trabajo:** `/home/user/JosStyle`, raíz del repositorio. No hay worktrees aparte: `git worktree list` da
+  uno solo.
+- **Repositorio:** `jcarbopollo-afk/JosStyle`.
+- **Rama de trabajo:** `claude/horarios-fase4-constructor`, en `44e736e` (v3.167.0). Es igual que la de GitHub, con los
+  cambios de §9 y §10 sin commit.
+- **La rama que nombra la configuración de la sesión** es `claude/horarios-fase3-audit-my8pb2`, la rama con la que se
+  creó esta sesión. Está en `908801c` (2026-11-28, «CLAUDE.md compacto»), local y en GitHub. Es antepasada de la de
+  trabajo, 10 commits atrás.
+- **Historial de la sesión** (`git reflog`): se cambió a `claude/horarios-fase3-compacto` para la Fase 3, y de ahí a
+  `claude/horarios-fase4-constructor` (2026-12-05). Las Fases 4 y 5 y C-1 se subieron a esa rama con autorización de
+  Josué. Coincide con `docs/claude/11_horarios.md` y `HANDOFF.md`.
+- **Conclusión:** la rama de la configuración es el punto de partida, no la rama de trabajo. No hay trabajo perdido ni
+  divergente.
+
+### 10.1 OCR en catalán (`cat`): medido e implementado
+
+| | Medida |
+|---|---|
+| **Paquete** | `@tesseract.js-data/cat` **1.0.0**, versión exacta. Lo publica el mismo equipo que el de castellano (naptha/tessdata), con licencia MIT, de 2023. |
+| **Tamaño** | `cat.traineddata.gz`, variante `4.0.0_best_int` (la misma que el castellano): **639 KB**. El castellano pesa 2,1 MB, así que la descarga de idiomas pasa de 2,1 a **2,74 MB** (+30 %). El despliegue crece 0,64 MB. |
+| **Descarga y almacenamiento** | Se sirve desde la propia app en `/ocr/` (`ocrLocal` de `vite.config.js`), como el castellano. Solo se baja al importar, y nada se guarda en el aparato (`cacheMethod: 'none'`). D-I1 intacta: **ninguna petición fuera de la app**, comprobado en Chromium. |
+| **Calidad: banco de palabras** | 12 imágenes de prueba (3 tipos de letra, 2 tamaños, nítida y desenfocada) con 30 asignaturas catalanas, 30 castellanas y 15 nombres, contando las palabras exactas. **Catalán: 278 → 350 de 360** con `cat+spa`, y 340 con `spa+cat`. **Castellano: 358 → 358**, sin cambios. Nombres: 156 → 160 de 180; «IÑAKI» empeora (6 de 12) y «ÀNGELS» mejora. |
+| **Calidad: foto de horario** | En la tabla limpia de prueba del recorrido, solo castellano da «Matematiques», «Angles» y «Ciéncies»; con catalán, «Matemàtiques», «Anglès» y «Ciències». En la tabla densa con cuatro optativas por celda, el resultado depende muchísimo de la escala con **cualquier** idioma. La misma celda sale bien a 1800, 2400 y 2600 px, y mal a 1116, 1507, 2000 y 2232 px. **El idioma no es la causa de esos fallos.** |
+| **Rendimiento** | En Node, mismo tiempo por imagen: 784–837 ms. Arrancar el lector: 215 → 420 ms. Memoria del proceso: 145 → 170 MB. **No medido en el iPhone (R1).** |
+| **Combinación** | `cat+spa`: el catalán primero, porque así salió mejor. Sigue leyendo bien el castellano y los días de los otros idiomas, que se reconocen después por el diccionario (`DIAS_POR_IDIOMA`). |
+
+**Decisión técnica: implementado.** Es razonable (+0,64 MB), local y mejora de forma medible sin empeorar el castellano.
+- **Código:** `IDIOMAS_OCR = 'cat+spa'` en `src/lib/ocrHorario.js`, y `cat.traineddata.gz` en `ARCHIVOS_OCR` de
+  `vite.config.js`. `package.json` añade `@tesseract.js-data/cat` con versión exacta.
+- **Lo que no arregla:** no corrige todas las letras. A algunas escalas sigue saliendo «História» o «HISTORIA», y esas
+  se corrigen a mano en la revisión.
+- **Otras vías estudiadas y no adoptadas:**
+  - la variante `4.0.0` normal: 2,7 MB, más pesada y sin medida que la justifique;
+  - leer dos veces, una con cada idioma: el doble de tiempo en el iPhone;
+  - corregir los acentos con un diccionario: inventaría letras que el documento no trae.
+
+### 10.2 D-I7 b · la optativa elegida, y las demás en las notas
+
+- **Motor puro** (`importacionHorario.js`):
+  - `elegirOpcion(preparada, id, k)`: la fila pasa a ser la opción `k`, con su texto tal cual. Guarda `opcion: k` y
+    `notas = notasDeAlternativas(celda, k)` («Otras opciones en esta franja: A · B · C», en el orden del documento).
+  - Al elegir se quitan solo las dudas `alternativas`, `varias` y `partida`. **Si queda otra duda (la franja doble, un
+    recreo, poca confianza), la fila sigue por revisar.**
+  - Antes, «Es la mía» usaba `corregirFila` y daba la fila por revisada entera, también la franja doble. Era trabajo de
+    §9, sin commit, y se ha corregido.
+- **Al borrador** (`conExtrasDeFila`, dentro de `importarFilasEnBorrador`): las notas van a las `notas` del **bloque**.
+  Las opciones no elegidas **no son actividades ni bloques**, así que no pueden generar coincidencias. N-1, los
+  duplicados (D-I4) y las coincidencias internas (D-I5) siguen igual.
+- **Pantalla:**
+  - «Es la mía» cambia a «✓ La tuya»;
+  - la fila enseña «Notas: …»;
+  - el aviso dice «las demás no se importan como actividades; se guardan en sus notas».
+
+### 10.3 D-I8 b · el profesor, solo si se confirma
+
+- `profesorPropuesto(fila)` propone el paréntesis de la opción de la fila (la elegida, o la única) **solo si es una
+  persona y hay uno solo**.
+  - Dos nombres, un grupo («Grupo B»), una nota o un nombre ya cambiado a mano: no se propone nada.
+- `confirmarProfesor` («Sí, guardarlo como profesor/a»): el paréntesis sale del nombre («FRANCÉS (CRISTINA)» →
+  «FRANCÉS») y va a `persona`. Los demás paréntesis se quedan.
+- `quitarProfesor` («Quitar») lo deja como venía.
+- Cambiar de optativa quita el profesor de la anterior.
+- **Al borrador:** `persona` va a `actividad.persona`, el campo de siempre (HT F2, ap. 11).
+  - **Si la actividad ya existía con otro profesor, no se pisa:** el profesor es de la actividad en todos sus días y
+    horarios, y cambiarlo es cosa de su hoja.
+  - Sin confirmación, nada va aparte.
+- **Modelo de datos:** **ningún campo nuevo guardado.** Se usan `bloque.notas` y `actividad.persona`, que ya existían.
+  Los campos nuevos de la fila (`opcion`, `notas`, `persona`) viven solo en la importación preparada, en memoria (D-I3).
+
+### 10.4 Validación con el horario real: preparada
+
+`scripts/validar-horario-real.mjs`:
+
+```
+node scripts/validar-horario-real.mjs <foto.png|jpg|webp|pdf|txt> [informe.json]
+```
+
+- Usa el mismo código que la pantalla: `leerArchivoDeHorario` (OCR `cat+spa`, desde `/ocr/`) y `filasDeLectura`. Corre en
+  Chromium con Vite.
+- No arranca la aplicación, no inicia sesión, no habla con Supabase y **no guarda nada**.
+- Bloquea y cuenta las peticiones de fuera; si hay alguna, acaba en error.
+- **Informe por fila:** día, horas, nombre, dudas en palabras, opciones con lo que parece cada paréntesis, franja tal
+  como venía y profesor propuesto (sin guardar).
+- **Probado con la foto de prueba catalana:** 13 filas, 4 sin dudas y 9 por revisar; ninguna petición fuera de la app.
+- **Pasos cuando llegue la imagen:**
+  1. Guardarla fuera del repositorio (en el scratchpad), porque es un dato personal y no se sube.
+  2. Ejecutar el script y comparar celda a celda con la imagen.
+  3. Anotar aquí lo que falle, por causa: día, franja, estructura, OCR o significado de la celda.
+  4. Corregir con pruebas.
+  5. Después, la prueba en el iPhone con la Preview de pruebas.
+- **HEIC** (el formato de las fotos del iPhone) no lo abre Chromium: hay que convertirla a JPEG para este script. En el
+  iPhone, Safari la convierte al elegirla.
+
+### 10.5 Pruebas (2026-12-06)
+
+- **`test-importacion-horario`: 348/348** (+27, §13).
+  - **D-I7:** elegir, notas, que la franja doble siga pendiente, opción inválida, que las no elegidas no sean
+    actividades ni coincidencias, y las notas en el bloque del borrador.
+  - **D-I8:** propuesta, grupo, dos nombres, sin paréntesis, confirmar, confirmar dos veces, quitar, nombre editado,
+    profesor de la opción elegida, cambiar de opción, `actividad.persona`, que no se pise uno existente, y que sin
+    confirmar no vaya nada aparte.
+- **Mutaciones de D-I7 y D-I8: 6 de 6 cazadas.**
+
+  | Mutación | Fallos |
+  |---|---|
+  | pisar el profesor existente | 3 |
+  | elegir da todo por revisado | 3 |
+  | sin notas ni profesor al borrador | 3 |
+  | cualquier paréntesis es profesor | 2 |
+  | elegir sin notas | 2 |
+  | cambiar de opción conserva el profesor | 2 |
+- **Recorrido «🗂 Horarios F5 — importar un horario»: 128/128.**
+  - **Nuevo:** el OCR sirve `cat.traineddata.gz` desde la app; las letras catalanas se conservan en una foto limpia
+    (Matemàtiques, Anglès, Ciències).
+  - **«Es la mía»:** «La tuya», las notas, y la fila sigue por revisar por la franja doble.
+  - **Profesor:** se propone «PAULA» sin guardarla; «Sí» lo pasa a «MATES CCSS» con «Profesor/a: PAULA»; «Quitar» lo
+    deshace; «Está bien» deja la fila lista.
+  - **Sin efectos:** ninguna petición fuera de la app y nada escrito.
+- **`vite build`:** emite `dist/ocr/cat.traineddata.gz` (639 KB).
+- **`bash scripts/verificar.sh`:** §10.7.
+
+### 10.6 Limitaciones que siguen
+
+- **El horario real:** todavía no ha llegado. Nada de esto está validado con él ni en el iPhone.
+- **Escala:** en celdas densas (cuatro optativas en cuatro líneas), el OCR depende mucho de la escala con cualquier
+  idioma. La puntuación de lecturas (`puntuarLectura`) no detecta un texto estropeado con buena confianza. Ajustar las
+  escalas a la foto de prueba sería sobreajustar: se decidirá con la foto real.
+- **Acentos:** siguen fallando algunos a ciertas escalas («História»). Se corrigen en la revisión.
+- **Lo de §9.7 sigue igual:** celdas combinadas, colores, franjas a la derecha, HEIC en Chromium y rendimiento en el
+  iPhone.
+- **Ver el profesor y las notas importadas en el editor del borrador:** usa la hoja de la actividad de siempre. Está
+  probado en Node, pero no en el recorrido.
+
+### 10.7 Verificación y punto de continuidad
+
+- **Verificación (2026-12-06):** `bash scripts/verificar.sh` en verde, «TODO CORRECTO», EXIT 0: 5252 comprobaciones en Chromium (incluido MH15 con el bloque de acentos y el de D-I7/D-I8) y la línea del importador con 349. Las pruebas contra PostgREST se omiten sin `HV_PGRST_URL`, como en §9.6. No probado en el iPhone ni con el horario real.
+- **Archivos tocados en §10:**
+  - `src/lib/ocrHorario.js`
+  - `vite.config.js`
+  - `package.json` y `package-lock.json`
+  - `src/lib/importacionHorario.js`
+  - `src/views/ImportarHorarioView.jsx`
+  - `scripts/test-importacion-horario.mjs`
+  - `scripts/test-app-real.mjs`
+  - `scripts/validar-horario-real.mjs` (nuevo)
+  - este documento
+- **Sin commit ni push.** Ni `main`, ni Vercel, ni Supabase, ni SQL.
+- **Siguiente paso:**
+  1. Josué vuelve a adjuntar la imagen.
+  2. `node scripts/validar-horario-real.mjs <imagen>` (§10.4).
+  3. Correcciones con pruebas.
+  4. Prueba en el iPhone.
+  5. Autorización de commit y push.
+
+## 11. Validación con el horario real 1HCS, dos versiones horarias, descansos, celdas vacías y contexto (2026-12-07, sin commit)
+
+Encargo de Josué del 2026-12-07: validar el importador con la foto real de su horario (`IMG_0005.jpeg`, 1875 × 1249 px,
+guardada solo fuera del repositorio) e incorporar lo que significa: las dos horas de cada franja son **dos versiones del
+mismo horario** (sin paréntesis, de octubre a mayo; entre paréntesis, septiembre y junio), una celda vacía es que **no hay
+clase**, los huecos de 20–30 min entre franjas suelen ser un **Descanso** (nunca «patio»), y el importador tiene que
+entender **el contexto** del horario (colegio, instituto, universidad, conservatorio, academia, trabajo, deporte, otros) y
+su **título**, sin inventarlos. Sin commit, push, PR, merge ni despliegue; OCR en el aparato (D-I1); D-I1 a D-I8 intactas.
+
+### 11.0 Entorno
+
+Josué llama a este entorno «Entorno 1». En el repositorio no hay nada con ese nombre; se identifica por sus datos técnicos:
+la sesión en la nube, la carpeta `/home/user/JosStyle`, el repositorio `jcarbopollo-afk/JosStyle` (una sola copia de
+trabajo) y la rama `claude/horarios-fase4-constructor` en `44e736e` (v3.167.0), con los cambios sin commit (§10.0). No
+tiene nada que ver con la versión horaria (octubre a mayo o septiembre y junio) de §11.3.
+
+### 11.1 Validación celda a celda (foto real, `scripts/validar-horario-real.mjs`, Chromium, OCR en la app)
+
+Se pasó la foto **original** por el mismo código que la pantalla, con 0 peticiones fuera de la app. La comparación se hace
+contra una transcripción manual de la foto, guardada fuera del repositorio porque tiene nombres reales.
+
+- **Antes de las correcciones:** 26 de 35 celdas correctas (74,3 %). La estructura estaba bien: 7 franjas, 5 días, 33
+  celdas con algo y 2 vacías, las optativas en UNA fila cada una y nada inventado. Los 9 fallos eran todos de acentos:
+  CASTELLÀ → CASTELLA (×3), HISTÒRIA → HISTORIA (×4), VALENCIÀ → VALENCIA (×2) y una INFORMÁTICA → INFORMÀTICA. Además
+  las **33 filas salían por revisar**: una celda «ASIGNATURA» con «(PROFESOR)» debajo se marcaba «partida».
+- **Después:** **34 de 35 celdas bien leídas (97,1 %)**. La que falta, INFORMÀTICA en vez de INFORMÁTICA el lunes a primera
+  hora, **queda marcada para revisar** («aparece escrito de varias formas») y no se da por buena. Con lo que Josué
+  confirmaría (colegio, y la otra hora como septiembre y junio):
+  - 23 celdas interpretadas bien y listas: 21 clases y las 2 vacías;
+  - 11 ambiguas por naturaleza, que son optativas: las elige Josué (D-I7) y nunca se eligen solas;
+  - 1 marcada para revisar.
+
+| Día y franja (septiembre y junio) | En la foto | Lee el importador (si no es igual) | Lectura | Interpretación |
+|---|---|---|---|---|
+| Dilluns 08:00–08:55 (08:00–08:45) | FRANCÉS (CRISTINA) / INFORMÁTICA (DAVID) / TECNO.INDUSTR (ADELA) / LITERAT.UNIV (GONZALO) | FRANCÉS (CRISTINA) / INFORMÀTICA (DAVID) / TECNO.INDUSTR (ADELA) / LITERAT.UNIV (GONZALO) | Incorrecta | Marcada para revisar (no se da por buena) |
+| Dimarts 08:00–08:55 (08:00–08:45) | ANGLÉS (GRACIELA) | igual | Correcta | Correcta · propone «GRACIELA» |
+| Dimecres 08:00–08:55 (08:00–08:45) | HISTÒRIA (BORJA) | igual | Correcta | Correcta · propone «BORJA» |
+| Dijous 08:00–08:55 (08:00–08:45) | EDUCACIÓ FÍSICA (ALBERTO) | igual | Correcta | Correcta · propone «ALBERTO» |
+| Divendres 08:00–08:55 (08:00–08:45) | VALENCIÀ (KARINA) | igual | Correcta | Correcta · propone «KARINA» |
+| Dilluns 08:55–09:50 (08:45–09:30) | ANGLÉS (GRACIELA) | igual | Correcta | Correcta · propone «GRACIELA» |
+| Dimarts 08:55–09:50 (08:45–09:30) | FRANCÉS (CRISTINA) / INFORMÁTICA (DAVID) / TECNO.INDUSTR (ADELA) / LITERAT.UNIV (GONZALO) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dimecres 08:55–09:50 (08:45–09:30) | EDUCACIÓ FÍSICA (ALBERTO) | igual | Correcta | Correcta · propone «ALBERTO» |
+| Dijous 08:55–09:50 (08:45–09:30) | CASTELLÀ (GONZALO) | igual | Correcta | Correcta · propone «GONZALO» |
+| Divendres 08:55–09:50 (08:45–09:30) | FRANCÉS (CRISTINA) / INFORMÁTICA (DAVID) / TECNO.INDUSTR (ADELA) / LITERAT.UNIV (GONZALO) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dilluns 10:10–11:05 (09:30–10:15) | CASTELLÀ (GONZALO) | igual | Correcta | Correcta · propone «GONZALO» |
+| Dimarts 10:10–11:05 (09:30–10:15) | GREC (KARINA) / ECONOMIA (LOLES) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dimecres 10:10–11:05 (09:30–10:15) | FRANCÉS (CRISTINA) / INFORMÁTICA (DAVID) / TECNO.INDUSTR (ADELA) / LITERAT.UNIV (GONZALO) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dijous 10:10–11:05 (09:30–10:15) | FILOSOFIA (JOSE T) | igual | Correcta | Correcta · propone «JOSE T» |
+| Divendres 10:10–11:05 (09:30–10:15) | FILOSOFIA (JOSE T) | igual | Correcta | Correcta · propone «JOSE T» |
+| Dilluns 11:05–12:00 (10:45–11:30) | HISTÒRIA (BORJA) | igual | Correcta | Correcta · propone «BORJA» |
+| Dimarts 11:05–12:00 (10:45–11:30) | HISTÒRIA (BORJA) | igual | Correcta | Correcta · propone «BORJA» |
+| Dimecres 11:05–12:00 (10:45–11:30) | RELIGIÓ (PEP) | igual | Correcta | Correcta · propone «PEP» |
+| Dijous 11:05–12:00 (10:45–11:30) | GREC (KARINA) / ECONOMIA (LOLES) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Divendres 11:05–12:00 (10:45–11:30) | GREC (KARINA) / ECONOMIA (LOLES) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dilluns 12:00–12:55 (11:30–12:15) | EDUCACIÓ FÍSICA (ALBERTO) | igual | Correcta | Correcta · propone «ALBERTO» |
+| Dimarts 12:00–12:55 (11:30–12:15) | VALENCIÀ (KARINA) | igual | Correcta | Correcta · propone «KARINA» |
+| Dimecres 12:00–12:55 (11:30–12:15) | VALENCIÀ (KARINA) | igual | Correcta | Correcta · propone «KARINA» |
+| Dijous 12:00–12:55 (11:30–12:15) | TUTORIA (GONZALO) | igual | Correcta | Correcta · propone «GONZALO» |
+| Divendres 12:00–12:55 (11:30–12:15) | ANGLÉS (GRACIELA) | igual | Correcta | Correcta · propone «GRACIELA» |
+| Dilluns 13:15–14:10 (12:15–13:00) | GREC (KARINA) / ECONOMIA (LOLES) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dimarts 13:15–14:10 (12:15–13:00) | CASTELLÀ (GONZALO) | igual | Correcta | Correcta · propone «GONZALO» |
+| Dimecres 13:15–14:10 (12:15–13:00) | MATES CCSS (PAULA) / LLATÍ (GRACIELA) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dijous 13:15–14:10 (12:15–13:00) | MATES CCSS (PAULA) / LLATÍ (GRACIELA) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Divendres 13:15–14:10 (12:15–13:00) | MATES CCSS (PAULA) / LLATÍ (GRACIELA) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dilluns 14:10–15:05 (13:15–14:00) | MATES CCSS (PAULA) / LLATÍ (GRACIELA) | igual | Correcta | Ambigua: elige tu optativa (D-I7) |
+| Dimarts 14:10–15:05 (13:15–14:00) | FILOSOFIA (JOSE T) | igual | Correcta | Correcta · propone «JOSE T» |
+| Dimecres 14:10–15:05 (13:15–14:00) | (vacía) | — | Correcta (vacía) | Correcta: sin clase, no se importa |
+| Dijous 14:10–15:05 (13:15–14:00) | HISTÒRIA (BORJA) | igual | Correcta | Correcta · propone «BORJA» |
+| Divendres 14:10–15:05 (13:15–14:00) | (vacía) | — | Correcta (vacía) | Correcta: sin clase, no se importa |
+
+- **Días:** DILLUNS, DIMARTS, DIMECRES, DIJOUS y DIVENDRES, los cinco correctos.
+- **Acentos pedidos:** salen bien en todas sus celdas HISTÒRIA (×5), EDUCACIÓ FÍSICA (×3), VALENCIÀ (×3) y RELIGIÓ.
+- **Franjas:** las 7, con sus dos horas sin confundirlas. La principal manda en la fila y la del paréntesis se conserva
+  aparte.
+- **Optativas:** GREC / ECONOMIA (×4) y MATES CCSS / LLATÍ (×4) son UNA fila cada una, por revisar, y nunca clases
+  simultáneas. La celda de cuatro optativas (×4) igual.
+- **Celdas vacías:** las 2 (miércoles y viernes, 14:10–15:05) salen como «sin clase». No son actividades ni filas
+  pendientes.
+- **«1HCS»:** se lee como título (la esquina) y nunca como asignatura.
+- **Profesores propuestos:** GRACIELA, BORJA, ALBERTO, KARINA, GONZALO, PEP y, con la corrección de §11.2, JOSE T. Se
+  proponen sin guardarlos (D-I8).
+
+### 11.2 Errores encontrados, su causa y su corrección
+
+1. **Acentos catalanes perdidos según la escala.**
+   - **Causa, medida en la foto real:** con `cat+spa` a la vez, el OCR cambia À y Ò por la letra sin acento según el tamaño
+     (a 1600 px las perdía todas; a 1875 y 2400, algunas). Solo con `cat`, ninguna.
+   - **Arreglo:** si la cabecera está en catalán (`idiomaDeLectura`), una lectura más solo con `cat`
+     (`IDIOMA_OCR_DE_DOCUMENTO`, `worker.reinitialize`). De ella **solo se toman acentos** (`fusionarAcentos`): una
+     palabra con exactamente las mismas letras y en el mismo sitio, que en la primera lectura no lleva acento.
+   - **Garantías:** nunca cambia una letra ni quita un acento.
+   - **Coste:** unos 1,2 s más por página en Chromium de escritorio (en el iPhone, sin medir) y 60 ms de cambio de idioma.
+     Los datos del catalán ya se servían desde la app.
+2. **Un acento confundido con otro (Á/À).**
+   - **Causa:** el documento mezcla ortografía catalana (CASTELLÀ) y castellana (INFORMÁTICA, FRANCÉS). La lectura solo en
+     catalán escribe INFORMÀTICA, y no hay forma segura de saber cuál es la buena. Elegir por mayoría acertaba a una escala y
+     fallaba a otra.
+   - **Arreglo:** si una palabra aparece escrita de varias formas en el mismo documento, todas sus filas quedan **por
+     revisar** (`acentos`) y no se cambia ninguna.
+3. **Todas las filas por revisar por tener dos líneas.**
+   - **Causa:** una celda «ASIGNATURA / (PROFESOR)» contaba como «partida».
+   - **Arreglo:** `esNombreConParentesis`. Un nombre partido sin paréntesis («Educación / física») sigue dudoso.
+4. **«JOSE T» no se proponía como profesor/a.**
+   - **Causa:** la inicial del apellido sin punto.
+   - **Arreglo:** se admite como última palabra si delante hay un nombre de tres letras o más. Sigue siendo solo una
+     propuesta (D-I8). «T» sola o «GRUP B» siguen siendo grupo.
+5. **Texto que contradecía el significado real.** La fila decía «No se sabe a quién corresponde cada horario: elige el tuyo»
+   (atribuía las dos horas a grupos distintos). Ahora remite a la pregunta única del documento (§11.3).
+
+### 11.3 Dos versiones horarias: qué hace el importador y qué permite el modelo
+
+**Implementado (en memoria, sin cambiar el modelo guardado):**
+
+- `interpretarFranja` devuelve `paralela` cuando la franja trae UNA otra hora legible entre paréntesis.
+- `versionesDeFranjas` comprueba si hay dos versiones, si están en todas las franjas y si son coherentes (en orden y sin
+  pisarse).
+- La revisión pregunta **una sola vez** qué significan (`decidirVersiones`):
+  - «La hora sin paréntesis es de octubre a mayo, y la del paréntesis, de septiembre y junio» (`sep_jun`, ofrecida en
+    colegio, instituto o sin contexto);
+  - «Significa otra cosa» (`otra`).
+- **Con la respuesta:**
+  - cada fila deja de dudar por la hora (`hora_doble`), sin duplicar ninguna clase ni pedir elegir fila a fila;
+  - la otra hora **se conserva** en `notasVersion` y, al añadir al borrador, en las notas del bloque («Septiembre y junio:
+    08:00–08:45»), igual que D-I7 conserva las optativas;
+  - deshacer la respuesta vuelve a como se leyó.
+- **Sin respuesta**, o con horas del paréntesis incoherentes o que no están en todas las franjas, cada fila sigue por revisar.
+
+**El modelo actual NO permite que la app use sola la versión correcta según la fecha:**
+
+- un horario tiene UN intervalo de vigencia (`desde` / `hasta`);
+- un bloque tiene UNA hora (`inicio` / `fin`);
+- `resolverDia` no conoce temporadas;
+- septiembre y junio son dos tramos separados, que un solo horario no puede expresar.
+
+Opciones (**D-I9, la decide Josué**):
+
+- **A. Sin cambiar el modelo: varios horarios con fechas.** «1HCS · octubre a mayo», «1HCS · septiembre» y «1HCS · junio»,
+  con las mismas actividades.
+  - Funciona hoy con `horarioVigente`.
+  - Pero triplica los bloques: cambiar una clase obliga a cambiarla en tres horarios.
+  - Hay que comprobar que la activación no vea coincidencias entre horarios de fechas distintas.
+  - Cada curso hay que rehacer las fechas.
+- **B. Ampliar el modelo (recomendada): temporadas dentro del horario.**
+  - `horario.temporadas` (por ejemplo, «Septiembre y junio», meses 9 y 6) y en cada bloque sus horas de esa temporada.
+  - `resolverDia` elige las horas por el mes de la fecha, con una elección manual (`horario.temporadaForzada`) para
+    consultar o cambiar la versión.
+  - Toca:
+    - el normalizador y `CAMPOS_CONOCIDOS_HORARIO`;
+    - `resolverDia`;
+    - el motor de coincidencias (cada temporada por separado);
+    - N-1;
+    - el editor y el borrador;
+    - las vistas Día y Semana;
+    - la exportación y las versiones.
+  - No duplica nada. Es un cambio de modelo: **no se hace sin su autorización**.
+- **C. Dejarlo en las notas** (lo que hay ahora): no se pierde nada, pero la app no cambia de versión sola.
+
+### 11.4 Celdas vacías y descansos
+
+- **Celdas vacías:** `interpretarCeldas` devuelve `vacias` (día y franja). La revisión las enseña como «Sin clase» y no
+  se importan.
+- **Huecos** (`huecosEntreFranjas`), calculados entre franjas seguidas y **en cada versión**:
+  - el principio y el final del día no son huecos;
+  - una celda vacía no es un hueco;
+  - cada hueco lleva los días a los que afecta: los que tienen clase antes y después;
+  - menos de 10 min es el cambio de clase y no se lista;
+  - una fila que el propio documento llama descanso («RECREO», «PATI») sale como «escrito»;
+  - dos franjas que se pisan salen como «solapa».
+- **Clasificación según el contexto:** en colegio e instituto, 20–30 min es «Descanso» (criterio técnico provisional,
+  tomado de lo que dijo Josué). Fuera de ese rango, sin contexto o en un contexto sin regla, el hueco queda «a revisar» y
+  nunca se da por descanso.
+- **En la foto real:**
+  - **octubre a mayo:** dos descansos de 20 min, 09:50–10:10 y 12:55–13:15;
+  - **septiembre y junio:** un descanso de 30 min, 10:15–10:45, y un **hueco de 15 min, 13:00–13:15, a revisar**. Afecta
+    solo a lunes, martes y jueves, porque miércoles y viernes no tienen clase después.
+- **Cómo se ve en la revisión:** en la tarjeta del documento. «Descanso» es el término en todas partes: la fila «PATI» ahora
+  dice «parece un descanso».
+- **Pendiente (D-I10, la decide Josué):** qué se guarda en el horario.
+  - Recomendada: una franja «Descanso» en la cuadrícula del horario (la de la Fase 4, `anadirFranjaEnBorrador`), que no es
+    una actividad ni da coincidencias. Solo para la versión principal mientras no se decida D-I9.
+  - Alternativa: un bloque con título «Descanso» sin actividad, en cada día.
+  - Hasta entonces se enseñan pero **no se guardan**, y la pantalla no ofrece ningún botón que no haga nada (regla 8).
+
+### 11.5 Contexto y título: arquitectura extensible
+
+- **`CONTEXTOS_HORARIO`** es un registro en el que cada contexto es una entrada:
+  - `id`, `label` y `tipoHorario` (el tipo de horario de la app al que corresponde);
+  - `persona`: cómo se llama el paréntesis (profesor/a, responsable, entrenador/a…);
+  - `descanso`: la regla de minutos, o `null`;
+  - `versiones`: los significados conocidos de la otra hora;
+  - `senales`: palabras del título que lo delatan.
+
+  Añadir un contexto es añadir una entrada; el importador no cambia. Un conservatorio no hereda las reglas del colegio.
+- **Título** (`tituloDelDocumento`): lo que va encima de la tabla (`cajasATabla` ahora lo conserva en `encima`) o, si
+  no hay, la esquina («1HCS»). Una franja, un día o nada no son títulos.
+- **Contexto por el título** (`contextoDeTitulo`): solo se propone si encaja UN contexto («IES», «ESO» → instituto;
+  «Conservatori» → conservatorio). Con varios, se pregunta entre esos; con ninguno, entre todos. «1HCS» no dice nada, así
+  que se pregunta. Josué lo confirma o cambia con un toque (`confirmarContexto`).
+- **Qué cambia con el contexto:**
+  - el texto del profesor de D-I8 (en un trabajo, «responsable»);
+  - qué huecos son descanso;
+  - qué significados de la otra hora se ofrecen (pasar a un contexto sin «septiembre y junio» deshace esa respuesta).
+- **Qué NO hace (pendiente, D-I11, la decide Josué):** la importación entra en un horario ya elegido (D-I2), así que el
+  título y el contexto no renombran ni cambian el tipo de ese horario.
+  - Propuesta: al importar en un horario **nuevo**, proponer el título como nombre y el contexto como su tipo.
+  - Guardar el contexto como dato propio (más fino que el `tipo` actual) sería ampliar el modelo.
+
+### 11.6 Pruebas (2026-12-07)
+
+- **Motor (Node):** 416 de 416. La §14 nueva tiene 68 comprobaciones sobre una réplica en texto del horario 1HCS: estructura,
+  vacías, «1HCS», versiones, huecos, descansos por contexto, título, contexto, acentos, «JOSE T» y la incorporación al
+  borrador, con un bloque por fila, la otra hora y la optativa no elegida en las notas, y ninguna optativa como actividad.
+- **Mutaciones: 10 de 10 detectadas.**
+
+  | Mutación | Fallos |
+  |---|---|
+  | «partida» otra vez | 7 |
+  | hueco de 15 min como descanso | 1 |
+  | decidir sin quitar la duda | 7 |
+  | la fusión cambia un acento distinto | 1 |
+  | la fusión ignora la posición | 1 |
+  | contexto con dos candidatos | 1 |
+  | sin duda de acentos | 1 |
+  | reglas de colegio sin contexto | 2 |
+  | la otra hora fuera de las notas | 1 |
+  | «JOSE T» no es persona | 2 |
+
+  El archivo se restauró y se comprobó idéntico.
+- **App real en Chromium (MH15):** 156 de 156 (antes 128). El bloque nuevo, «MH15 · documento», pega un horario con la forma
+  del real y comprueba en la pantalla:
+  - el título «1HCS», que no es una asignatura;
+  - la pregunta del contexto, sin elegir nada;
+  - la pregunta única de las dos horas;
+  - el hueco de 20 min a revisar sin contexto y como «Descanso» con «Colegio»;
+  - la celda vacía como «Sin clase»;
+  - con septiembre y junio, cada fila con su otra hora y lista, y la de optativas por revisar;
+  - en «Trabajo», ni septiembre y junio, ni reglas de colegio, y «responsable»;
+  - que nada se escribe.
+
+  El texto del PATI cambió a «parece un descanso» (la comprobación se adaptó al término nuevo, no se aflojó).
+- **Foto real:** 34 de 35 (§11.1), 0 peticiones fuera de la app.
+
+### 11.7 Limitaciones
+
+- La foto real se ha probado en Chromium de escritorio, **no en el iPhone**: ni tiempo, ni memoria, ni HEIC.
+- La segunda lectura en catalán suma una lectura por página.
+- La confusión Á/À se marca, no se corrige.
+- Las optativas y el profesor los decide Josué (D-I7, D-I8).
+- La otra hora queda en las notas: la app no cambia de versión según la fecha hasta D-I9. *(Resuelto en §12.)*
+- Los descansos no se guardan hasta D-I10. *(Resuelto en §12.)*
+- El contexto no se guarda ni renombra el horario (D-I11). *(Resuelto en §12.)*
+- Los rangos de descanso (20–30 min) y las señales de cada contexto son un criterio técnico provisional.
+
+### 11.8 Verificación y punto de continuidad
+
+- **Verificación:** `bash scripts/verificar.sh` en verde (EXIT 0, «TODO CORRECTO», 2026-12-07): build de Vite, pruebas de Node (la línea del importador cuenta 417 comprobaciones; la diferencia con las 416 de arriba es cómo la cuenta `verificar.sh`) y el recorrido en Chromium con 5281 comprobaciones. Las pruebas contra PostgREST local se omitieron, como en las pasadas anteriores, por no haber `HV_PGRST_URL`. No probado en el iPhone.
+- **Siguiente paso:** las decisiones D-I9, D-I10 y D-I11 de Josué. Con ellas: implementar la versión por fecha (si D-I9 B),
+  guardar los descansos (D-I10) y usar el título y el contexto en un horario nuevo (D-I11). Después, la prueba en el iPhone
+  con la misma foto.
+
+## 12. D-I9, D-I10 y D-I11: temporadas horarias, descansos como franjas, título, contexto y grupo (2026-12-07, sin commit)
+
+Decisiones de Josué del 2026-12-07 sobre el informe de §11. Sin commit, push, PR, merge ni despliegue; ni producción ni SQL.
+D-I1 a D-I8 no cambian.
+
+### 12.0 Entorno
+
+«Entorno 1» de Josué = la misma sesión, carpeta, repositorio y rama de §11.0: `claude/horarios-fase4-constructor` sobre
+`44e736e` (v3.167.0), con todo esto sin commit.
+
+### 12.1 Compatibilidad con el modelo actual (análisis previo)
+
+- **No se puede sin ampliar el modelo** (§11.3): un horario tiene una vigencia y un bloque tiene una hora. La opción B
+  amplía el modelo con campos **opcionales**; ninguna clave nueva de `app_data` y ninguna tabla.
+- **Protecciones:**
+  - todo cambio sigue entrando por el borrador y su confirmación protegida (N-1, versión automática, escritor protegido
+    DEP-35): elegir la temporada a mano también;
+  - `saveData` sigue rechazando `horarioTop`;
+  - nada se guarda en el aparato (C-84).
+- **Datos guardados:**
+  - un horario, bloque o franja de siempre conserva **exactamente** su forma (los normalizadores solo escriben los campos
+    nuevos si ya vienen): su huella y sus versiones no cambian;
+  - los campos nuevos están en `CAMPOS_CONOCIDOS_HORARIO`, así que el diagnóstico no los cuenta como desconocidos.
+- **Copias antiguas de la app:**
+  - conservan los campos que no conocen (entrega A), así que no borran las temporadas al guardar;
+  - pero enseñan siempre las horas de octubre a mayo.
+  - No se sube `VERSION_HORARIO` (eso es de la entrega B y pondría en solo lectura a esas copias): se dice y queda
+    para decidirlo con la entrega B.
+- **Lo que toca:**
+  - el modelo (`temporadasHorario.js`, nuevo, puro, sin importaciones; y los normalizadores de `horario.js`);
+  - `resolverDia`;
+  - el motor de coincidencias (`activarHorario.js`: también el día 1 de cada mes de un año);
+  - el borrador (semana, franjas, hoja, arrastrar y elegir la temporada);
+  - la importación;
+  - las pantallas del borrador y de la importación.
+- **Lo que hereda sin tocarlo:** Hoy, la agenda, las vistas Día y Semana, los avisos y la exportación visual salen de
+  `resolverDia` (o de la semana de la agenda), así que ya usan la temporada de cada fecha.
+
+### 12.2 El modelo (D-I9 y D-I10)
+
+| Campo | Qué es |
+|---|---|
+| `horario.temporadas` | `[{ id, nombre, meses, principal }]`. Una principal («Octubre a mayo»): sus horas son las de siempre, y le tocan los meses que no son de otra (julio y agosto incluidos: no se inventa un verano). Las demás dicen sus meses («Septiembre y junio»: 9 y 6), sin pisarse. Mal formadas = el horario se usa como siempre, **sin borrarlas**. |
+| `horario.temporadaManual` | `''` = automática por la fecha; un id = elegida a mano hasta volver a automática. |
+| `bloque.horasTemporada` | `{ [id]: { inicio, fin } }`, solo donde la hora cambia. Sin entrada = la hora de octubre a mayo. |
+| `fila.enTemporadas` | En qué temporadas existe la franja (vacío = en todas). Un descanso de septiembre y junio no existe de octubre a mayo. |
+| `fila.horasTemporada` | Como en el bloque, para una franja común con otra hora. |
+| `horario.contexto`, `horario.grupoClase` | D-I11: el tipo de horario confirmado (`colegio`…) y el grupo o clase («1HCS»). |
+
+- **Cómo elige la app:**
+  - `temporadaDeFecha`: la elegida a mano si existe; si no, la del mes de la fecha (el cambio es el día 1); si no, la
+    principal.
+  - `resolverDia` pone las horas de esa temporada en cada clase y añade al evento `temporada`, `temporadaId` y
+    `temporadaManual`.
+  - Una excepción de ese día sigue mandando.
+  - Un horario sin temporadas da exactamente los mismos eventos que antes.
+- **Consultar:** en el editor, «Ver en el editor» pinta cualquier temporada. «Ahora se usa: …» dice cuál toca hoy y si es
+  por la fecha o a mano. En la agenda, cualquier día de septiembre o junio sale con sus horas.
+- **Cambiar a mano:** «La que usa tu agenda» (automática, o una temporada). Es un cambio del borrador: llega a la agenda
+  con «Revisar y guardar», con N-1 sobre todo.
+- **Editar:** en la hoja de una clase, las horas de cada temporada (vacías = «igual que en Octubre a mayo»). Arrastrar
+  viendo una temporada mueve solo sus horas. En «Franjas horarias», un descanso se edita en su temporada.
+
+### 12.3 La importación (D-I9, D-I10 y D-I11)
+
+- **D-I9:**
+  - con «la otra hora es de septiembre y junio», al añadir al borrador el horario recibe las dos temporadas (si no tiene
+    ya unas con esos meses);
+  - cada clase recibe su hora de septiembre y junio, que **ya no va a las notas** (antes sí: se da la vuelta a esa
+    prueba);
+  - si Josué corrigió las horas de una fila, la otra hora no es segura: se queda en las notas, como antes, sin perderse;
+  - con «otra cosa», la otra hora sigue en las notas.
+- **D-I10:**
+  - los huecos se calculan entre el final de una franja y el inicio de la siguiente, solo con los días que tienen clase
+    antes y después;
+  - 20–30 min: descanso, y se añade como franja «Descanso» de su temporada;
+  - 15 min (o cualquier duración dudosa): se enseña a revisar y **no se añade** salvo que Josué toque «Es un descanso»;
+  - un descanso se puede quitar con «No es un descanso»;
+  - dos franjas que se pisan nunca son un descanso, y una celda vacía tampoco;
+  - no se repite una franja «Descanso» que ya está;
+  - la fila «PATI» o «RECREO» de un documento se avisa como «parece un descanso (los descansos van como franja
+    «Descanso», arriba)»;
+  - **lectura que respeta las dos partes:** D-I10 da los minutos sin nombrar contexto, y el encargo anterior pidió no
+    aplicar las reglas del colegio a todo. Por eso los 20–30 min se aplican en colegio e instituto, que es donde están
+    registrados. En el resto, todo hueco se enseña a revisar y Josué decide con un toque.
+- **D-I11:**
+  - el título es **solo** lo que va encima de la tabla;
+  - la esquina («1HCS») es el **grupo o clase**. «Hora» u «Horari» no lo son;
+  - en un horario **nuevo** (sin actividades al abrir el borrador):
+    - «Nombre del horario» lleva el título si lo hay;
+    - si no, pregunta «¿Cómo quieres llamar a este horario?»;
+    - vacío = se queda el nombre que tiene, sin inventarlo;
+    - el tipo pasa al del contexto confirmado (colegio → «Clases»).
+  - En un horario con actividades, el nombre y el tipo no cambian.
+  - El contexto confirmado y el grupo se registran si el horario no los tiene; nunca se pisan.
+  - Como manda D-I2 (destino antes de importar), «crear el nuevo horario» es crearlo vacío y después importar en él.
+- **Un solo paso:**
+  - clases, temporadas, descansos, nombre, tipo, contexto y grupo entran juntos al borrador, y **un Deshacer los quita
+    todos**;
+  - se comprueba N-1 sobre el horario tal como quedaría, también en septiembre y junio. Una clase que solo coincide en
+    septiembre y junio no entra, con su motivo.
+- **Sin cambios:**
+  - las optativas siguen pidiendo la elección de Josué (D-I7: 12 celdas en la foto real);
+  - INFORMÁTICA/INFORMÀTICA sigue por revisar («aparece escrito de varias formas»);
+  - el profesor solo se guarda si se confirma (D-I8).
+
+### 12.4 Con la foto real (`validar-horario-real.mjs`, Chromium, colegio y septiembre y junio simulados)
+
+- **Lectura sin cambios:**
+  - 34/35 celdas (97,1 %), 0 peticiones fuera de la app;
+  - revisión: 21 listas y 12 por revisar (las optativas, cuatro de ellas también por INFORMÁTICA).
+- **Título:** ninguno, así que se preguntará el nombre. Grupo: «1HCS».
+- **En un horario nuevo vacío (simulado, sin escribir):**
+  - 21 clases, tipo «escolar», contexto colegio, grupo 1HCS;
+  - temporadas Octubre a mayo / Septiembre y junio, y se puede guardar (N-1).
+- **Franjas «Descanso»:**
+  - 09:50–10:10 y 12:55–13:15 (octubre a mayo);
+  - 10:15–10:45 (septiembre y junio);
+  - el hueco de 15 min (13:00–13:15, septiembre y junio) queda a revisar.
+- **Martes:**
+  - el 1-12-2026: ANGLÉS 08:00–08:55 · HISTÒRIA 11:05–12:00 · VALENCIÀ 12:00–12:55 · CASTELLÀ 13:15–14:10 · FILOSOFIA
+    14:10–15:05;
+  - el 1-6-2027, las mismas clases: 08:00–08:45 · 10:45–11:30 · 11:30–12:15 · 12:15–13:00 · 13:15–14:00.
+
+### 12.5 Pruebas
+
+- **Motor** (`test-importacion-horario`): **480/480**. La §15 nueva cubre:
+  - el modelo: plantilla, meses, temporadas mal formadas, fechas de frontera, elegida a mano, horas y normalizadores (un
+    horario de siempre sin un campo nuevo; ida y vuelta; las raras se conservan);
+  - el motor N-1 (días 1 de cada mes de un año) y una coincidencia que solo existe en septiembre y junio;
+  - los descansos (incluidos, a revisar, elegir sí o no, celda vacía, «Descanso» y nunca «Patio»);
+  - D-I11 (sin título no se inventa, con nombre escrito, horario con actividades, título encima y «1HCS» como grupo);
+  - un Deshacer;
+  - la agenda en diciembre, junio y septiembre con el MISMO bloque y las mismas actividades;
+  - elegir a mano, guardarlo y volver a automática sin perder nada;
+  - la hoja (horas de temporada, imposibles, «igual que»);
+  - arrastrar en cada temporada y editar un descanso de una temporada.
+  - Se dieron la vuelta (no se borraron) tres comprobaciones antiguas: «1HCS» como título, la otra hora en las notas y la
+    lista de importaciones de `activarHorario.js`, que ahora incluye las temporadas y comprueba que no importan nada.
+- **Activación** (`test-activar-horario`): **131/131**.
+- **Resto de pruebas de Horarios en Node, sin tocar:** en verde.
+- **Chromium, recorrido parcial de la importación:** **179/179**. Comprueba:
+  - «1HCS» como grupo y no título, y el nombre que no cambia en un horario con actividades;
+  - el descanso incluido, y «Descanso» y nunca «patio»;
+  - añadir 7 al borrador con el aviso de lo que cambia (grupo, temporadas, 1 descanso);
+  - el panel «Temporadas»: cuál toca hoy, ver cada temporada (ANGLÉS 04:00–04:55 y 04:00–04:45, la misma tarjeta),
+    elegirla a mano y volver;
+  - la franja «Descanso» solo en su temporada;
+  - deshacer las elecciones y después la importación entera;
+  - y que nada se escribe.
+- **Mutaciones:** **11/11 detectadas** (por ejemplo: `resolverDia` sin temporada, la elegida a mano ignorada, N-1 sin los
+  días 1, la hora de septiembre y junio sin guardar, el hueco de 15 min incluido solo, «1HCS» otra vez como título,
+  franjas de todas las temporadas, arrastrar las horas que no son, renombrar un horario con actividades, Deshacer en dos
+  pasos y crear descansos no incluidos). Los archivos quedaron restaurados.
+
+### 12.6 Limitaciones reales
+
+- **Nada probado en el iPhone** (R1): ni la pantalla, ni el tiempo, ni el aspecto.
+- **La rejilla del editor de siempre** (Horario → editar en cuadrícula, `rejillaSemana`) usa las horas de octubre a
+  mayo. La agenda, Hoy, Día, Semana, avisos, estadísticas y exportación salen de `resolverDia` y usan la de cada fecha.
+  *(Sigue así, pero desde §13 lo dice y ya no deja cambiar sin querer las horas de otra temporada.)*
+- Una copia antigua de la app conserva las temporadas pero enseña las horas de octubre a mayo (§12.1).
+- Las franjas «Descanso» se ven en «Franjas horarias» del editor, no como una tarjeta en la agenda del día.
+- «Añadir franja» viendo una temporada crea una franja común a todas.
+- ~~Un descanso es del horario entero, no de un día: el hueco de 15 min de septiembre y junio solo afecta a lunes, martes y
+  jueves, y si Josué lo añade se ve en todos los días.~~ **Resuelto en §13** (`fila.enDias`).
+- Las franjas «Descanso» se añaden al final de la lista de franjas, no ordenadas por hora.
+- Las plantillas de temporadas solo tienen «octubre a mayo / septiembre y junio». Crear otras a mano no tiene pantalla.
+- Los 20–30 min y las señales de cada contexto siguen siendo un criterio técnico provisional.
+
+### 12.7 Verificación y punto de continuidad
+
+- **Verificación:** `bash scripts/verificar.sh` en verde (EXIT 0, «TODO CORRECTO», 2026-12-07): build, pruebas de Node (el importador, 481 en el resumen de `verificar.sh`, que suma la línea final a las 480), y recorrido en Chromium con **5304 comprobaciones**. Pruebas contra PostgREST local omitidas (sin `HV_PGRST_URL`), como siempre. No probado en el iPhone.
+- **Siguiente paso:** la prueba de Josué en el iPhone con la foto real (importar en un horario nuevo, colegio, septiembre
+  y junio, elegir las optativas y confirmar INFORMÁTICA, ver las temporadas y guardar), cuando autorice commit y Preview.
+
+## 13. Antes de la Preview: descansos por días, límites de temporada, Deshacer, compatibilidad y la cuadrícula (2026-12-07, sin commit)
+
+Encargo de Josué del 2026-12-07 («ENTORNO 1 — CONTINUACIÓN DE HORARIOS»), sobre lo de §12. Sin commit, push, PR, merge,
+despliegue, Supabase, SQL ni producción, y sin aplicar el parche I-6a. Lectura tomada, en `docs/03` C-97.
+
+### 13.0 Entorno
+
+«Entorno 1» = la misma sesión, carpeta (`/home/user/JosStyle`), repositorio y rama de §12.0: `claude/horarios-fase4-constructor`
+sobre `44e736e` (v3.167.0), con todo sin commit.
+
+### 13.1 Descansos por días (lo prioritario)
+
+- **Cómo estaba:** una franja es del horario entero. El importador ya sabía en qué días hay cada hueco, pero al crear la
+  franja «Descanso» esos días se perdían. El hueco de 15 min de septiembre y junio, por ejemplo, solo existe lunes,
+  martes y jueves.
+- **Lo que permite el modelo:** las franjas viven dentro del horario (`horarioTop`). Un campo opcional más en la franja,
+  como `enTemporadas`, resuelve el caso sin tabla, sin clave nueva, sin SQL y sin la entrega B. No hace falta aplazarlo.
+- **El cambio:**
+  - `fila.enDias`: `[1..7]` (1 = lunes); vacío o ausente = todos los días, como siempre.
+  - El normalizador lo limpia (enteros del 1 al 7, sin repetir, en orden) y **solo lo escribe si viene**. Una franja de
+    siempre conserva exactamente su forma y su huella.
+- **A qué días se asigna un hueco** (`huecosEntreFranjas`):
+  - a los que tienen clase en la franja de **justo antes** y en la de **justo después**: el hueco real entre dos clases;
+  - antes bastaba con clase en *cualquier* franja anterior y en *cualquier* posterior;
+  - un hueco que no es real ningún día no se lista (no se inventa);
+  - los minutos y los contextos (20–30 min descanso, 15 min a revisar, solo en colegio e instituto) no cambian;
+  - una fila que el documento llama descanso toma los días en que lo escribe o, si no, los días con clase antes y
+    después.
+- **La importación:**
+  - cada franja «Descanso» se crea con su temporada (`enTemporadas`) y sus días (`enDias`);
+  - no se repite una que ya está con las mismas horas, temporadas y días;
+  - la revisión enseña los días de cada hueco («Descanso · 05:50–06:10 · 20 min · lun, mar»).
+- **Dónde se usa:**
+  - en «Franjas horarias» del editor, cada descanso dice dónde existe («Solo Septiembre y junio · lun, mar, jue»);
+  - en la cuadrícula de siempre, un descanso se pinta solo en sus días; los demás días esa hora es una celda normal;
+  - en la lista de franjas del editor de siempre, igual.
+  - Editar las horas o el nombre de un descanso conserva sus días y su temporada.
+- **Sigue siendo independiente de las actividades:** es una franja, nunca un bloque.
+- **Con la foto real:** 09:50–10:10 y 12:55–13:15 (octubre a mayo) y 10:15–10:45 (septiembre y junio), de lunes a
+  viernes. El de 13:00–13:15, si Josué lo acepta, solo lunes, martes y jueves. Lectura, revisión y clases, sin cambios
+  (34/35, 21 listas y 12 por revisar, 0 peticiones fuera).
+
+### 13.2 La cuadrícula y la temporada que se edita
+
+- **El riesgo que había de verdad:**
+  - la hoja de una clase abierta desde la agenda (Día, Semana, Hoy) en septiembre o junio venía rellena con las horas de
+    septiembre y junio;
+  - «Cambiar hora → Todos los días iguales» escribía esas horas como horas de **octubre a mayo**, en silencio;
+  - y la agenda de junio seguía igual, así que el error no se veía hasta octubre.
+- **Corregido:**
+  - `editarBloque` recibe la temporada en la que se abrió la clase (`temporadaId`). En una que no es la principal,
+    «Todos los días iguales» cambia **solo** las horas de esa temporada y mira las coincidencias con las horas de esa
+    temporada.
+  - La hoja lo dice: «Horas de Septiembre y junio» y «Cambias las horas de Septiembre y junio. Las de las demás
+    temporadas no cambian.».
+  - Aplicar sin tocar las horas no cambia nada.
+  - «Solo ese día» sigue siendo una excepción de esa fecha.
+- **La cuadrícula** (no se rediseña):
+  - dice «Horas de Octubre a mayo. Las de las demás temporadas se ven en Día y Semana, y se cambian en el editor de este
+    horario.»;
+  - ya no enseña las franjas que solo son de otra temporada (antes, el descanso de septiembre y junio salía como fila y
+    una clase se pintaba dos veces);
+  - abrir una clase desde ella edita las horas de octubre a mayo, y lo dice.
+- **Encontrado de paso:** duplicar en el borrador dejaba la copia **encima** de la original en septiembre y junio. Ahora
+  va detrás en cada temporada.
+
+### 13.3 Comprobado
+
+- **Límites de temporada (automática):**
+
+  | Fecha | Temporada |
+  |---|---|
+  | 31 ago | Octubre a mayo |
+  | 1 sep, 15 sep, 30 sep | Septiembre y junio |
+  | 1 oct, 31 dic, 1 ene, 15 feb, 29 feb (2028), 31 may | Octubre a mayo |
+  | 1 jun, 15 jun, 30 jun | Septiembre y junio |
+  | 1 jul, 15 ago | Octubre a mayo |
+  | 1 sep del año siguiente | Septiembre y junio |
+
+  - En la agenda del horario de la foto, las horas cambian el día justo (31 may / 1 jun, 30 sep / 1 oct, 30 jun / 1 jul).
+  - El motor de coincidencias mira cada 1 de mes durante un año, cruzando el cambio de año; con una temporada elegida a
+    mano no hay cambios que mirar.
+  - Una fecha mal formada da la principal (o la elegida a mano), sin romperse.
+- **Elegida a mano:** manda sobre la fecha en los dos sentidos (septiembre y junio en diciembre; octubre a mayo en
+  junio), y se sabe que es a mano. Volver a automática recupera la de cada fecha sin tocar las temporadas.
+- **Deshacer:**
+  - en un horario nuevo, UN Deshacer deja el estado del borrador idéntico al de antes de importar: sin clases ni
+    actividades nuevas, sin temporadas, descansos ni días, y con el nombre, el tipo, el contexto y el grupo de antes;
+  - al guardar, «sin cambios»;
+  - Rehacer lo trae todo igual;
+  - en un horario que ya tenía contexto, grupo y un descanso con su día, la importación no los pisa, y un Deshacer lo
+    deja exactamente como estaba;
+  - en Chromium (MH15), la importación entera se quita con un Deshacer.
+- **Compatibilidad con la versión anterior**, con su código de verdad: `horario.js`, `helpers.js` y `fechasSemana.js` de
+  `44e736e`, copiados sin tocar en `scripts/compat/horario-v3.167.0/`.
+  - Al cargar y guardar un horario de esta versión, conserva temporadas, temporada elegida, contexto, grupo, franjas
+    (descansos con temporada, días y horas de cada temporada) y las horas de septiembre y junio de cada clase.
+  - Leído otra vez por esta versión, es el mismo horario.
+  - Editado y guardado en la versión anterior (nombre, notas), lo nuevo sigue entero.
+  - Un horario antiguo tiene exactamente la misma forma con el código viejo y con el nuevo, sin un campo añadido.
+  - Lo que la versión anterior no sabe hacer (y no se rompe): enseña siempre las horas de octubre a mayo.
+
+### 13.4 Pruebas
+
+- **Motor** (`test-importacion-horario`): **541/541** (61 nuevas en §16: descansos por días, cuadrícula y temporada que
+  se edita, límites de temporada, Deshacer y compatibilidad). Ninguna comprobación anterior se ha quitado ni aflojado.
+- **Resto de pruebas de Horarios en Node:** en verde, sin tocarlas.
+- **Chromium:**
+  - MH15 suma los días del descanso en la revisión y en «Franjas horarias». Una comprobación antigua se ha hecho más
+    estricta: el descanso además dice «Solo Octubre a mayo · lun, mar».
+  - MH16, nueva, sobre un horario con septiembre y junio elegida a mano:
+    - la hoja dice «Horas de Septiembre y junio» y avisa al cambiar;
+    - «Todos los días iguales» cambia solo esa hora, guardada por el escritor protegido, y las otras seis clases siguen
+      intactas;
+    - las temporadas y los días del descanso siguen al guardar;
+    - la cuadrícula dice «Horas de Octubre a mayo» y pinta el descanso solo lunes y martes;
+    - ni un error en la consola.
+- **Mutaciones:** **15/15 detectadas**, y los archivos quedaron restaurados (541/541 después). Cada una mete a propósito un
+  fallo:
+  - descansos:
+    - días de un hueco con el cálculo de antes;
+    - un hueco sin días reales que se lista;
+    - la importación sin `enDias`;
+    - el normalizador que pierde `enDias` y el que se lo añade a todas las franjas;
+    - una fila escrita como descanso que ignora sus días;
+  - la cuadrícula: un descanso pintado todos los días, y las franjas de otra temporada a la vista;
+  - la hoja: `editarBloque` sin la temporada, y las coincidencias sin las horas de la temporada;
+  - las temporadas: la elegida a mano que no manda, el límite de junio corrido a julio, y el cambio de mes un día tarde;
+  - Deshacer con restos (el paso guardado ya con el destino);
+  - duplicar con la copia encima en septiembre y junio.
+  - No se lanzó una mutación de la pantalla en Chromium (que la hoja no pase la temporada): la lógica que la cubre sí se
+    ha mutado, y MH16 comprueba el recorrido real.
+
+- **Primera pasada de `verificar.sh`:** un fallo, en `test-vista-semana-horario`. Esa prueba exige que, en el código, la
+  tarjeta de la Semana en edición empiece por `<Cuadricula`, y el aviso de temporada estaba en medio. Se arregló la causa:
+  el aviso pasó a estar dentro de `Cuadricula`, sin tocar la prueba. Después: 93/93, y el recorrido parcial de Chromium
+  (MH15 + MH16 y las secciones de después), 199/199.
+
+### 13.5 Lo que sigue pendiente o limitado
+
+- **Nada probado en el iPhone** (R1), ni contra PostgREST local (sin `HV_PGRST_URL`) ni contra Supabase.
+- **Los días de un descanso no se pueden cambiar en la pantalla:** se fijan al importar y se conservan.
+  - «Añadir franja» crea una franja de todos los días y de todas las temporadas.
+  - Para cambiar los días, hoy hay que quitar el descanso e importarlo otra vez. Una pantalla para elegir los días es
+    trabajo nuevo, no se ha hecho.
+- **Consecuencia del criterio estricto:** un día que tiene la celda justo antes (o justo después) vacía no recibe ese
+  descanso, aunque el centro tenga recreo a esa hora para todos. Es lo que pide «hueco real entre dos clases». Si Josué
+  prefiere otra cosa, es una decisión suya.
+- **Dónde se ven los descansos:** en «Franjas horarias» y en la cuadrícula, no como tarjeta en la agenda del día. Al
+  importar se añaden al final de la lista de franjas, no ordenados por hora.
+- **La cuadrícula de siempre sigue enseñando y editando solo octubre a mayo** (ahora lo dice). Arrastrar y «Mover a…»
+  desde ella cambian las horas de octubre a mayo. Las demás temporadas se editan en el editor del borrador o desde la
+  hoja de una clase abierta en su fecha.
+- **Copias antiguas de la app:** conservan todo al guardar, pero enseñan y editan siempre las horas de octubre a mayo.
+  `VERSION_HORARIO` sigue en 1 (subirla es de la entrega B).
+- **Siguen siendo criterio técnico provisional:** los 20–30 min, las señales de cada contexto y que solo haya una
+  plantilla de temporadas.
+- **Sin cambios:** las optativas siguen pidiendo la elección de Josué (D-I7) e INFORMÁTICA sigue por revisar. El parche
+  I-6a no se ha aplicado.
+
+### 13.6 Verificación y punto de continuidad
+
+- **Verificación:** `bash scripts/verificar.sh` en verde (EXIT 0, «TODO CORRECTO», 2026-12-07, segunda pasada): build,
+  pruebas de Node (el importador, 542 en el resumen: 541 más la línea final) y recorrido en Chromium con **5324
+  comprobaciones**. Pruebas contra PostgREST local omitidas (sin `HV_PGRST_URL`), como siempre. No probado en el iPhone.
+- **Siguiente paso:** la prueba de Josué en el iPhone, cuando autorice commit y Preview. Qué mirar:
+  - importar la foto real en un horario nuevo, con colegio y septiembre y junio;
+  - elegir las optativas y confirmar INFORMÁTICA;
+  - ver en «Franjas horarias» los descansos con sus días;
+  - abrir una clase en una fecha de junio y cambiarle la hora;
+  - ver la cuadrícula.
