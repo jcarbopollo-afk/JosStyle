@@ -169,7 +169,9 @@ export const CAMPOS_CONOCIDOS_HORARIO = Object.freeze({
   horario: Object.freeze(['id', 'nombre', 'tipo', 'periodo', 'descripcion', 'desde', 'hasta', 'porDefecto', 'columnas',
     'filas', 'activo', 'archivado', 'icono', 'color', 'zonaHoraria', 'ciclo', 'creadoEn', 'actualizadoEn',
     // D-I9, D-I11 (Josué, 2026-12-07): las temporadas horarias, la elegida a mano, el contexto y el grupo o clase.
-    'temporadas', 'temporadaManual', 'contexto', 'grupoClase']),
+    'temporadas', 'temporadaManual', 'contexto', 'grupoClase',
+    // C-98 (2026-12-08): cómo se ve la cuadrícula de este horario (`{ tema: 'claro' | 'oscuro' }`).
+    'presentacion']),
   columna: Object.freeze(['id', 'nombre', 'corto', 'dia', 'posicion', 'visible', 'color', 'icono', 'tipo', 'bloqueada', 'grupo']),
   fila: Object.freeze(['id', 'inicio', 'fin', 'etiqueta', 'posicion', 'visible', 'tipo', 'color', 'horasTemporada', 'enTemporadas', 'enDias']),
   // `profesor` y `activa` son los nombres antiguos que el normalizador traduce a `persona` y `estado`.
@@ -565,7 +567,16 @@ export function normalizarHorarioObj(guardado) {
     ...(g.temporadaManual !== undefined ? { temporadaManual: typeof g.temporadaManual === 'string' ? g.temporadaManual.trim() : '' } : {}),
     ...(g.contexto !== undefined ? { contexto: typeof g.contexto === 'string' ? g.contexto.trim() : '' } : {}),
     ...(g.grupoClase !== undefined ? { grupoClase: typeof g.grupoClase === 'string' ? g.grupoClase.trim() : '' } : {}),
+    // C-98 — el tema de su cuadrícula, solo si lo trae (sin él, el claro; `cuadriculaHorario.js`).
+    ...(g.presentacion !== undefined ? { presentacion: normalizarPresentacion(g.presentacion) } : {}),
   };
+}
+
+/** C-98 — la presentación de un horario: `{ ...lo que traiga, tema }`, con el tema 'oscuro' o, si no, 'claro'. Lo que
+    esta versión no conoce dentro se conserva. */
+export function normalizarPresentacion(p) {
+  const o = p && typeof p === 'object' && !Array.isArray(p) ? p : {};
+  return { ...o, tema: o.tema === 'oscuro' ? 'oscuro' : 'claro' };
 }
 
 /** Una fecha `AAAA-MM-DD` o cadena vacía. Nunca `undefined`, que rompe las comparaciones. */

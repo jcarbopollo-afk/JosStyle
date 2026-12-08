@@ -100,6 +100,8 @@ import { DiagnosticoHorariosEntrada, AvisoSoloLecturaHorario } from '../componen
 // 🛡 Horarios A-bis — los avisos de la guardia del horario y su pantalla de consulta (solo lectura).
 import { CambiosApartadosEntrada } from '../components/cambiosApartados';
 import HojaExportarHorario from '../components/exportarHorarioVisual';
+import CuadriculaHorario from '../components/CuadriculaHorario';
+import { piezasDeLaSemana, temaDeHorarios } from '../lib/cuadriculaHorario';
 import { AvisoGuardiaHorario, ConsultaGuardiaHorarioEntrada, esMotivoDeGuardia, AvisoConflictoHorario, AvisoApartadaPendiente, esMotivoDeConflicto } from '../components/guardiaHorarioPanel';
 
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
@@ -2327,8 +2329,11 @@ function FilaActividadSemana({ ev, accent, onAbrir }) {
     : <div role="group" {...comun}>{contenido}</div>;
 }
 
-export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, onAbrir, onExportar = null }) {
+export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, onAbrir, onExportar = null, estado = null }) {
+  /* C-98 — la misma semana en cuadrícula (con el tema de sus horarios). Sin `estado` (una prueba que pinta solo la
+     lista), no sale. */
   if (!semana) return null;
+  const cuadricula = estado ? piezasDeLaSemana(semana, estado) : null;
   const sinHorario = semana.dias.every((d) => d.linea.horariosDelDia.length === 0);
   const flecha = { background: COLORS.surface2 };
   const cabeceraDia = (d) => `${d.nombre}${d.esHoy ? ' · hoy' : ''}`;
@@ -2392,6 +2397,15 @@ export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, o
             </p>
           )}
         </Card>
+
+        {cuadricula && !sinHorario && (
+          <Card style={{ padding: '0.75rem 0.6rem' }}>
+            <div data-horario-semana-cuadricula="">
+              <CuadriculaHorario piezas={cuadricula.piezas} descansos={cuadricula.descansos} dias={cuadricula.dias}
+                tema={temaDeHorarios(cuadricula.horarios)} onAbrir={onAbrir} vacio="Sin actividades con hora esta semana." />
+            </div>
+          </Card>
+        )}
 
         {sinHorario && (
           <Card style={{ padding: '0.85rem 1.1rem' }}>
@@ -3059,7 +3073,7 @@ export default function HorarioView({
 
       {/* 🗂 Fase 3 · paso 7 — la vista Semana de la agenda conjunta. */}
       {semanaAgenda && (
-        <VistaSemanaHorario semana={semanaAgenda} accent={accent} onCambiarFecha={setFecha}
+        <VistaSemanaHorario semana={semanaAgenda} accent={accent} onCambiarFecha={setFecha} estado={estado}
           onExportar={() => setExportando('semana')}
           onIrADia={(f) => { setFecha(f); setVista('dia'); }}
           onAbrir={(ev) => setBloque({ ...ev, id: ev.bloqueId, fechaDelDia: ev.fecha })} />

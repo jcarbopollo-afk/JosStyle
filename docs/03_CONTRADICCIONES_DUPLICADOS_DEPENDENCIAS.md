@@ -2575,3 +2575,33 @@ siempre (horas de octubre a mayo) no permite cambiar sin querer las horas de otr
 en 1, y el parche I-6a sin aplicar.
 
 Detalle: `docs/22_HORARIOS_IMPORTACION.md` §13.
+
+### C-98 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-08) · Horarios: cuadrícula semanal del horario importado y su tema
+
+**Encargo de Josué (2026-12-08):** una cuadrícula semanal (lunes a domingo arriba, horas en punto a la izquierda, cada
+actividad en su día, a su hora y con su duración, sin horas dentro de la celda), el nombre entero con «(profesor)» debajo
+solo si existe, sin «…» ni recortes; colores suaves y coherentes por asignatura; tema claro u oscuro elegido al importar
+(claro por defecto), guardado en ese horario, que no cambia el tema de la aplicación y no duplica nada; vistas y
+exportación coherentes; sin romper temporadas, días, descansos, profesores, importación, guardado protegido ni N-1.
+
+**Lecturas tomadas (regla 49):**
+- **«Sin recortar» contra «alineada a su hora y su duración»:** la escala vertical (píxeles por minuto) es **una para toda
+  la cuadrícula** y crece lo que haga falta para que quepa la celda que más texto necesita; así la duración sigue siendo
+  proporcional (90 min = 3 × 30 min) y nada se corta. La letra es una sola en toda la cuadrícula; solo la baja (hasta
+  8,5 px en pantalla) la celda que aun así no cabría. Una palabra que no cabe en una columna estrecha se parte por sílabas
+  con guion («INFORMÀ-TICA»), nunca a menos de 3 letras: no se pierde ni una letra.
+- **«El tema se elige al importar» contra «se guarda para ese horario» y DEP-35:** el tema es un campo opcional del horario,
+  `horario.presentacion = { tema }`, dentro de `horarioTop`: ni tabla, ni clave, ni SQL, ni `VERSION_HORARIO` nuevo. Un
+  horario sin tema no recibe el campo (conserva su forma y su huella); la versión anterior (v3.167.0) lo conserva al
+  guardar (probado con su código en `scripts/compat/`). Se elige en la revisión de la importación y en el borrador; entra
+  con el mismo paso del borrador que la importación (un Deshacer quita las dos cosas) y se guarda por el escritor
+  protegido, con N-1.
+- **La reimplementación que no se hizo:** la lista por días del borrador (para editar) y la de la Semana siguen; la
+  cuadrícula se añade encima. La cuadrícula del editor de siempre (franjas) y la exportación del día no cambian.
+- **Varios horarios a la vez (Semana y exportación):** el tema de esos horarios si coinciden; si no, el claro.
+- **Colores:** los de `PALETA_ACTIVIDADES` (el que el usuario puso a una actividad manda); por asignatura y estable. Con
+  más de 10 asignaturas se repiten. Tinte suave (15 % en claro, 26 % en oscuro) con una marca a la izquierda; el texto
+  llega a 4,5 : 1 con los 10 colores en los dos temas.
+- **Descansos:** se pintan solo los días en que hay clase antes y después (C-97), también en franjas antiguas sin días.
+
+**Lo que no cambia:** D-I1 a D-I11, C-97, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y el parche I-6a sin aplicar.

@@ -15,7 +15,7 @@
      (se conserva la importación preparada, `docs/19`). No escribe nada: el borrador se confirma después como cualquier
      otro, y la confirmación vuelve a comprobar N-1 sobre todo.
    =========================================================================== */
-import { DIAS_SEMANA, duracionMinutos, normalizarHora, normalizarActividad, normalizarBloque, normalizarHorarioTop, crearFila } from './horario';
+import { DIAS_SEMANA, duracionMinutos, normalizarHora, normalizarActividad, normalizarBloque, normalizarHorarioTop, crearFila, normalizarPresentacion } from './horario';
 import { conTemporadas, idDeTemporadaDePlantilla, temporadaPrincipal } from './temporadasHorario';
 import { aplicarEnBorrador, anadirActividadEnDias, componerBorrador, asignaturasDelBorrador, semanaDelBorrador, LIMITE_PASOS_BORRADOR } from './borradorHorario';
 import { comprobarCambio } from './activarHorario';
@@ -1235,6 +1235,13 @@ export function nombrarHorario(preparada, texto) {
   return { ...preparada, documento: { ...preparada.documento, nombreHorario: String(texto ?? '') } };
 }
 
+/** C-98 — cómo se verá el horario importado: 'claro' u 'oscuro'. Se guarda en el propio horario al incorporar (y lo
+    deshace el mismo Deshacer de la importación). Sin elegir, el horario se queda como está (nuevo: claro). */
+export function elegirTemaDeImportacion(preparada, tema) {
+  if (!esObjeto(preparada) || !esObjeto(preparada.documento)) return preparada;
+  return { ...preparada, documento: { ...preparada.documento, tema: normalizarPresentacion({ tema }).tema } };
+}
+
 /** ¿Es el destino un horario nuevo (sin ninguna actividad al abrir el borrador)? Solo entonces se le pone nombre y tipo. */
 export const destinoEsNuevo = (borrador) => esObjeto(borrador) && esObjeto(borrador.base) && lista(borrador.base.bloques).length === 0;
 
@@ -1262,13 +1269,18 @@ export function destinoDeImportacion(borrador, preparada) {
   const nuevo = destinoEsNuevo(borrador);
   const contexto = d.contextoConfirmado ? contextoHorario(d.contexto) : null;
   let h = { ...h0 };
-  const resumen = { nuevo, nombre: null, tipo: null, contexto: null, grupo: null, temporadas: null, descansos: 0 };
+  const resumen = { nuevo, nombre: null, tipo: null, contexto: null, grupo: null, temporadas: null, descansos: 0, tema: null };
   /* D-I11 */
   const nombre = String(d.nombreHorario ?? '').trim();
   if (nuevo && nombre && nombre !== h.nombre) { h.nombre = nombre; resumen.nombre = nombre; }
   if (nuevo && contexto && h.tipo !== contexto.tipoHorario) { h.tipo = contexto.tipoHorario; resumen.tipo = contexto.tipoHorario; }
   if (contexto && !String(h.contexto ?? '').trim()) { h.contexto = contexto.id; resumen.contexto = contexto.id; }
   if (d.grupo && d.grupo.texto && !String(h.grupoClase ?? '').trim()) { h.grupoClase = d.grupo.texto; resumen.grupo = d.grupo.texto; }
+  /* C-98 — el tema elegido al importar (solo si se eligió y es distinto del que tiene: sin elegir, nada cambia). */
+  if (d.tema === 'claro' || d.tema === 'oscuro') {
+    const actual = normalizarPresentacion(h.presentacion).tema;
+    if (h.presentacion === undefined ? d.tema !== 'claro' : actual !== d.tema) { h.presentacion = { ...normalizarPresentacion(h.presentacion), tema: d.tema }; resumen.tema = d.tema; }
+  }
   /* D-I9 */
   let paralela = null; let principalId = null;
   if (d.versiones && d.versiones.significado === 'sep_jun' && d.versiones.completa && d.versiones.coherente) {

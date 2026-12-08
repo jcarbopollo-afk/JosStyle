@@ -17,6 +17,7 @@ import {
   ALCANCES_EXPORTAR, FORMATOS_EXPORTAR, planDelDia, planDeLaSemana, pintarPlan, escribirPdf, nombreDeArchivo,
   horariosParaExportar,
 } from '../lib/exportacionVisualHorario';
+import { FUENTE_CUADRICULA } from '../lib/cuadriculaHorario';
 import { inicioDeSemana } from '../lib/semana';
 
 /** ¿Puede este navegador compartir un archivo? (Safari en el iPhone, sí; muchos de escritorio, no.) */
@@ -85,10 +86,18 @@ export default function HojaExportarHorario({ estado, fecha, hoy, asignaturas = 
   const horarios = useMemo(() => horariosParaExportar(estado, fechas), [estado, fechas]);
   const elegido = horarios.some((h) => h.id === horarioId) ? horarioId : '';
 
+  /* C-98 — la semana se mide con el mismo lienzo y la misma letra con las que se pinta (para partir el texto en líneas). */
+  const medir = useMemo(() => {
+    try {
+      const ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+      if (!ctx || typeof ctx.measureText !== 'function') return undefined;
+      return (tam, peso, t) => { ctx.font = `${peso} ${tam}px ${FUENTE_CUADRICULA}`; return ctx.measureText(String(t)).width * 1.02; };
+    } catch { return undefined; }
+  }, []);
   const plan = useMemo(() => {
-    const op = { asignaturas, hoy, horarioId: elegido || null, acento: accent };
+    const op = { asignaturas, hoy, horarioId: elegido || null, acento: accent, ...(medir ? { medir } : {}) };
     return alcance === 'semana' ? planDeLaSemana(estado, fecha, op) : planDelDia(estado, fecha, op);
-  }, [alcance, estado, fecha, hoy, asignaturas, elegido, accent]);
+  }, [alcance, estado, fecha, hoy, asignaturas, elegido, accent, medir]);
 
   /* La vista previa ES el lienzo que se exporta: se pinta a tamaño real y se enseña pequeño. */
   useEffect(() => {

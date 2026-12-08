@@ -2302,6 +2302,15 @@ else
   fallo "Falla la exportación visual de Horarios (F4-7)"; grep '✗' /tmp/jc_exportacion_horario.log
 fi
 
+# Horarios · cuadrícula semanal del horario importado y su tema (C-98, `docs/22` §14): maqueta por horas en punto y
+# duración, texto entero sin «…», colores legibles en claro y oscuro, el tema guardado en el horario (con Deshacer, al
+# importar y en la versión anterior) y la exportación de la semana con la misma cuadrícula.
+if node --import ./scripts/resolver-vite.mjs scripts/test-cuadricula-horario.mjs >/tmp/jc_cuadricula_horario.log 2>&1; then
+  ok "Cuadrícula semanal del horario y tema claro/oscuro (C-98) — $(grep -c '✓' /tmp/jc_cuadricula_horario.log) comprobaciones"
+else
+  fallo "Falla la cuadrícula semanal del horario (C-98)"; grep '✗' /tmp/jc_cuadricula_horario.log
+fi
+
 # Horarios · diagnóstico de solo lectura de fechas (2026-11-30) — inicio y fin de cada horario (R-3: válidas, en blanco,
 # imposibles, sin forma, nulas, de otro tipo, rango invertido) y P12 (R-1) con el detalle de qué hace la carga; sin
 # falsos positivos y sin cambiar lo que recibe.

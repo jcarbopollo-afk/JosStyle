@@ -27,6 +27,10 @@ import { normalizarHorarioTop } from './horario';
 import { lineaDeTiempoDelDia } from './lineaDeTiempoDia';
 import { semanaDeLaAgenda } from './semanaHorario';
 import { fechaValida as diaQueExiste } from './helpers';
+import {
+  FUENTE_CUADRICULA, medirAprox, maquetaSemana, anchosDeColumnas, escalaDeCuadricula, paletaDeCuadricula, coloresDePieza,
+  piezasDeLaSemana, temaDeHorarios,
+} from './cuadriculaHorario';
 
 /** Lo que se puede exportar y en qué formato. */
 export const ALCANCES_EXPORTAR = Object.freeze([{ id: 'dia', label: 'Este día' }, { id: 'semana', label: 'Esta semana' }]);
@@ -41,7 +45,7 @@ export const LIENZO = Object.freeze({ dia: Object.freeze({ ancho: 1240, alto: 17
 const MARGEN = 64;
 const ALTO_CABECERA = 150;
 const ANCHO_HORAS = 86;
-const FUENTE = "-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+const FUENTE = FUENTE_CUADRICULA;
 
 const esObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const esHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
@@ -103,8 +107,10 @@ function rangoDeHoras(eventos) {
   return { desde, hasta: Math.max(hasta, desde + 60) };
 }
 
-const texto = (x, y, t, { tam = 22, peso = 400, color, alinear = 'left', maxAncho = null, base = 'alphabetic' } = {}) =>
-  ({ t: 'texto', x, y, texto: String(t), tam, peso, color, alinear, maxAncho, base, fuente: FUENTE });
+/* `ajustar`: el texto ya viene partido para caber (C-98); si al pintarlo se pasara un pelo, se estrecha (el `maxWidth`
+   de `fillText`) en vez de cortarlo con «…». */
+const texto = (x, y, t, { tam = 22, peso = 400, color, alinear = 'left', maxAncho = null, base = 'alphabetic', ajustar = false } = {}) =>
+  ({ t: 'texto', x, y, texto: String(t), tam, peso, color, alinear, maxAncho, base, fuente: FUENTE, ...(ajustar ? { ajustar: true } : {}) });
 const rect = (x, y, ancho, alto, { relleno = null, trazo = null, grosor = 1, radio = 0, discontinuo = false } = {}) =>
   ({ t: 'rect', x, y, ancho, alto, relleno, trazo, grosor, radio, discontinuo });
 const linea = (x1, y1, x2, y2, { color, grosor = 1 } = {}) => ({ t: 'linea', x1, y1, x2, y2, color, grosor });
@@ -210,20 +216,30 @@ export function planDelDia(estado, fecha, { asignaturas = [], hoy, horarioId = n
   };
 }
 
-/** El plan de dibujo de una semana (lunes a domingo, en columnas, con la misma escala de horas). */
-export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId = null, acento = '' } = {}) {
+/** Las letras del papel (px de un lienzo A4 a 150 ppp): el doble, más o menos, que en la pantalla. */
+export const LETRA_PAPEL = Object.freeze({ max: 22, min: 14, alto: 1.2, relleno: 8, marca: 6 });
+
+/**
+ * C-98 — el plan de dibujo de una semana: LA MISMA cuadrícula que la pantalla (`cuadriculaHorario.js`): lunes a domingo,
+ * horas en punto, cada actividad en su día y con su duración, nombre entero y «(profesor)» debajo si se conoce, sin
+ * horas dentro y sin «…» (el texto se parte en líneas y, si hace falta, la hoja crece hacia abajo: el PDF la encaja en
+ * el A4). El tema, el de los horarios que salen (claro si son varios con temas distintos). `medir` (opcional): cómo
+ * mide el texto el lienzo; sin él, una aproximación.
+ */
+export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId = null, acento = '', medir = medirAprox } = {}) {
   if (!diaQueExiste(fecha) || !diaQueExiste(hoy)) return null;
   const e = estadoParaExportar(estado, horarioId);
   const s = semanaDeLaAgenda(e, fecha, { asignaturas, hoy });
   if (!s) return null;
-  const paleta = paletaDeExportar();
-  const { ancho, alto } = LIENZO.semana;
+  const datos = piezasDeLaSemana(s, e);
+  const pal = paletaDeCuadricula(temaDeHorarios(datos.horarios));
+  const paleta = { fondo: pal.fondo, texto: pal.texto, tenue: pal.tenue, borde: pal.linea, linea: pal.lineaSuave, aviso: pal.aviso };
+  const { ancho } = LIENZO.semana;
   const ops = [];
   const nombreDe = new Map(normalizarHorarioTop(e).horarios.map((h) => [h.id, h.nombre]));
   const nombres = [];
   for (const d of s.dias) for (const id of d.linea.horariosDelDia) { const n = nombreDe.get(id); if (n && !nombres.includes(n)) nombres.push(n); }
-  /* Varios horarios: en una columna estrecha no cabe el nombre, así que cada actividad lleva las iniciales de su chapa y
-     el subtítulo dice de quién es cada una (la leyenda de la pantalla, `semanaDeLaAgenda`). */
+  /* Varios horarios: cada actividad lleva las iniciales de su chapa y el subtítulo dice de quién es cada una. */
   const subtitulo = !nombres.length ? 'Sin horarios activos esta semana'
     : s.mostrarChapa && s.leyenda.length ? `Horarios: ${s.leyenda.filter(Boolean).map((c) => `${c.nombre} (${c.iniciales})`).join(' · ')}`
       : subtituloDe(nombres, horarioId);
@@ -232,25 +248,67 @@ export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId
   const sinHora = s.dias.flatMap((d) => d.sinHora.map((ev) => `${d.corto} ${ev.titulo}`));
   const pie = sinHora.length ? [`Sin hora: ${sinHora.join(', ')}`] : [];
   const altoPie = pie.length ? 54 : 0;
-  const todos = s.dias.flatMap((d) => d.eventos);
+  const piezas = datos.piezas.map((p) => ({ ...p, extra: s.mostrarChapa && p.dato && p.dato.chapa ? p.dato.chapa.iniciales : '' }));
+  const maqueta = maquetaSemana({ piezas, descansos: datos.descansos, dias: datos.dias });
   const cabDias = 44;
-  const zona = { x: MARGEN, y: MARGEN + ALTO_CABECERA + cabDias, ancho: ancho - 2 * MARGEN, alto: alto - 2 * MARGEN - ALTO_CABECERA - cabDias - altoPie };
-  const rango = rangoDeHoras(todos);
-  const porMin = rejillaDeHoras(ops, { ...zona, rango, paleta });
-  const anchoDia = (zona.ancho - ANCHO_HORAS) / 7;
-  s.dias.forEach((d, i) => {
-    const x = zona.x + ANCHO_HORAS + i * anchoDia;
-    ops.push(texto(x + anchoDia / 2, zona.y - 14, `${d.corto} ${d.numero}`, { tam: 20, peso: 700, color: paleta.texto, alinear: 'center' }));
+  const zona = { x: MARGEN, y: MARGEN + ALTO_CABECERA + cabDias, ancho: ancho - 2 * MARGEN, alto: LIENZO.semana.alto - 2 * MARGEN - ALTO_CABECERA - cabDias - altoPie };
+  const anchoDias = zona.ancho - ANCHO_HORAS;
+  const anchos = anchosDeColumnas(maqueta, anchoDias);
+  const xs = anchos.reduce((acc, w, i) => { acc.push(i === 0 ? 0 : acc[i - 1] + anchos[i - 1]); return acc; }, []);
+  const minutosTotales = maqueta.hasta - maqueta.desde;
+  const { porMin, textos } = escalaDeCuadricula(maqueta, anchos, { base: zona.alto / minutosTotales, medir, letra: LETRA_PAPEL, altoDescanso: 26, hueco: 4 });
+  zona.alto = Math.ceil(minutosTotales * porMin);
+  const alto = Math.max(LIENZO.semana.alto, zona.y + zona.alto + altoPie + MARGEN);
+  const y = (m) => Math.round(zona.y + (m - maqueta.desde) * porMin);
+
+  for (const h of maqueta.horas) {
+    const yy = y(Number(h.slice(0, 2)) * 60);
+    ops.push(linea(zona.x + ANCHO_HORAS - 8, yy, zona.x + zona.ancho, yy, { color: paleta.linea, grosor: 2 }));
+    ops.push(texto(zona.x + ANCHO_HORAS - 16, yy + 7, h, { tam: 18, color: paleta.tenue, alinear: 'right' }));
+  }
+  maqueta.columnas.forEach((c, i) => {
+    const x = zona.x + ANCHO_HORAS + xs[i];
+    ops.push(texto(x + anchos[i] / 2, zona.y - 14, c.numero ? `${c.corto} ${c.numero}` : c.corto, { tam: 20, peso: 700, color: paleta.texto, alinear: 'center' }));
     if (i > 0) ops.push(linea(x, zona.y, x, zona.y + zona.alto, { color: paleta.linea, grosor: 2 }));
-    if (d.diasLibres.length && !d.eventos.length) ops.push(texto(x + anchoDia / 2, zona.y + 40, 'Día libre', { tam: 18, color: paleta.tenue, alinear: 'center' }));
-    const area = { x: x + 2, y: zona.y, ancho: anchoDia - 4, porMin, rango };
-    for (const ev of d.eventos) actividadEnCaja(ops, ev, cajaDe(ev, area), { acento, paleta, chapa: s.mostrarChapa ? 'iniciales' : false, tamBase: 17 });
+    const d = s.dias[i];
+    if (d && d.diasLibres.length && !d.eventos.length) ops.push(texto(x + anchos[i] / 2, zona.y + 40, 'Día libre', { tam: 18, color: paleta.tenue, alinear: 'center' }));
   });
-  if (!todos.length) ops.push(texto(ancho / 2, zona.y + 120, nombres.length ? 'Sin actividades esta semana' : 'Sin horarios activos esta semana', { tam: 28, color: paleta.tenue, alinear: 'center' }));
+  const indice = new Map(maqueta.columnas.map((c, i) => [c.dia, i]));
+  for (const d of maqueta.descansos) {
+    const i = indice.get(d.dia);
+    const caja = { x: zona.x + ANCHO_HORAS + xs[i] + 2, y: y(d.inicioMin) + 2, ancho: anchos[i] - 4, alto: Math.max(20, y(d.finMin) - y(d.inicioMin) - 4) };
+    ops.push(rect(caja.x, caja.y, caja.ancho, caja.alto, { relleno: pal.descanso, radio: 6 }));
+    if (caja.alto >= 22) ops.push(texto(caja.x + caja.ancho / 2, caja.y + caja.alto / 2 + 6, d.etiqueta, { tam: 16, color: paleta.tenue, alinear: 'center', maxAncho: caja.ancho - 8, ajustar: true }));
+  }
+  for (const p of maqueta.piezas) {
+    const i = indice.get(p.dia);
+    const carril = anchos[i] / Math.max(1, p.carriles);
+    const caja = { x: Math.round(zona.x + ANCHO_HORAS + xs[i] + p.carril * carril + 2), y: y(p.inicioMin) + 2, ancho: Math.round(carril - 4), alto: Math.max(16, y(p.finMin) - y(p.inicioMin) - 4) };
+    const col = coloresDePieza(p.colorBase, pal);
+    ops.push(rect(caja.x, caja.y, caja.ancho, caja.alto, { relleno: col.fondo, radio: 8 }));
+    ops.push(rect(caja.x, caja.y, LETRA_PAPEL.marca, caja.alto, { relleno: col.marca }));
+    if (p.coincide) ops.push(rect(caja.x + 1, caja.y + 1, caja.ancho - 2, caja.alto - 2, { trazo: paleta.aviso, grosor: 2, radio: 8, discontinuo: true }));
+    const t = textos.get(p.clave);
+    const lineas = [
+      ...t.titulo.map((l) => ({ l, tam: t.tam, peso: 700 })),
+      ...t.profesor.map((l) => ({ l, tam: t.tamProfesor, peso: 400 })),
+      ...t.extra.map((l) => ({ l, tam: t.tamProfesor, peso: 600 })),
+    ];
+    const altoTexto = lineas.reduce((acc, x) => acc + x.tam * LETRA_PAPEL.alto, 0);
+    let yy = caja.y + Math.max(LETRA_PAPEL.relleno, (caja.alto - altoTexto) / 2);
+    const cx = caja.x + LETRA_PAPEL.marca / 2 + caja.ancho / 2;
+    const util = caja.ancho - 2 * LETRA_PAPEL.relleno - LETRA_PAPEL.marca;
+    for (const x of lineas) {
+      yy += x.tam * LETRA_PAPEL.alto;
+      ops.push(texto(cx, Math.round(yy - x.tam * 0.25), x.l, { tam: x.tam, peso: x.peso, color: col.texto, alinear: 'center', maxAncho: util, ajustar: true }));
+    }
+  }
+  if (maqueta.vacia) ops.push(texto(ancho / 2, zona.y + 120, nombres.length ? 'Sin actividades esta semana' : 'Sin horarios activos esta semana', { tam: 28, color: paleta.tenue, alinear: 'center' }));
   pie.forEach((t) => ops.push(texto(MARGEN, alto - MARGEN, t, { tam: 18, color: paleta.tenue, maxAncho: ancho - 2 * MARGEN })));
 
+  const todos = s.dias.flatMap((d) => d.eventos);
   return {
-    ancho, alto, fondo: paleta.fondo, ops,
+    ancho, alto, fondo: paleta.fondo, ops, tema: pal.tema,
     resumen: { actividades: todos.map((ev) => ev.titulo), sinHora: sinHora.length, coinciden: todos.filter((ev) => ev.coincide).length, horarios: nombres },
   };
 }
@@ -281,7 +339,8 @@ export function pintarPlan(ctx, plan) {
     } else if (op.t === 'texto') {
       ctx.font = `${op.peso} ${op.tam}px ${op.fuente}`;
       ctx.fillStyle = op.color; ctx.textAlign = op.alinear; ctx.textBaseline = op.base;
-      ctx.fillText(recortar(ctx, op.texto, op.maxAncho), op.x, op.y);
+      if (op.ajustar && op.maxAncho) ctx.fillText(op.texto, op.x, op.y, op.maxAncho);
+      else ctx.fillText(recortar(ctx, op.texto, op.maxAncho), op.x, op.y);
     }
   }
   ctx.restore();

@@ -31,9 +31,11 @@ import {
   copiarDiaEnBorrador, confirmarBorradorEnEstado, confirmarBorrador, materialDeTexto, horasTrasArrastre, arrastrarEnBorrador, duplicarEnBorrador,
   franjasDelBorrador, anadirFranjaEnBorrador, editarFranjaEnBorrador, quitarFranjaEnBorrador, generarFranjasEnBorrador,
   franjasLibresDelDia,
-  temporadasDelBorrador, elegirTemporadaEnBorrador, TEXTOS_TEMPORADAS,
+  temporadasDelBorrador, elegirTemporadaEnBorrador, TEXTOS_TEMPORADAS, temaDelBorrador, elegirTemaEnBorrador,
 } from '../lib/borradorHorario';
 import { temporadaDeFecha } from '../lib/temporadasHorario';
+import { piezasDelBorrador } from '../lib/cuadriculaHorario';
+import CuadriculaHorario, { SelectorTemaCuadricula } from '../components/CuadriculaHorario';
 import ImportarHorarioView from './ImportarHorarioView';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -717,6 +719,9 @@ export default function BorradorHorarioView({
   const semana = useMemo(() => semanaDelBorrador(borrador, { asignaturas, temporadaId: vista ? vista.id : null }), [borrador, asignaturas, vista]);
   const franjas = useMemo(() => franjasDelBorrador(borrador, { temporadaId: vista ? vista.id : null }), [borrador, vista]);
   const diferencias = useMemo(() => diferenciasDelBorrador(borrador, { asignaturas }), [borrador, asignaturas]);
+  /* C-98 — la cuadrícula de la semana (la temporada que se mira) y el tema de ESTE horario. */
+  const cuadricula = useMemo(() => piezasDelBorrador(semana, franjas), [semana, franjas]);
+  const tema = temaDelBorrador(borrador);
   const hayCambios = hayCambiosEnBorrador(borrador);
   const horario = borrador ? normalizarHorarioTop(borrador.estado).horarios.find((h) => h.id === horarioId) : null;
 
@@ -798,6 +803,7 @@ export default function BorradorHorarioView({
             d && d.grupo ? `grupo ${d.grupo}` : '',
             d && d.temporadas ? `temporadas ${d.temporadas.join(' y ')}` : '',
             d && d.descansos ? `${d.descansos} ${d.descansos === 1 ? 'descanso' : 'descansos'}` : '',
+            d && d.tema ? `tema ${d.tema}` : '',
           ].filter(Boolean);
           setAviso({ tipo: 'hecho', texto: `${n === 1 ? 'Añadida 1 actividad' : `Añadidas ${n} actividades`} al borrador${extra.length ? ` (y ${extra.join(', ')})` : ''}. «Deshacer» ${n === 1 ? 'la quita' : 'las quita todas'}.${preparada ? ' Lo que falta sigue en «Importar».' : ''}` });
         }} />
@@ -932,6 +938,22 @@ export default function BorradorHorarioView({
             className="inline-flex items-center gap-1 text-xs font-semibold toque-44 ml-4" style={{ color: accent }}>
             <FileUp size={13} aria-hidden="true" /> {importacion ? `Importar (${importacion.filas.length} sin añadir)` : 'Importar un horario'}
           </button>
+          {/* C-98 — la semana en cuadrícula: días arriba, horas en punto a la izquierda, cada actividad en su sitio. Tocar
+              una abre su hoja, como en la lista de abajo. El tema es de este horario (se guarda con «Revisar y guardar»). */}
+          <Card style={{ padding: '0.75rem 0.6rem' }}>
+            <div data-borrador-cuadricula={tema}>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <p className="text-sm font-semibold" style={{ color: COLORS.text }}>
+                  Tu semana{vista ? <span className="font-normal text-xs" style={{ color: COLORS.textMuted }}>{` · ${vista.nombre}`}</span> : null}
+                </p>
+                <SelectorTemaCuadricula tema={tema} accent={accent}
+                  onCambiar={(t) => aplicar((s) => elegirTemaEnBorrador(s, { horarioId, tema: t }))} />
+              </div>
+              <CuadriculaHorario piezas={cuadricula.piezas} descansos={cuadricula.descansos} tema={tema}
+                onAbrir={(c) => abrirClase(c)} vacio="Todavía no hay actividades con hora." />
+            </div>
+          </Card>
+          <p className="text-xs font-semibold px-1" style={{ color: COLORS.textMuted }}>Por días, para editar</p>
           <div className="space-y-4">
             {semana.dias.map((d) => (
               <DiaDelBorrador key={d.clave} dia={d} accent={accent} menuAbierto={menuDia === d.clave}

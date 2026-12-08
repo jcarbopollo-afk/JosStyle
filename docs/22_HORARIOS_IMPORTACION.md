@@ -1241,3 +1241,71 @@ sobre `44e736e` (v3.167.0), con todo sin commit.
   - ver en «Franjas horarias» los descansos con sus días;
   - abrir una clase en una fecha de junio y cambiarle la hora;
   - ver la cuadrícula.
+
+## 14. Mejora visual del horario importado: cuadrícula semanal y tema claro/oscuro (2026-12-08, sin commit)
+
+Encargo de Josué del 2026-12-08 («Mejora visual del horario importado»). Sin commit, push, PR, merge, despliegue,
+Supabase, SQL ni producción, y sin aplicar el parche I-6a. Lectura tomada, en `docs/03` C-98.
+
+### 14.0 Entorno y referencia
+
+«Entorno 1»: `/home/user/JosStyle`, rama `claude/horarios-fase4-constructor` sobre `b840c17` (v3.167.0), todo sin commit.
+**La imagen de referencia que el encargo menciona no llegó** con el mensaje: el diseño sigue el texto del encargo y la
+foto real del 1HCS (que sigue fuera del repositorio).
+
+### 14.1 Lo que había
+
+La Semana era una lista por días (cada clase con su hora); el borrador, otra lista por días para editar; la exportación de
+la semana pintaba columnas con la hora dentro de cada celda y cortaba el nombre con «…». La única cuadrícula era la del
+editor de siempre (franjas × días), que no representa la duración.
+
+### 14.2 El diseño
+
+- **Motor puro `src/lib/cuadriculaHorario.js`** (sin React, comparte pantalla y exportación):
+  - `maquetaSemana`: siete columnas (lunes a domingo; las vacías, más estrechas), horas en punto desde la primera clase
+    hasta el final real de la última; dos clases a la vez el mismo día se reparten el ancho; lo que no tiene horas válidas
+    no se pinta (no se inventa).
+  - `escalaDeCuadricula`: una sola escala vertical y una sola letra para toda la cuadrícula; la escala crece hasta que
+    cabe la celda que más texto necesita (la duración sigue proporcional); solo baja la letra la celda que aun así no cabe.
+  - `textoDeCelda` / `lineasDeTexto`: el nombre entero por palabras y, si una palabra no cabe, por sílabas con guion
+    (mínimo 3 letras a cada lado). «(profesor)» debajo, más pequeño, solo si la actividad lo tiene. Nunca «…».
+  - Colores: `coloresDeAsignaturas` (por nombre, estable, sin depender del orden) sobre `PALETA_ACTIVIDADES`; el color
+    puesto a mano manda. `coloresDePieza`: tinte suave + marca a la izquierda, texto ≥ 4,5 : 1.
+  - Tema: `paletaDeCuadricula('claro'|'oscuro')` con los tokens `COLORS_CLARO` / `COLORS_OSCURO`, sin tocar `COLORS` (el
+    tema de la aplicación no cambia).
+  - Fuentes de piezas: `piezasDelBorrador` (la temporada que se mira) y `piezasDeLaSemana` (la agenda: la temporada por
+    fecha, cambios del día, cancelaciones, profesor de la actividad y descansos de los días de cada fecha).
+- **Componente `src/components/CuadriculaHorario.jsx`**: mide su ancho (ResizeObserver) y el texto con el lienzo; cada
+  celda abre su clase (botón) como antes. `SelectorTemaCuadricula`: Claro / Oscuro.
+- **Dónde se ve:** en el borrador, encima de «Por días, para editar» (con el selector de tema); en la Semana, encima de la
+  lista de días; en la exportación PNG/PDF de la semana (la misma maqueta, el tema del horario, el lienzo crece si hace
+  falta y el PDF lo escala a A4).
+- **Tema:** se elige en la revisión de la importación («Cómo se verá el horario») o en el borrador; queda en
+  `horario.presentacion.tema`. Ver C-98.
+
+### 14.3 Pruebas
+
+- `scripts/test-cuadricula-horario.mjs` (nueva, en `verificar.sh`): 94 comprobaciones — tema y compatibilidad (también con
+  el código de v3.167.0), colores y contraste en los dos temas, texto entero (anchos de 20 a 400 px), maqueta, escala,
+  descansos por días y por temporada (octubre–mayo, septiembre–junio, enero y junio por fecha), Deshacer/Rehacer del tema,
+  tema al importar (un Deshacer lo quita todo), guardado con N-1 sin duplicar, y exportación en claro y oscuro sin «…» ni
+  horas en las celdas. Mutaciones (quitar el filtro de descansos, no hacer crecer la escala, tinte saturado, importación
+  sin tema, añadir siempre `presentacion`, exportación sin tema): todas detectadas.
+- `test-exportacion-horario`: la comprobación «cada actividad lleva sus horas» se da la vuelta (ninguna celda las lleva).
+- `test-app-real.mjs`, sección MH17 (44 comprobaciones en Chromium): cuadrícula en la Semana (claro, 7 días, nombre largo
+  entero con «(Paula)», sin profesor inventado, sin desbordes ni «…» ni desplazamiento horizontal, descansos lunes y
+  martes, alineación con su hora y 90 min ≈ 3 × 30 min), importación con Oscuro (el fondo de la aplicación no cambia),
+  un Deshacer, Revisar, Guardar (un horario, sin duplicados, días y profesor intactos) y exportación sin escribir nada.
+- MH13 (arrastrar en el borrador): como la cuadrícula va ahora encima de la lista, el asa se trae a la vista antes de
+  medirla (el ratón de Chromium solo toca lo que está en pantalla). La comprobación no cambia.
+- Horario real 1HCS en un iPhone 13 emulado (390 px), claro y oscuro: 33 celdas, ninguna desborda, sin «…»; exportación
+  PNG en los dos temas.
+
+### 14.4 Limitaciones
+
+- R1: sin probar en el iPhone real ni en Safari; las medidas de letra de Safari pueden variar un poco (se mide con margen).
+- En columnas muy estrechas (iPhone, 7 días) una palabra larga se parte por sílabas; la partición es aproximada
+  (castellano y catalán), no un diccionario.
+- Más de 10 asignaturas repiten color. Con varios horarios de temas distintos a la vez, la Semana y la exportación usan
+  el claro.
+- La exportación del día y la cuadrícula del editor de siempre no cambian.

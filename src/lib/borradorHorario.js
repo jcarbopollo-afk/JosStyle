@@ -28,7 +28,7 @@
 import { fechaValida as diaQueExiste, uid } from './helpers';
 import {
   normalizarHorarioTop, nombreDeActividad, duracionMinutos, DIAS_SEMANA, normalizarActividad, normalizarBloque, normalizarHora,
-  lunesDe, minutosDe,
+  lunesDe, minutosDe, normalizarPresentacion,
 } from './horario';
 import { estadoDeHorario } from './estadosHorario';
 import { comprobarCambio } from './activarHorario';
@@ -530,6 +530,29 @@ export function elegirTemporadaEnBorrador(estado, { horarioId, id = '' } = {}) {
 }
 export { TEXTOS_TEMPORADAS };
 
+/* ── 2 bis⁵ · CÓMO SE VE (C-98) ─────────────────────────────────────────────────────────────────────────────────────
+   El tema de la cuadrícula de ESTE horario (claro u oscuro). Es un dato del horario, como su nombre: va en el borrador,
+   se deshace con Deshacer y llega a la agenda con «Revisar y guardar». No toca el tema de la aplicación. */
+
+/** El tema del horario del borrador ('claro' si no tiene). */
+export function temaDelBorrador(borrador) {
+  if (!esObjeto(borrador) || !esObjeto(borrador.estado)) return 'claro';
+  const h = horarioDe(normalizarHorarioTop(borrador.estado), borrador.horarioId);
+  return h && h.presentacion ? normalizarPresentacion(h.presentacion).tema : 'claro';
+}
+
+/** Elegir el tema ('claro' | 'oscuro'). Operación del borrador: `{ estado, error }`. Elegir el que ya tiene no cambia nada. */
+export function elegirTemaEnBorrador(estado, { horarioId, tema } = {}) {
+  const e = normalizarHorarioTop(estado);
+  const h = horarioDe(e, horarioId);
+  if (!h) return { estado: e, error: TEXTOS_FRANJAS.horario };
+  const nuevo = normalizarPresentacion({ tema }).tema;
+  const actual = h.presentacion ? normalizarPresentacion(h.presentacion).tema : 'claro';
+  if (nuevo === actual) return { estado: e, error: null };
+  const presentacion = { ...normalizarPresentacion(h.presentacion), tema: nuevo };
+  return { estado: { ...e, horarios: e.horarios.map((x) => (x.id === horarioId ? { ...x, presentacion } : x)) }, error: null };
+}
+
 /** Añadir una franja (sin horas, continúa a la última, como siempre). Con horas imposibles, se dice: no se añade. */
 export function anadirFranjaEnBorrador(estado, { horarioId, inicio = '', fin = '', etiqueta = '' } = {}) {
   const e = normalizarHorarioTop(estado);
@@ -740,11 +763,15 @@ export function diferenciasEntreContenidos(antes, despues, { asignaturas = [], a
   if (esObjeto(hA) && esObjeto(hD)) {
     if ((hA.nombre || '') !== (hD.nombre || '')) otros.push({ linea: `~ El horario pasa a llamarse «${hD.nombre || 'Horario nuevo'}»` });
     if (textoCanonico(hA.filas) !== textoCanonico(hD.filas)) otros.push({ linea: '~ Cambian las franjas horarias' });
+    /* C-98 — el tema de su cuadrícula, en palabras (no es «otros datos»). */
+    const temaA = hA.presentacion === undefined ? null : normalizarPresentacion(hA.presentacion).tema;
+    const temaD = hD.presentacion === undefined ? null : normalizarPresentacion(hD.presentacion).tema;
+    if ((temaA || 'claro') !== (temaD || 'claro')) otros.push({ linea: `~ El horario se verá en tema ${temaD === 'oscuro' ? 'oscuro' : 'claro'}` });
     /* Un día de la semana que el horario no tenía y aparece al poner algo en él no es un cambio aparte: los días son los
        siete (P2). Sí cuenta un día que cambia o desaparece, y una columna nueva sin día de la semana. */
     const idsA = new Set(lista(hA.columnas).map((c) => c && c.id));
     const sinFilasNiNombre = (h, soloLasDeAntes) => textoCanonico({
-      ...h, nombre: null, filas: null,
+      ...h, nombre: null, filas: null, presentacion: null,
       columnas: lista(h.columnas).filter((c) => !soloLasDeAntes || !c || idsA.has(c.id) || !c.dia).map((c) => ({ ...c, posicion: null })),
     });
     if (sinFilasNiNombre(hA, false) !== sinFilasNiNombre(hD, true)) otros.push({ linea: '~ Cambian otros datos del horario' });

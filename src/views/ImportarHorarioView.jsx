@@ -31,8 +31,10 @@ import {
   TEXTOS_IMPORTACION, tablaDeTexto, interpretarCeldas, cajasATabla, prepararImportacion, corregirFila, marcarFila,
   revisarImportacion, incorporarImportacion, elegirOpcion, profesorPropuesto, confirmarProfesor, quitarProfesor,
   CONTEXTOS_HORARIO, contextoHorario, VERSIONES_HORARIAS, confirmarContexto, decidirVersiones, descansosDeImportacion,
-  elegirDescanso, nombrarHorario, destinoEsNuevo,
+  elegirDescanso, nombrarHorario, destinoEsNuevo, elegirTemaDeImportacion,
 } from '../lib/importacionHorario';
+import { temaDelBorrador } from '../lib/borradorHorario';
+import { SelectorTemaCuadricula } from '../components/CuadriculaHorario';
 import { leerArchivoDeHorario, TEXTOS_OCR } from '../lib/ocrHorario';
 
 export const TEXTOS_PANTALLA_IMPORTAR = Object.freeze({
@@ -237,7 +239,7 @@ const nombreVersion = (version, significado) => {
   return v && v.principal ? v.principal : 'Horario principal';
 };
 
-function DocumentoImportado({ preparada, accent, onContexto, onVersiones, onDescanso, onNombre, nuevo = false, destino = '' }) {
+function DocumentoImportado({ preparada, accent, onContexto, onVersiones, onDescanso, onNombre, onTema = null, temaActual = 'claro', nuevo = false, destino = '' }) {
   const d = preparada && preparada.documento;
   if (!d) return null;
   const contexto = contextoHorario(d.contexto);
@@ -271,6 +273,13 @@ function DocumentoImportado({ preparada, accent, onContexto, onVersiones, onDesc
           </div>
         ) : (
           <p className="text-xs" style={{ color: COLORS.textMuted }} data-importar-nombre="no">{TEXTOS_DOCUMENTO.nombreNoCambia(destino)}</p>
+        )}
+        {/* C-98 — cómo se verá este horario (solo su cuadrícula: el tema de la aplicación no cambia). */}
+        {onTema && (
+          <div data-importar-tema={d.tema || temaActual}>
+            <span className="block text-xs mb-1 font-medium" style={{ color: COLORS.textMuted }}>Cómo se verá el horario</span>
+            <SelectorTemaCuadricula tema={d.tema || temaActual} accent={accent || COLORS.positive} onCambiar={onTema} />
+          </div>
         )}
 
         <div data-importar-contexto={d.contexto || ''} data-importar-contexto-confirmado={d.contextoConfirmado ? 'si' : 'no'}>
@@ -454,6 +463,8 @@ export default function ImportarHorarioView({
             <DocumentoImportado preparada={preparada} accent={accent} nuevo={destinoEsNuevo(borrador)} destino={destino}
               onDescanso={(id, si) => { setAviso(''); setPreparada((p) => elegirDescanso(p, id, si)); }}
               onNombre={(t) => { setAviso(''); setPreparada((p) => nombrarHorario(p, t)); }}
+              temaActual={temaDelBorrador(borrador)}
+              onTema={(t) => { setAviso(''); setPreparada((p) => elegirTemaDeImportacion(p, t)); }}
               onContexto={(id) => { setAviso(''); setPreparada((p) => confirmarContexto(p, id)); }}
               onVersiones={(v) => { setAviso(''); setPreparada((p) => decidirVersiones(p, v)); }} />
             {GRUPOS.map((g) => {

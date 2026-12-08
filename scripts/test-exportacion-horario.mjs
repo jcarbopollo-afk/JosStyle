@@ -104,7 +104,10 @@ console.log('\n── 2. La semana ──');
   eq([p.ancho, p.alto], [LIENZO.semana.ancho, LIENZO.semana.alto], 'A4 apaisado para la semana');
   eq(['L 30', 'M 1', 'X 2', 'J 3', 'V 4', 'S 5', 'D 6'].every((t) => p.ops.some((o) => o.t === 'texto' && o.texto === t)), true, 'los siete días, con su número');
   ok(p.ops.some((o) => o.t === 'texto' && /^Horarios: Instituto \(\w+\) · Gimnasio \(\w+\)$/.test(o.texto)), 'varios horarios: la leyenda con las iniciales de la chapa');
-  ok(p.ops.some((o) => o.t === 'texto' && /^08:00–09:00 · \w+$/.test(o.texto)), '…y cada actividad lleva las suyas');
+  /* C-98 (2026-12-08) — se da la vuelta: en la cuadrícula la hora es la posición; dentro de la celda ya no va «08:00–09:00».
+     Lo que sí va con varios horarios son las iniciales de la chapa, en su propia línea. */
+  ok(!p.ops.some((o) => o.t === 'texto' && /\d{2}:\d{2}\s*[–-]\s*\d{2}:\d{2}/.test(o.texto)), 'C-98 — ninguna actividad lleva sus horas dentro: lo dice su sitio en la cuadrícula');
+  ok(s.leyenda.filter(Boolean).every((c) => p.ops.some((o) => o.t === 'texto' && o.texto === c.iniciales)), '…y con varios horarios cada actividad lleva las iniciales de su chapa');
   ok(p.ops.some((o) => o.t === 'texto' && /^Sin hora: X Sin hora$/.test(o.texto)), 'lo que no tiene hora, abajo y con su día');
   eq(huella(e), antes, '🚨 la semana tampoco escribe nada');
   const vacia = planDeLaSemana({ horarios: [] }, HOY, { hoy: HOY });

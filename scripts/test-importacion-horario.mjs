@@ -910,7 +910,7 @@ console.log('\n14 · El horario real 1HCS (2026-12-07): dos versiones, celdas va
   const h15 = normalizarHorarioTop(inc15.borrador.estado).horarios.find((h) => h.id === 'nue');
   ok(!inc15.error && inc15.incorporadas.length === 20, '20 filas al borrador (las listas)', String(inc15.incorporadas.length));
   ok(h15.nombre === 'Nuevo' && h15.tipo === 'escolar' && h15.contexto === 'colegio' && h15.grupoClase === '1HCS', 'horario nuevo sin título: el nombre NO se inventa (se queda «Nuevo»), tipo escolar, contexto colegio y grupo «1HCS» registrados', JSON.stringify({ n: h15.nombre, t: h15.tipo, c: h15.contexto, g: h15.grupoClase }));
-  ok(JSON.stringify(inc15.destino) === '{"nuevo":true,"nombre":null,"tipo":"escolar","contexto":"colegio","grupo":"1HCS","temporadas":["Octubre a mayo","Septiembre y junio"],"descansos":3}', 'lo que cambia del horario, dicho', JSON.stringify(inc15.destino));
+  ok(JSON.stringify(inc15.destino) === '{"nuevo":true,"nombre":null,"tipo":"escolar","contexto":"colegio","grupo":"1HCS","temporadas":["Octubre a mayo","Septiembre y junio"],"descansos":3,"tema":null}', 'lo que cambia del horario, dicho (C-98: sin elegir tema, el tema no cambia)', JSON.stringify(inc15.destino));
   const conNombre = incorporarImportacion(e15, b15, nombrarHorario(p15, '  1r Batxillerat  '), opc);
   ok(normalizarHorarioTop(conNombre.borrador.estado).horarios.find((h) => h.id === 'nue').nombre === '1r Batxillerat', 'con el nombre que escribe Josué, se llama así');
   const enIns = incorporarImportacion(e15, abrir(e15, 'ins'), nombrarHorario(p15, 'Otro nombre'), opc);

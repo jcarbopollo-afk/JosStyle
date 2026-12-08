@@ -21414,6 +21414,9 @@ const asa_mh13 = (dia, texto, modo) => page.evaluate(([d, t, m]) => {
   const tarjeta = [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-tarjeta]`)].find((e) => e.innerText.includes(t));
   const a = tarjeta && tarjeta.querySelector(`[data-borrador-asa="${m}"]`);
   if (!a) return null;
+  /* C-98: la cuadrícula semanal va encima de la lista; el asa se trae a la vista antes de medirla (el ratón de
+     Chromium solo toca lo que está en pantalla). */
+  a.scrollIntoView({ block: 'center' });
   const r = a.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }, [dia, texto, modo]);
@@ -22319,6 +22322,153 @@ ok(nuevos_mh16.length === 0, `MH16 — ni un error en la consola${nuevos_mh16.le
 errores.splice(erroresAntes_mh16);
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 for (const [k, v] of Object.entries(deAntes_mh16)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios · la cuadrícula semanal del horario importado (Josué, 2026-12-08, `docs/22` §14, C-98) ───────────────
+   En un iPhone (390 px): la Semana enseña la cuadrícula (días arriba, horas en punto a la izquierda, cada actividad en
+   su día y con su duración, nombre ENTERO y «(profesor)» solo si lo tiene, sin horas dentro, sin «…», el descanso solo
+   donde existe); al importar se elige «Oscuro», el borrador lo enseña y Deshacer lo quita; guardado por el camino
+   protegido, el horario conserva su tema y nada se duplica; el tema de la app no cambia; exportar abre la semana.
+   Sufijo `_mh17`. Deja `almacen` como estaba. */
+console.log('\n── Horarios · cuadrícula semanal y tema del horario ──');
+const deAntes_mh17 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh17 = errores.length;
+const LARGO_mh17 = 'MATEMÁTICAS APLICADAS A LAS CIENCIAS SOCIALES';
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh17', 'Colegio MH17', {
+    tipo: 'otro',
+    filas: [
+      { id: 'mh17-f1', inicio: '08:00', fin: '09:00', posicion: 0 },
+      { id: 'mh17-d', tipo: 'separador', etiqueta: 'Descanso', inicio: '09:00', fin: '09:20', posicion: 1, enDias: [1, 2] },
+      { id: 'mh17-f2', inicio: '09:20', fin: '10:50', posicion: 2 },
+    ],
+  })],
+  actividades: [
+    { id: 'mh17-a1', nombre: LARGO_mh17, persona: 'Paula' },
+    { id: 'mh17-a2', nombre: 'Inglés MH17' },
+  ],
+  bloques: [
+    { id: 'mh17-b1', horarioId: 'mh17', columnaId: 'mh17-c1', actividadId: 'mh17-a1', inicio: '08:00', fin: '09:00' },
+    { id: 'mh17-b2', horarioId: 'mh17', columnaId: 'mh17-c1', actividadId: 'mh17-a2', inicio: '09:20', fin: '10:50' },
+    { id: 'mh17-b3', horarioId: 'mh17', columnaId: 'mh17-c2', actividadId: 'mh17-a1', inicio: '08:00', fin: '09:00' },
+    { id: 'mh17-b4', horarioId: 'mh17', columnaId: 'mh17-c2', actividadId: 'mh17-a2', inicio: '09:20', fin: '09:50' },
+    { id: 'mh17-b5', horarioId: 'mh17', columnaId: 'mh17-c3', actividadId: 'mh17-a2', inicio: '11:00', fin: '12:00' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const cuad_mh17 = (raiz) => page.evaluate((r) => {
+  const g = document.querySelector(`${r} [data-cuadricula-horario]`);
+  if (!g) return null;
+  const gr = g.getBoundingClientRect();
+  const piezas = [...g.querySelectorAll('[data-cuadricula-pieza]')].map((e) => {
+    const b = e.getBoundingClientRect();
+    const sale = [...e.children].some((c) => { const q = c.getBoundingClientRect(); return q.left < b.left - 0.5 || q.right > b.right + 0.5 || q.top < b.top - 0.5 || q.bottom > b.bottom + 0.5; });
+    return { t: e.getAttribute('data-cuadricula-pieza'), dia: e.getAttribute('data-cuadricula-pieza-dia'), texto: e.innerText.replace(/\s*-\n/g, '').replace(/\s+/g, ' ').trim(), top: b.top, alto: b.height, sale,
+      profesores: e.querySelectorAll('[data-cuadricula-profesor]').length };
+  });
+  const horas = Object.fromEntries([...g.querySelectorAll('[data-cuadricula-hora]')].map((h) => [h.getAttribute('data-cuadricula-hora'), h.nextElementSibling ? h.nextElementSibling.getBoundingClientRect().top : null]));
+  const linea08 = [...g.querySelectorAll('[data-cuadricula-hora]')].find((h) => h.getAttribute('data-cuadricula-hora') === '08:00');
+  return {
+    tema: g.getAttribute('data-cuadricula-horario'), piezas, horas: Object.keys(horas),
+    linea08: linea08 ? linea08.parentElement.querySelector('div')?.getBoundingClientRect().top : null,
+    descansos: [...g.querySelectorAll('[data-cuadricula-descanso]')].map((d) => d.getAttribute('data-cuadricula-descanso')),
+    dias: [...g.querySelectorAll('[data-cuadricula-dia]')].map((d) => d.getAttribute('data-cuadricula-dia')),
+    dentro: gr.right <= window.innerWidth + 0.5 && gr.left >= -0.5, scroll: document.documentElement.scrollWidth > window.innerWidth,
+    puntos: g.innerText.includes('…'),
+  };
+}, raiz);
+const fondoApp_mh17 = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+const fondo0_mh17 = await fondoApp_mh17();
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH17 — se abre Horario');
+await esperarTexto(/Inglés MH17|Colegio MH17/);
+ok(await pulsar('Semana'), 'MH17 — la vista Semana');
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-horario-semana-cuadricula] [data-cuadricula-horario]')), 8000), 'MH17 — sale la cuadrícula de la semana');
+{
+  const g = await cuad_mh17('[data-horario-semana-cuadricula]');
+  ok(g && g.tema === 'claro', `MH17 — tema claro por defecto (${g && g.tema})`);
+  ok(g && JSON.stringify(g.dias) === '["1","2","3","4","5","6","7"]', 'MH17 — los días, de lunes a domingo');
+  ok(g && g.horas[0] === '08:00' && g.horas.every((h) => /^\d\d:00$/.test(h)) && g.horas.includes('11:00') && g.horas.includes('12:00'), `MH17 — a la izquierda, las horas en punto (${g && g.horas.join(' ')})`);
+  ok(g && g.piezas.length === 5, `🚨 MH17 — una celda por actividad, ni una más ni una menos (${g && g.piezas.length})`);
+  const largas = g ? g.piezas.filter((x) => x.t === LARGO_mh17) : [];
+  ok(largas.length === 2 && largas.every((x) => x.texto.startsWith(LARGO_mh17)), `🚨 MH17 — el nombre largo, entero (${largas.map((x) => x.texto).join(' | ')})`);
+  ok(largas.every((x) => /\(Paula\)$/.test(x.texto) && x.profesores >= 1), 'MH17 — …y debajo «(Paula)», su profesora');
+  ok(g && g.piezas.filter((x) => x.t === 'Inglés MH17').every((x) => x.profesores === 0 && !/\(/.test(x.texto)), 'MH17 — sin profesor, no se inventa ninguno');
+  ok(g && g.piezas.every((x) => !/\d{1,2}:\d{2}/.test(x.texto)), 'MH17 — ninguna celda lleva sus horas: lo dice su sitio');
+  ok(g && !g.puntos && g.piezas.every((x) => !x.sale), `🚨 MH17 — nada cortado ni con «…», todo el texto dentro de su celda (${g && JSON.stringify(g.piezas.filter((x) => x.sale).map((x) => x.t))})`);
+  ok(g && g.dentro && !g.scroll, 'MH17 — cabe en el iPhone, sin desplazamiento lateral');
+  ok(g && JSON.stringify(g.descansos) === '["1","2"]', `🚨 MH17 — el descanso, solo lunes y martes (${g && JSON.stringify(g.descansos)})`);
+  const lun8 = g && g.piezas.find((x) => x.t === LARGO_mh17 && x.dia === '1');
+  ok(lun8 && g.linea08 !== null && Math.abs(lun8.top - g.linea08) <= 2, `MH17 — la clase de las 08:00 empieza en la línea de las 08:00 (${lun8 && lun8.top} / ${g && g.linea08})`);
+  const larga = g && g.piezas.find((x) => x.t === 'Inglés MH17' && x.dia === '1');
+  const corta = g && g.piezas.find((x) => x.t === 'Inglés MH17' && x.dia === '2');
+  ok(larga && corta && Math.abs((larga.alto + 2) / (corta.alto + 2) - 3) < 0.15, `🚨 MH17 — la duración se respeta: 90 min miden el triple que 30 (${larga && larga.alto} / ${corta && corta.alto})`);
+}
+await page.locator('[data-horario-semana-cuadricula]').screenshot({ path: `${process.env.HV_CAPTURAS || '/tmp'}/mh17-semana-claro.png` }).catch(() => {});
+
+/* Importar eligiendo «Oscuro»: lo enseña el borrador, Deshacer lo quita y guardar lo conserva. */
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')), 'MH17 — Mis horarios');
+await esperarTexto(/ACTIVOS \(1\)/i);
+ok(await pulsar('Importar un horario'), 'MH17 — «Importar un horario»');
+await page.click('[data-mis-horarios-destino-opcion="mh17"]');
+await esperarTexto(/Importar un horario/);
+ok(await pulsar('Pegar una tabla o un texto'), 'MH17 — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', ['Hora\tLunes\tMartes', '15:00-16:00\tTaller MH17\t'].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH17 — «Leer el texto»');
+await esperarTexto(/Listas para añadir/);
+ok(await page.evaluate(() => document.querySelector('[data-importar-tema]')?.getAttribute('data-importar-tema') === 'claro'), 'MH17 — la revisión pregunta cómo se verá (claro, por defecto)');
+await page.click('[data-importar-tema] [data-cuadricula-tema="oscuro"]');
+ok(await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-importar-tema]')?.getAttribute('data-importar-tema') === 'oscuro'), 3000), 'MH17 — se elige «Oscuro»');
+await page.click('[data-importar-anadir] button');
+const ed_mh17 = await esperarTexto(/Borrador · Colegio MH17/);
+ok(/Añadida 1 actividad al borrador \(y tema oscuro\)/.test(ed_mh17), `MH17 — el aviso lo dice (${(ed_mh17.match(/Añadida[^.]*\./) || [''])[0]})`);
+ok(await esperarQue_abis(async () => (await cuad_mh17('[data-borrador-cuadricula]'))?.tema === 'oscuro', 4000), '🚨 MH17 — el borrador enseña su cuadrícula en oscuro');
+{
+  const g = await cuad_mh17('[data-borrador-cuadricula]');
+  ok(g && g.piezas.length === 6 && g.piezas.some((x) => x.t === 'Taller MH17'), `MH17 — …con lo importado (${g && g.piezas.length})`);
+  ok(g && JSON.stringify(g.descansos) === '["1","2"]' && g.piezas.every((x) => !x.sale) && !g.puntos, 'MH17 — …con el descanso en sus días y nada cortado');
+}
+ok((await fondoApp_mh17()) === fondo0_mh17, 'MH17 — el tema de la aplicación no cambia');
+ok(await pulsar('Deshacer en el borrador'), 'MH17 — «Deshacer»');
+ok(await esperarQue_abis(async () => (await cuad_mh17('[data-borrador-cuadricula]'))?.tema === 'claro' && /Sin cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 4000),
+  '🚨 MH17 — un Deshacer quita la importación y el tema a la vez');
+ok(await pulsar('Rehacer en el borrador'), 'MH17 — «Rehacer»');
+await page.waitForTimeout(300);
+ok(await pulsar('Revisar y guardar'), 'MH17 — «Revisar y guardar»');
+ok(/El horario se verá en tema oscuro/.test(await esperarTexto(/Guardar en mi horario/)), 'MH17 — la revisión dice el cambio de tema');
+ok(await pulsar('Guardar en mi horario'), 'MH17 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => ((almacen.horarioTop.horarios || []).find((h) => h.id === 'mh17') || {}).presentacion?.tema === 'oscuro', 10000), '🚨 MH17 — LLEGA A LA CUENTA: el horario guarda su tema');
+{
+  const h = (almacen.horarioTop.horarios || []).find((x) => x.id === 'mh17');
+  const bs = bloquesDe_mh4('mh17');
+  ok(bs.length === 6 && new Set(bs.map((b) => b.id)).size === 6, `🚨 MH17 — nada duplicado por el tema (${bs.length} actividades)`);
+  ok((almacen.horarioTop.horarios || []).length === 1, 'MH17 — …ni un segundo horario');
+  ok(h && h.filas.find((f) => f.id === 'mh17-d')?.enDias.join(',') === '1,2' && (almacen.horarioTop.actividades || []).find((a) => a.id === 'mh17-a1')?.persona === 'Paula',
+    'MH17 — los días del descanso y el profesor, intactos');
+}
+await esperarTexto(/Guardado en tu agenda/);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH17 — de vuelta a Horario');
+ok(await pulsar('Semana'), 'MH17 — la Semana');
+ok(await esperarQue_abis(async () => (await cuad_mh17('[data-horario-semana-cuadricula]'))?.tema === 'oscuro', 8000), '🚨 MH17 — la Semana enseña el horario en su tema oscuro');
+ok((await fondoApp_mh17()) === fondo0_mh17, 'MH17 — …y la aplicación sigue en su tema');
+await page.locator('[data-horario-semana-cuadricula]').screenshot({ path: `${process.env.HV_CAPTURAS || '/tmp'}/mh17-semana-oscuro.png` }).catch(() => {});
+{
+  const guardado = JSON.stringify(almacen.horarioTop);
+  await page.click('[data-horario-exportar="semana"]');
+  ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('canvas[data-exportar-vista="semana"]')), 5000), 'MH17 — «Exportar» la semana: la vista previa de la cuadrícula');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(JSON.stringify(almacen.horarioTop) === guardado, 'MH17 — exportar no escribe nada');
+}
+const nuevos_mh17 = errores.slice(erroresAntes_mh17).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh17.length === 0, `MH17 — ni un error en la consola${nuevos_mh17.length ? `: ${nuevos_mh17.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh17);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh17)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 await page.reload({ waitUntil: 'networkidle' });
 
 /* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────
