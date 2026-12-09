@@ -34,7 +34,7 @@ import {
   temporadasDelBorrador, elegirTemporadaEnBorrador, TEXTOS_TEMPORADAS, temaDelBorrador, elegirTemaEnBorrador,
 } from '../lib/borradorHorario';
 import { temporadaDeFecha } from '../lib/temporadasHorario';
-import { piezasDelBorrador } from '../lib/cuadriculaHorario';
+import { piezasDelBorrador, tituloDeHorarios } from '../lib/cuadriculaHorario';
 import CuadriculaHorario, { SelectorTemaCuadricula } from '../components/CuadriculaHorario';
 import ImportarHorarioView from './ImportarHorarioView';
 
@@ -938,13 +938,13 @@ export default function BorradorHorarioView({
             className="inline-flex items-center gap-1 text-xs font-semibold toque-44 ml-4" style={{ color: accent }}>
             <FileUp size={13} aria-hidden="true" /> {importacion ? `Importar (${importacion.filas.length} sin añadir)` : 'Importar un horario'}
           </button>
-          {/* C-98 — la semana en cuadrícula: días arriba, horas en punto a la izquierda, cada actividad en su sitio. Tocar
+          {/* C-98 / C-99 — la semana en cuadrícula: días arriba, las horas reales a la izquierda, cada actividad en su sitio. Tocar
               una abre su hoja, como en la lista de abajo. El tema es de este horario (se guarda con «Revisar y guardar»). */}
           <Card style={{ padding: '0.75rem 0.6rem' }}>
             <div data-borrador-cuadricula={tema}>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
                 <p className="text-sm font-semibold" style={{ color: COLORS.text }}>
-                  Tu semana{vista ? <span className="font-normal text-xs" style={{ color: COLORS.textMuted }}>{` · ${vista.nombre}`}</span> : null}
+                  {tituloDeHorarios([horario.nombre])}{vista ? <span className="font-normal text-xs" style={{ color: COLORS.textMuted }}>{` · ${vista.nombre}`}</span> : null}
                 </p>
                 <SelectorTemaCuadricula tema={tema} accent={accent}
                   onCambiar={(t) => aplicar((s) => elegirTemaEnBorrador(s, { horarioId, tema: t }))} />

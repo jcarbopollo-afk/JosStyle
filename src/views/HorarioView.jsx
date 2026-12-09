@@ -101,7 +101,7 @@ import { DiagnosticoHorariosEntrada, AvisoSoloLecturaHorario } from '../componen
 import { CambiosApartadosEntrada } from '../components/cambiosApartados';
 import HojaExportarHorario from '../components/exportarHorarioVisual';
 import CuadriculaHorario from '../components/CuadriculaHorario';
-import { piezasDeLaSemana, temaDeHorarios } from '../lib/cuadriculaHorario';
+import { piezasDeLaSemana, tituloDeHorarios, temaDeHorarios } from '../lib/cuadriculaHorario';
 import { AvisoGuardiaHorario, ConsultaGuardiaHorarioEntrada, esMotivoDeGuardia, AvisoConflictoHorario, AvisoApartadaPendiente, esMotivoDeConflicto } from '../components/guardiaHorarioPanel';
 
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
@@ -2337,9 +2337,12 @@ export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, o
   const sinHorario = semana.dias.every((d) => d.linea.horariosDelDia.length === 0);
   const flecha = { background: COLORS.surface2 };
   const cabeceraDia = (d) => `${d.nombre}${d.esHoy ? ' · hoy' : ''}`;
+  /* C-99 — la cabecera dice de qué horario es («Horario: 1HCS»), con el nombre real; ya no el rango de la semana (los
+     días con su número siguen en el mapa de abajo). */
+  const nombresSemana = cuadricula ? cuadricula.horarios.map((h) => h.nombre) : (semana.leyenda || []).filter(Boolean).map((c) => c.nombre);
   return (
     <div className="space-y-3" data-horario-semana={semana.lunes}>
-      {/* §6.2 — «Semana del … al …» con ‹ › de 44 px, y volver a esta semana solo fuera de ella (§2.2). */}
+      {/* §6.2 — ‹ › de 44 px y volver a esta semana solo fuera de ella (§2.2); en medio, el horario (C-99). */}
       <Card style={{ padding: '0.85rem 1.1rem' }}>
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={() => onCambiarFecha(addDays(semana.lunes, -7))} aria-label="Semana anterior"
@@ -2347,7 +2350,7 @@ export function VistaSemanaHorario({ semana, accent, onCambiarFecha, onIrADia, o
             <ChevronLeft size={16} aria-hidden="true" style={{ color: COLORS.text }} />
           </button>
           <div className="text-center min-w-0">
-            <p data-horario-semana-titulo className="text-sm font-bold" style={{ color: COLORS.text }}>{semana.titulo}</p>
+            <p data-horario-semana-titulo className="text-sm font-bold" style={{ color: COLORS.text }}>{tituloDeHorarios(nombresSemana)}</p>
             {!semana.esEstaSemana && (
               <button type="button" onClick={() => onCambiarFecha(semana.hoy)} aria-label="Volver a esta semana"
                 className="block mx-auto text-xs font-semibold mt-0.5 toque-44" style={{ color: accent }}>

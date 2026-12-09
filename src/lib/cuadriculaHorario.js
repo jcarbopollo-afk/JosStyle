@@ -4,8 +4,10 @@
    UN solo sistema de presentación para la semana de un horario: la pantalla (`components/CuadriculaHorario.jsx`, en el
    editor del borrador y en la vista Semana) y la exportación en imagen o PDF (`planDeLaSemana`) salen de aquí.
 
-   · Arriba, los días de lunes a domingo; a la izquierda, las horas en punto; cada actividad, en su día, desde su hora de
-     inicio y con el alto de su duración. Dentro, el nombre ENTERO y, debajo, «(profesor)» solo si se conoce.
+   · Arriba, los días de lunes a domingo; a la izquierda, las horas REALES donde empieza o acaba algo (C-99: ni horas en
+     punto ni redondeos); entre dos seguidas, un intervalo común a toda la semana. Cada actividad ocupa, en su día, los
+     intervalos de su hora real en UNA sola celda (fusionada aunque otros días pongan límites por medio), con el alto de
+     su duración. Dentro, el nombre ENTERO y, debajo, «(profesor)» solo si se conoce.
    · 🚨 **Nunca se corta un nombre ni se ponen «…».** Para que quepa: (1) se parte en líneas por palabras; (2) se baja el
      tamaño de letra, hasta un mínimo legible; (3) solo si una palabra sola no cabe ni así, se parte con guion; y (4) si
      el texto necesita más alto, **crece la escala de toda la cuadrícula** (píxeles por minuto), no la celda sola: así
@@ -227,8 +229,10 @@ function repartir(piezas) {
  *   · `piezas`: `[{ clave, dia (1 = lunes … 7), inicio, fin, titulo, profesor?, color?, coincide?, dato? }]`;
  *   · `descansos`: `[{ dia, inicio, fin, etiqueta }]`;
  *   · `dias` (opcional): `[{ dia, nombre, corto, fecha?, esHoy? }]` (si no, lunes a domingo sin fecha).
- * Sale `{ columnas, desde, hasta, horas, piezas, descansos, vacia }`: las piezas con `inicioMin`, `finMin`, `carril`,
- * `carriles` y `colorBase` (el suyo o el de su asignatura). Lo que no tiene horas válidas no se pinta aquí (lo dice quien
+ * Sale `{ columnas, desde, hasta, limites, horas, filas, piezas, descansos, vacia }`: `limites` son los minutos reales
+ * donde empieza o acaba algo (y `horas`, los mismos escritos); `filas`, los intervalos entre dos límites seguidos. Las
+ * piezas y los descansos llevan `inicioMin`, `finMin`, `filaInicio`, `filaFin` (la celda ocupa esas filas), y las piezas
+ * `carril`, `carriles` y `colorBase` (el suyo o el de su asignatura). Lo que no tiene horas válidas no se pinta aquí (lo dice quien
  * llama, como «Sin hora»): no se le inventa una duración.
  */
 export function maquetaSemana({ piezas = [], descansos = [], dias = null } = {}) {
@@ -252,16 +256,56 @@ export function maquetaSemana({ piezas = [], descansos = [], dias = null } = {})
       ds.push({ ...x, inicioMin: h.a, finMin: h.b, etiqueta: x.etiqueta || 'Descanso' });
     }
   }
+  /* C-99 — la escala es la de las horas REALES: los límites son todos los comienzos y finales de lo que se pinta (las
+     actividades y los descansos de todos los días), sin redondear y sin horas en punto inventadas. Entre dos límites
+     seguidos hay un intervalo (una fila de la cuadrícula, común a toda la semana); cada actividad ocupa las filas de su
+     intervalo real, en UNA celda aunque cruce varios límites puestos por otros días. */
   const todos = [...ps, ...ds];
-  const desde = todos.length ? Math.floor(Math.min(...todos.map((x) => x.inicioMin)) / 60) * 60 : 8 * 60;
-  /* Termina donde termina lo último (no en la hora en punto siguiente: sería una franja vacía al final). */
-  const hasta = todos.length ? Math.min(24 * 60, Math.max(...todos.map((x) => x.finMin))) : 14 * 60;
-  const fin = Math.max(hasta, desde + 60);
-  const horas = [];
-  for (let m = desde; m <= fin; m += 60) horas.push(aHora(m));
+  const limites = [...new Set(todos.flatMap((x) => [x.inicioMin, x.finMin]))].sort((a, b) => a - b);
+  const filas = limites.slice(0, -1).map((a, i) => ({ indice: i, inicioMin: a, finMin: limites[i + 1] }));
+  const fila = new Map(limites.map((m, i) => [m, i]));
+  for (const x of todos) { x.filaInicio = fila.get(x.inicioMin); x.filaFin = fila.get(x.finMin); x.filas = x.filaFin - x.filaInicio; }
+  const desde = limites.length ? limites[0] : 8 * 60;
+  const hasta = limites.length ? limites[limites.length - 1] : 14 * 60;
   /* Los días sin nada (normalmente el fin de semana) siguen en su sitio, más estrechos: lunes a domingo, siempre. */
   const columnas = base.map((d) => ({ ...d, peso: ps.some((p) => p.dia === d.dia) || ds.some((x) => x.dia === d.dia) ? 1 : 0.45 }));
-  return { columnas, desde, hasta: fin, horas, piezas: ps, descansos: ds, vacia: ps.length === 0 };
+  return { columnas, desde, hasta, limites, horas: limites.map(aHora), filas, piezas: ps, descansos: ds, vacia: ps.length === 0 };
+}
+
+/**
+ * La geometría vertical de una maqueta con una escala (`porMin`, px por minuto): cada fila (intervalo) con su `y` y su
+ * `alto`, proporcionales a sus minutos reales. La usan la pantalla (las filas de su rejilla) y la exportación (dónde
+ * pinta cada celda), así que las dos dibujan exactamente lo mismo. `yDe(minuto)` da la línea de un límite.
+ */
+export function geometriaDeFilas(maqueta, porMin) {
+  const filas = maqueta.filas.map((f) => ({ ...f, y: (f.inicioMin - maqueta.desde) * porMin, alto: (f.finMin - f.inicioMin) * porMin }));
+  const alto = (maqueta.hasta - maqueta.desde) * porMin;
+  return { filas, alto, yDe: (m) => (m - maqueta.desde) * porMin };
+}
+
+/**
+ * Las horas del eje: una por límite real, en su línea. Si dos límites están tan cerca que sus horas se pisarían (un
+ * descanso de 5 minutos), el texto de la segunda baja lo justo para leerse y la línea sigue en su minuto exacto. Ninguna
+ * se esconde. `altoTexto`: lo que ocupa una hora escrita. Devuelve `[{ hora, minuto, y, yTexto }]` (`yTexto`, el centro).
+ */
+export function etiquetasDelEje(maqueta, porMin, altoTexto) {
+  const { yDe, alto } = geometriaDeFilas(maqueta, porMin);
+  const ets = maqueta.limites.map((m) => ({ hora: aHora(m), minuto: m, y: yDe(m), yTexto: yDe(m) }));
+  for (let i = 1; i < ets.length; i += 1) ets[i].yTexto = Math.max(ets[i].yTexto, ets[i - 1].yTexto + altoTexto);
+  /* Si la última se ha ido más abajo que la cuadrícula, se sube todo lo que haga falta, sin pisarse. */
+  const tope = alto + altoTexto / 2;
+  for (let i = ets.length - 1; i >= 0; i -= 1) {
+    const max = i === ets.length - 1 ? tope : ets[i + 1].yTexto - altoTexto;
+    if (ets[i].yTexto > max) ets[i].yTexto = max;
+  }
+  return ets;
+}
+
+/** El título: «Horario: 1HCS» (los nombres reales de los horarios que salen; varios, separados por «·»). */
+export function tituloDeHorarios(nombres = []) {
+  const ns = [...new Set((nombres || []).map((n) => String(n || '').trim()).filter(Boolean))];
+  if (!ns.length) return 'Horario';
+  return `${ns.length === 1 ? 'Horario' : 'Horarios'}: ${ns.join(' · ')}`;
 }
 
 /** Los anchos de las columnas (px) en un ancho total, por su peso. */
@@ -275,7 +319,7 @@ export function anchosDeColumnas(maqueta, anchoDias) {
  * para su duración. La misma para toda la cuadrícula, así que las horas siguen alineadas. `medir` como en `textoDeCelda`.
  * Devuelve `{ porMin, textos: Map(clave → textoDeCelda) }`.
  */
-export function escalaDeCuadricula(maqueta, anchos, { base = 1, medir = medirAprox, letra = LETRA, altoDescanso = 12, hueco = 2 } = {}) {
+export function escalaDeCuadricula(maqueta, anchos, { base = 1, medir = medirAprox, letra = LETRA, altoDescanso = 12, hueco = 2, altoEtiqueta = 0, maxPorEtiqueta = 0 } = {}) {
   const celdas = [];
   maqueta.columnas.forEach((c, i) => {
     for (const p of maqueta.piezas.filter((x) => x.dia === c.dia)) celdas.push({ p, ancho: anchos[i] / Math.max(1, p.carriles) - hueco });
@@ -301,6 +345,12 @@ export function escalaDeCuadricula(maqueta, anchos, { base = 1, medir = medirApr
     porMin = Math.max(porMin, (t.alto + hueco) / Math.max(5, p.finMin - p.inicioMin));
   }
   for (const d of maqueta.descansos) porMin = Math.max(porMin, altoDescanso / Math.max(5, d.finMin - d.inicioMin));
+  /* Para que las horas del eje se lean, la fila más corta pide el alto de una hora escrita, con un tope (un intervalo de
+     un minuto no puede estirar la semana entera: entonces la hora baja un poco, ver `etiquetasDelEje`). */
+  if (altoEtiqueta > 0 && maqueta.filas.length) {
+    const corta = Math.min(...maqueta.filas.map((f) => f.finMin - f.inicioMin));
+    porMin = Math.max(porMin, Math.min(maxPorEtiqueta || Infinity, altoEtiqueta / corta));
+  }
   return { porMin, textos, tam };
 }
 

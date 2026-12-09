@@ -6,18 +6,20 @@ import {
   TEMAS_CUADRICULA, normalizarTema, normalizarPresentacion, temaDeHorario, temaDeHorarios, paletaDeCuadricula, coloresDePieza,
   claveDeAsignatura, coloresDeAsignaturas, medirAprox, lineasDeTexto, cortesDePalabra, textoDeCelda, maquetaSemana,
   anchosDeColumnas, escalaDeCuadricula, piezasDelBorrador, piezasDeLaSemana, LETRA, TINTES,
+  geometriaDeFilas, etiquetasDelEje, tituloDeHorarios,
 } from '../src/lib/cuadriculaHorario.js';
 import { normalizarHorarioTop, normalizarHorarioObj } from '../src/lib/horario.js';
-import { PALETA_ACTIVIDADES } from '../src/lib/horarioEditor.js';
+import { PALETA_ACTIVIDADES, sugerencias } from '../src/lib/horarioEditor.js';
+import { actividadesOrdenadas } from '../src/lib/actividades.js';
 import { COLORS_CLARO, COLORS_OSCURO } from '../src/tokens.js';
 import { contrastRatio } from '../src/lib/colorEngine.js';
 import {
   abrirBorrador, aplicarEnBorrador, deshacerEnBorrador, rehacerEnBorrador, hayCambiosEnBorrador, diferenciasDelBorrador,
-  semanaDelBorrador, franjasDelBorrador, temaDelBorrador, elegirTemaEnBorrador, confirmarBorradorEnEstado,
+  semanaDelBorrador, franjasDelBorrador, temaDelBorrador, elegirTemaEnBorrador, confirmarBorradorEnEstado, anadirActividadEnDias,
 } from '../src/lib/borradorHorario.js';
 import { prepararImportacion, incorporarImportacion, elegirTemaDeImportacion } from '../src/lib/importacionHorario.js';
 import { semanaDeLaAgenda } from '../src/lib/semanaHorario.js';
-import { planDeLaSemana, pintarPlan } from '../src/lib/exportacionVisualHorario.js';
+import { planDeLaSemana, pintarPlan, escribirPdf } from '../src/lib/exportacionVisualHorario.js';
 import { textoCanonico } from '../src/lib/guardiaHorario.js';
 
 let n = 0; let fallos = 0;
@@ -136,7 +138,8 @@ seccion('5. La maqueta: días, horas en punto, duración, carriles y descansos')
   const m = maquetaSemana({ piezas, descansos });
   ok(m.columnas.map((c) => c.dia).join() === '1,2,3,4,5,6,7', 'siempre lunes a domingo');
   ok(m.columnas.filter((c) => c.peso < 1).map((c) => c.dia).join() === '3,4,5,6,7', 'los días sin nada, más estrechos (pero en su sitio)');
-  ok(m.horas.join() === '08:00,09:00,10:00' && m.desde === 480 && m.hasta === 650, 'horas en punto, de la primera a lo último (sin una franja vacía al final)', `${m.horas} ${m.hasta}`);
+  /* C-99 da la vuelta a «horas en punto»: el eje son los límites reales (comienzos y finales de todo lo que se pinta). */
+  ok(m.horas.join() === '08:00,08:15,08:30,09:00,09:20,10:50' && m.desde === 480 && m.hasta === 650, '🚨 el eje: las horas reales de comienzo y final (ni horas en punto ni redondeos)', `${m.horas} ${m.hasta}`);
   ok(m.piezas.length === 4 && !m.piezas.some((p) => p.clave === 'x' || p.clave === 'y'), 'lo que no tiene horas válidas o día no se pinta (no se le inventa)');
   const c = m.piezas.find((p) => p.clave === 'c'); const c2 = m.piezas.find((p) => p.clave === 'c2');
   ok(c.carriles === 2 && c2.carriles === 2 && c.carril !== c2.carril, 'dos a la vez el mismo día se reparten el ancho (nada se esconde)');
@@ -151,7 +154,7 @@ seccion('5. La maqueta: días, horas en punto, duración, carriles y descansos')
   const e2 = escalaDeCuadricula(largos, anchosDeColumnas(largos, 300), { base: 0.5 });
   ok(e2.porMin * 30 >= e2.textos.get('l').alto, 'un nombre largo en 30 minutos: crece la escala de TODA la cuadrícula, no se recorta');
   ok(e2.porMin * 60 / (e2.porMin * 30) === 2, '…y la duración sigue proporcional (60 min = el doble que 30)');
-  ok(maquetaSemana({}).vacia && maquetaSemana({}).horas.length > 1, 'vacía: se dice, sin fallar');
+  ok(maquetaSemana({}).vacia && maquetaSemana({}).horas.length === 0 && maquetaSemana({}).filas.length === 0, 'vacía: se dice, sin fallar y sin inventar horas');
 }
 
 seccion('6. Las piezas del borrador: la temporada que se mira y los descansos de sus días');
@@ -249,5 +252,212 @@ seccion('10. La exportación de la semana: la misma cuadrícula, en el tema del 
   ok(llamadas.filter((a) => a.length === 4).length > 0 && !llamadas.some((a) => String(a[0]).includes('…')), '🚨 al pintar, lo partido se estrecha si hace falta, nunca se corta con «…»');
 }
 
-console.log(fallos ? `\n✗ ${fallos} fallos (${n} comprobaciones)` : `\n✓ Cuadrícula semanal del horario (C-98): ${n}/${n}`);
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   C-99 (2026-12-09) — intervalos reales y celdas fusionadas. El ejemplo del encargo: Matemáticas, lunes 08:00–08:55;
+   descanso, lunes 08:55–09:00; Inglés, martes 08:00–09:00; Historia, lunes 09:00–09:30; Biología, martes 09:00–09:30.
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+const EJ = [
+  { clave: 'm', dia: 1, inicio: '08:00', fin: '08:55', titulo: 'Matemáticas', profesor: 'Paula' },
+  { clave: 'i', dia: 2, inicio: '08:00', fin: '09:00', titulo: 'Inglés' },
+  { clave: 'h', dia: 1, inicio: '09:00', fin: '09:30', titulo: 'Historia' },
+  { clave: 'b', dia: 2, inicio: '09:00', fin: '09:30', titulo: 'Biología' },
+];
+const EJ_DESC = [{ dia: 1, inicio: '08:55', fin: '09:00', etiqueta: 'Descanso' }];
+const pz = (m, c) => m.piezas.find((p) => p.clave === c);
+
+seccion('11. (1) Finales distintos dentro de una misma hora: los límites son los reales, comunes a la semana');
+{
+  const m = maquetaSemana({ piezas: EJ, descansos: EJ_DESC });
+  ok(m.horas.join() === '08:00,08:55,09:00,09:30', '🚨 los límites del ejemplo: 08:00, 08:55, 09:00 y 09:30', m.horas.join());
+  ok(m.filas.map((f) => `${aHoraT(f.inicioMin)}–${aHoraT(f.finMin)}`).join() === '08:00–08:55,08:55–09:00,09:00–09:30', 'tres intervalos, uno tras otro');
+  ok(!m.horas.includes('09:00') || m.limites.length === 4, 'sin divisiones de 60 minutos ni de 5 minutos que nadie haya puesto');
+  ok(pz(m, 'm').inicio === '08:00' && pz(m, 'm').fin === '08:55' && pz(m, 'm').finMin - pz(m, 'm').inicioMin === 55, 'las horas y la duración, sin redondear ni tocar');
+  const m2 = maquetaSemana({ piezas: [{ clave: 'x', dia: 3, inicio: '08:07', fin: '08:53', titulo: 'X' }] });
+  ok(m2.horas.join() === '08:07,08:53' && m2.desde === 487 && m2.hasta === 533, 'una hora cualquiera (08:07) es un límite tal cual: ni se redondea ni se rellena con horas en punto');
+}
+function aHoraT(m) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+
+seccion('12. (2–4) Celdas fusionadas: una actividad que cruza límites de otros días es UNA celda, con UNA etiqueta');
+{
+  const lengua = { clave: 'l', dia: 3, inicio: '08:00', fin: '09:30', titulo: 'Lengua' };
+  const m = maquetaSemana({ piezas: [...EJ, lengua], descansos: EJ_DESC });
+  ok(pz(m, 'i').filaInicio === 0 && pz(m, 'i').filaFin === 2 && pz(m, 'i').filas === 2, '🚨 Inglés (08:00–09:00) ocupa los dos intervalos (08:00–08:55 y 08:55–09:00) en una sola celda');
+  ok(pz(m, 'l').filas === 3, '🚨 Lengua (08:00–09:30) cruza tres intervalos: una celda que ocupa los tres');
+  ok(m.piezas.filter((p) => p.titulo === 'Inglés').length === 1 && m.piezas.length === 5, 'una pieza por actividad: ni se parte en trozos ni se repite');
+  const anchos = anchosDeColumnas(m, 300);
+  const e = escalaDeCuadricula(m, anchos, { base: 0.9 });
+  ok(e.textos.size === m.piezas.length && [...e.textos.values()].every((t) => t.titulo.length >= 1), '🚨 un texto (una etiqueta) por celda: el nombre se escribe una vez aunque la celda cruce varios intervalos');
+  const g = geometriaDeFilas(m, e.porMin);
+  const altoI = g.filas.slice(pz(m, 'i').filaInicio, pz(m, 'i').filaFin).reduce((a, f) => a + f.alto, 0);
+  ok(Math.abs(altoI - 60 * e.porMin) < 1e-6, '…y su alto es el de sus 60 minutos reales (la suma de sus intervalos)');
+  ok(Math.abs(g.filas[1].alto * 11 - g.filas[0].alto) < 1e-6, 'cada intervalo, proporcional a sus minutos (55 = 11 × 5)');
+  const media = maquetaSemana({ piezas: [{ clave: 'a', dia: 1, inicio: '10:00', fin: '10:30', titulo: 'A' }, { clave: 'b', dia: 2, inicio: '10:00', fin: '11:00', titulo: 'B' }] });
+  const gm = geometriaDeFilas(media, 2);
+  ok(gm.filas[0].alto * 2 === gm.alto, 'una de 30 minutos ocupa la mitad que una de 60');
+}
+
+seccion('13. (5) Actividades distintas con el mismo nombre, y una que acaba y otra que empieza: celdas separadas');
+{
+  const ps = [
+    { clave: 'i1', dia: 4, inicio: '09:00', fin: '10:00', titulo: 'Inglés', dato: { actividadId: 'a-i' } },
+    { clave: 'i2', dia: 4, inicio: '10:00', fin: '11:00', titulo: 'Inglés', dato: { actividadId: 'a-i2' } },
+    { clave: 'm1', dia: 5, inicio: '11:00', fin: '12:00', titulo: 'Mates', dato: { actividadId: 'a-m' } },
+    { clave: 'm2', dia: 5, inicio: '12:00', fin: '13:00', titulo: 'Mates', dato: { actividadId: 'a-m' } },
+  ];
+  const m = maquetaSemana({ piezas: ps });
+  ok(m.piezas.length === 4 && m.piezas.every((p) => p.filas === 1), '🚨 dos «Inglés» seguidos (actividades distintas) son dos celdas; dos clases de Mates seguidas, también: no se fusionan');
+  ok(pz(m, 'i1').filaFin === pz(m, 'i2').filaInicio, '…pegadas, una acaba donde empieza la otra');
+  ok(m.piezas.map((p) => p.dato.actividadId).join() === 'a-i,a-i2,a-m,a-m', 'cada una conserva su identidad y sus datos');
+}
+
+seccion('14. (6) Los días, alineados con la misma escala');
+{
+  const m = maquetaSemana({ piezas: EJ, descansos: EJ_DESC });
+  const { porMin } = escalaDeCuadricula(m, anchosDeColumnas(m, 300), { base: 0.9 });
+  const g = geometriaDeFilas(m, porMin);
+  const top = (p) => g.filas[p.filaInicio].y;
+  const bajo = (p) => g.filas[p.filaFin - 1].y + g.filas[p.filaFin - 1].alto;
+  ok(top(pz(m, 'm')) === top(pz(m, 'i')) && top(pz(m, 'h')) === top(pz(m, 'b')), '🚨 lo que empieza a la misma hora, a la misma altura en todos los días');
+  ok(Math.abs(bajo(pz(m, 'i')) - top(pz(m, 'h'))) < 1e-9 && Math.abs(top(pz(m, 'h')) - g.yDe(540)) < 1e-9, 'Inglés acaba justo en la línea de las 09:00, donde empieza Historia');
+  const et = etiquetasDelEje(m, porMin, 12);
+  ok(et.map((x) => x.hora).join() === m.horas.join() && et.every((x) => Math.abs(x.y - g.yDe(x.minuto)) < 1e-9), 'cada hora del eje, en la línea de su minuto exacto');
+  ok(et.every((x, i) => i === 0 || x.yTexto - et[i - 1].yTexto >= 12 - 1e-9), '…y escritas sin pisarse (08:55 y 09:00 están a 5 minutos)');
+  const apretada = etiquetasDelEje(m, 0.5, 12);
+  ok(apretada.every((x, i) => i === 0 || x.yTexto - apretada[i - 1].yTexto >= 12 - 1e-9) && apretada.every((x) => x.y === geometriaDeFilas(m, 0.5).yDe(x.minuto)),
+    'con una escala muy apretada, el texto baja lo justo y la línea se queda en su minuto');
+  const altoAp = geometriaDeFilas(m, 0.5).alto;
+  ok(apretada[0].yTexto === 0 && apretada.every((x) => x.yTexto >= -6 - 1e-9 && x.yTexto <= altoAp + 6 + 1e-9) && apretada.every((x) => Math.abs(x.yTexto - x.y) <= 3 * 12)
+    && apretada[2].hora === '09:00' && apretada[2].yTexto > apretada[2].y,
+    '…sin salirse de la cuadrícula ni alejarse de su línea (la primera, en la suya)', JSON.stringify(apretada.map((x) => [x.hora, x.y, x.yTexto])));
+  const conEt = escalaDeCuadricula(m, anchosDeColumnas(m, 300), { base: 0.9, altoEtiqueta: 12, maxPorEtiqueta: 2.4 });
+  ok(conEt.porMin >= 2.4 - 1e-9 && escalaDeCuadricula(maquetaSemana({ piezas: [...EJ, { clave: 'u', dia: 6, inicio: '10:00', fin: '10:01', titulo: 'U' }] }), anchosDeColumnas(m, 300), { base: 0.9, altoEtiqueta: 12, maxPorEtiqueta: 2.4 }).porMin < 20,
+    'la escala crece para que se lean las horas, con tope (un minuto no estira la semana entera)');
+  const unMinuto = { columnas: [{ dia: 1, peso: 1 }], piezas: [], descansos: [], filas: [{ inicioMin: 600, finMin: 601 }] };
+  ok(escalaDeCuadricula(unMinuto, [300], { base: 0.9, altoEtiqueta: 12, maxPorEtiqueta: 2.4 }).porMin === 2.4, '…el tope es el tope: un intervalo de un minuto pide 12 px/min y se queda en 2,4');
+}
+
+seccion('15. (7, 8) Descansos de distintas duraciones y huecos que no son descansos');
+{
+  const ps = [
+    { clave: 'a', dia: 1, inicio: '08:00', fin: '08:55', titulo: 'A' }, { clave: 'b', dia: 1, inicio: '09:00', fin: '10:00', titulo: 'B' },
+    { clave: 'c', dia: 1, inicio: '10:20', fin: '11:00', titulo: 'C' }, { clave: 'd', dia: 2, inicio: '08:00', fin: '09:00', titulo: 'D' },
+    { clave: 'e', dia: 2, inicio: '10:00', fin: '11:00', titulo: 'E' },
+  ];
+  const ds = [{ dia: 1, inicio: '08:55', fin: '09:00', etiqueta: 'Descanso' }, { dia: 1, inicio: '10:00', fin: '10:20', etiqueta: 'Descanso' }];
+  const m = maquetaSemana({ piezas: ps, descansos: ds });
+  const d5 = m.descansos.find((d) => d.inicio === '08:55'); const d20 = m.descansos.find((d) => d.inicio === '10:00');
+  ok(d5 && d20 && d5.finMin - d5.inicioMin === 5 && d20.finMin - d20.inicioMin === 20, '🚨 los descansos de 5 y de 20 minutos, con su intervalo exacto');
+  const g = geometriaDeFilas(m, 2);
+  const alto = (x) => g.filas.slice(x.filaInicio, x.filaFin).reduce((a, f) => a + f.alto, 0);
+  ok(alto(d20) === 4 * alto(d5), '…proporcionales (20 min = 4 × 5 min)');
+  ok(m.descansos.length === 2 && !m.descansos.some((d) => d.dia === 2), '🚨 el martes, de 09:00 a 10:00 no hay nada: se queda vacío, no se convierte en descanso');
+  const hueco = m.filas.find((f) => f.inicioMin === 540 && f.finMin === 600);
+  ok(hueco && !m.piezas.some((p) => p.dia === 2 && p.inicioMin < 600 && p.finMin > 540), '…su intervalo existe (lo pone el lunes) y en el martes no lo ocupa nadie');
+}
+
+seccion('16. (9) Temporadas: cada una con sus horas, sin mezclarse');
+{
+  const b = abrir(BASE());
+  const prin = maquetaSemana(piezasDelBorrador(semanaDelBorrador(b, { temporadaId: 'principal' }), franjasDelBorrador(b, { temporadaId: 'principal' })));
+  const sep = maquetaSemana(piezasDelBorrador(semanaDelBorrador(b, { temporadaId: 'sep_jun' }), franjasDelBorrador(b, { temporadaId: 'sep_jun' })));
+  ok(!prin.horas.some((h) => ['08:45', '09:05'].includes(h)) && prin.horas.includes('10:50'), '🚨 octubre a mayo: sus límites, sin las horas de septiembre y junio', prin.horas.join());
+  ok(sep.horas.includes('08:45') && sep.horas.includes('09:05') && !sep.horas.includes('10:50'), '🚨 septiembre y junio: los suyos, sin las de octubre a mayo', sep.horas.join());
+  const e = BASE();
+  const ene = maquetaSemana(piezasDeLaSemana(semanaDeLaAgenda(e, HOY, { hoy: HOY }), e));
+  const jun = maquetaSemana(piezasDeLaSemana(semanaDeLaAgenda(e, '2027-06-09', { hoy: '2027-06-09' }), e));
+  ok(ene.horas.join() === prin.horas.join() && jun.horas.join() === sep.horas.join(), 'en la Semana, la temporada sale de la fecha: enero como octubre a mayo, junio como septiembre y junio');
+}
+
+seccion('17. (10–12) Temas, nombres largos con profesor y exportación (PNG y PDF) con la misma cuadrícula');
+const EST = (extra = {}) => ({
+  version: 1,
+  horarios: [{ id: 'ej', nombre: 'Ejemplo', tipo: 'otro', activo: true, archivado: false, columnas: col('e'), ...extra,
+    filas: [{ id: 'g1', tipo: 'separador', etiqueta: 'Descanso', inicio: '08:55', fin: '09:00', posicion: 0, enDias: [1] }] }],
+  actividades: [{ id: 'a-m', nombre: 'Matemáticas', persona: 'Paula' }, { id: 'a-i', nombre: 'Inglés' }, { id: 'a-h', nombre: 'Historia' }, { id: 'a-b', nombre: 'Biología' }, { id: 'a-l', nombre: LARGO, persona: 'Paula' }],
+  bloques: [
+    { id: 'm', horarioId: 'ej', columnaId: 'e1', actividadId: 'a-m', inicio: '08:00', fin: '08:55' },
+    { id: 'i', horarioId: 'ej', columnaId: 'e2', actividadId: 'a-i', inicio: '08:00', fin: '09:00' },
+    { id: 'h', horarioId: 'ej', columnaId: 'e1', actividadId: 'a-h', inicio: '09:00', fin: '09:30' },
+    { id: 'b', horarioId: 'ej', columnaId: 'e2', actividadId: 'a-b', inicio: '09:00', fin: '09:30' },
+    { id: 'l', horarioId: 'ej', columnaId: 'e3', actividadId: 'a-l', inicio: '08:00', fin: '09:30' },
+  ],
+  excepciones: [], completadas: [],
+});
+{
+  for (const tema of ['claro', 'oscuro']) {
+    const e = EST({ presentacion: { tema } });
+    const p = planDeLaSemana(e, HOY, { hoy: HOY });
+    const textos = p.ops.filter((o) => o.t === 'texto');
+    ok(p.tema === tema && p.fondo === paletaDeCuadricula(tema).fondo, `${tema}: el papel en su tema`);
+    ok(textos[0].texto === 'Horario: Ejemplo' && !textos.some((o) => /Semana del/.test(o.texto)), `🚨 ${tema}: el título es «Horario: Ejemplo» (sin el rango de la semana)`);
+    const ejes = textos.filter((o) => o.alinear === 'right').map((o) => o.texto);
+    ok(ejes.join() === '08:00,08:55,09:00,09:30', `🚨 ${tema}: el eje de la exportación son los mismos límites reales`, ejes.join());
+    ok(textos.filter((o) => o.texto === 'Inglés').length === 1, `🚨 ${tema}: Inglés cruza dos intervalos y se escribe UNA vez`);
+    const largo = textos.filter((o) => o.ajustar && o.peso === 700).map((o) => o.texto).join(' ').replace(/- /g, '');
+    ok(largo.includes(LARGO) && textos.filter((o) => o.texto === '(Paula)').length === 2 && !textos.some((o) => o.texto.includes('…')), `${tema}: el nombre largo entero, «(Paula)» debajo, sin «…»`);
+    const linea = (hh) => p.ops.find((o) => o.t === 'linea' && o.x1 !== o.x2 && textos.some((t) => t.texto === hh && Math.abs(t.y - 7 - o.y1) <= 1));
+    ok(linea('08:00') && linea('09:30'), `${tema}: cada hora en la línea de su minuto`);
+  }
+  const p = planDeLaSemana(EST(), HOY, { hoy: HOY });
+  const rects = p.ops.filter((o) => o.t === 'rect');
+  const yDe = (hh) => p.ops.find((o) => o.t === 'texto' && o.texto === hh).y - 7;
+  const celdaIngles = rects.find((r) => r.relleno && Math.abs(r.y - (yDe('08:00') + 2)) <= 1 && Math.abs(r.y + r.alto - (yDe('09:00') - 2)) <= 1);
+  ok(!!celdaIngles, '🚨 en el papel, la celda de Inglés es UN rectángulo de 08:00 a 09:00 (fusionada, no dos)');
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0xff, 0xd9]);
+  const pdf = Buffer.from(escribirPdf(jpeg, { anchoPx: p.ancho, altoPx: p.alto, titulo: 'Horario' })).toString('latin1');
+  ok(pdf.startsWith('%PDF') && /\/Title \(Horario\)/.test(pdf), 'el PDF sale de esa misma imagen (A4)');
+}
+
+seccion('18. (13) Las listas de asignaturas: una vez cada una, por su identificador real');
+{
+  const e = {
+    version: 1, horarios: [{ id: 'h', nombre: 'H', tipo: 'otro', activo: true, archivado: false, columnas: col('h') }],
+    actividades: [{ id: 'a-m', nombre: 'Matemáticas' }, { id: 'a-i', nombre: 'Inglés' }, { id: 'a-i2', nombre: 'Inglés' }],
+    bloques: [1, 2, 3, 4].map((d) => ({ id: `m${d}`, horarioId: 'h', columnaId: `h${d}`, actividadId: 'a-m', inicio: '08:00', fin: '09:00' }))
+      .concat([{ id: 'i1', horarioId: 'h', columnaId: 'h1', actividadId: 'a-i', inicio: '09:00', fin: '10:00' }, { id: 'i2', horarioId: 'h', columnaId: 'h2', actividadId: 'a-i2', inicio: '09:00', fin: '10:00' }]),
+    excepciones: [], completadas: [],
+  };
+  const l = actividadesOrdenadas(e, { incluirArchivadas: true });
+  const mates = l.filter((a) => a.titulo === 'Matemáticas');
+  ok(mates.length === 1 && mates[0].usos === 4, '🚨 Matemáticas, con cuatro clases, sale UNA vez en «Tus asignaturas» (con sus 4 clases)');
+  ok(l.filter((a) => a.titulo === 'Inglés').length === 2, '…dos asignaturas distintas que se llaman igual no se fusionan (cada una con su id)');
+  ok(sugerencias(e, 'Mat').length === 1, 'al escribir el nombre, Matemáticas se propone una vez');
+  ok(e.bloques.length === 6, 'y las clases del horario no se tocan');
+  const b = abrir({ ...e, horarios: [{ ...e.horarios[0], id: 'col' }], bloques: e.bloques.map((x) => ({ ...x, horarioId: 'col' })) });
+  const doc = { titulo: null, grupo: null, contexto: null, contextoConfirmado: false, versiones: null, franjas: [], nombreHorario: '' };
+  const prep = prepararImportacion([1, 2, 3, 4].map((d) => ({ dia: d, inicio: '15:00', fin: '16:00', nombre: 'Física', dudosos: [] })), doc);
+  const inc = incorporarImportacion({ ...e, horarios: [{ ...e.horarios[0], id: 'col' }], bloques: e.bloques.map((x) => ({ ...x, horarioId: 'col' })) }, b, prep, opc);
+  ok(!inc.error && inc.borrador.estado.actividades.filter((a) => a.nombre === 'Física').length === 1 && inc.borrador.estado.bloques.filter((x) => x.inicio === '15:00').length === 4,
+    'al importar cuatro clases de Física: UNA asignatura y sus cuatro clases');
+}
+
+seccion('19. (14, 15) Horarios de antes y Deshacer/Rehacer: ni se pierde ni se duplica nada');
+{
+  const viejo = { ...BASE(), horarios: BASE().horarios.map((h) => ({ ...h, filas: h.filas.map(({ enDias, enTemporadas, ...f }) => f), temporadas: undefined })) };
+  const s = semanaDeLaAgenda(viejo, HOY, { hoy: HOY });
+  const m = maquetaSemana(piezasDeLaSemana(s, viejo));
+  ok(m.piezas.length === 5 && m.horas[0] === '08:00' && m.descansos.length >= 1 && m.descansos.every((d) => m.piezas.some((p) => p.dia === d.dia && p.finMin <= d.inicioMin)),
+    '🚨 un horario de antes (sin temporadas ni días en sus descansos) se pinta igual: sus clases y sus descansos donde hay clase antes y después');
+  const e = EST();
+  const b0 = abrirBorrador(e, 'ej', opc).borrador;
+  const limites = (b) => maquetaSemana(piezasDelBorrador(semanaDelBorrador(b, {}), franjasDelBorrador(b, {}))).horas.join();
+  const antes = limites(b0);
+  const r = aplicarEnBorrador(b0, (st) => anadirActividadEnDias(st, { horarioId: 'ej', dias: [4], inicio: '08:20', fin: '09:10', texto: 'Química', hoy: HOY }));
+  ok(r.aplicado && limites(r.borrador).includes('08:20') && limites(r.borrador).includes('09:10'), 'añadir una clase de 08:20 a 09:10 pone sus dos límites');
+  const d = deshacerEnBorrador(r.borrador);
+  ok(limites(d.borrador) === antes && d.borrador.estado.bloques.length === 5, '🚨 Deshacer: los límites y las clases, exactamente como antes');
+  const h = rehacerEnBorrador(d.borrador);
+  const mh = maquetaSemana(piezasDelBorrador(semanaDelBorrador(h.borrador, {}), franjasDelBorrador(h.borrador, {})));
+  ok(h.borrador.estado.bloques.length === 6 && mh.piezas.filter((p) => p.titulo === 'Química').length === 1 && new Set(h.borrador.estado.bloques.map((x) => x.id)).size === 6,
+    '🚨 Rehacer: la clase vuelve una sola vez, sin duplicados');
+  ok(mh.piezas.find((p) => p.titulo === 'Inglés').filas === 3, '…y con ella, Inglés cruza ahora tres intervalos (08:00–08:20–08:55–09:00) y sigue siendo una celda');
+}
+
+seccion('20. El título: «Horario: …» con el nombre real');
+{
+  ok(tituloDeHorarios(['1HCS']) === 'Horario: 1HCS' && tituloDeHorarios(['A', 'B', 'A']) === 'Horarios: A · B' && tituloDeHorarios([]) === 'Horario' && tituloDeHorarios(['  ', null]) === 'Horario',
+    'uno: «Horario: 1HCS»; varios: «Horarios: A · B»; ninguno: «Horario» (sin inventar nombre ni fechas)');
+}
+
+console.log(fallos ? `\n✗ ${fallos} fallos (${n} comprobaciones)` : `\n✓ Cuadrícula semanal del horario (C-98 y C-99): ${n}/${n}`);
 process.exit(fallos ? 1 : 0);

@@ -20620,7 +20620,13 @@ ok(await esperarQue_abis(async () => (await semanaVista_mh7()) === lunes_mh7, 50
   ok(await page.evaluate(() => !document.querySelector('[data-horario-semana-columna], [data-horario-semana-rejilla]')), 'MH7 — sin rejilla de siete columnas comprimidas');
   ok(await page.evaluate(([s, d]) => [s, d].every((f) => /sin actividades/.test(document.querySelector(`[data-horario-semana-dia="${f}"]`)?.innerText || '')),
     [sumar_mh7(lunes_mh7, 5), sumar_mh7(lunes_mh7, 6)]), 'MH7 — sábado y domingo dicen «sin actividades»');
-  ok(/^Semana del /.test(await page.evaluate(() => document.querySelector('[data-horario-semana-titulo]')?.innerText || '')), 'MH7 — la cabecera dice «Semana del …»');
+  /* C-99 da la vuelta a «la cabecera dice "Semana del …"»: dice de qué horarios es, con sus nombres reales (ni el
+     desactivado, ni el archivado, ni el de otra semana), y no el rango de fechas. */
+  {
+    const tit = await page.evaluate(() => document.querySelector('[data-horario-semana-titulo]')?.innerText || '');
+    ok(/^Horarios: /.test(tit) && tit.includes('Instituto MH7') && tit.includes('Conservatorio MH7') && !/Semana del|Desactivado|Archivado|Curso MH7/.test(tit),
+      `🚨 MH7 — la cabecera dice «Horarios: …» con los suyos, sin el rango de la semana (${tit})`);
+  }
   ok(!(await hayBoton_mh7('Volver a esta semana')), 'MH7 — mirando esta semana no hay «Esta semana» (no haría nada)');
   const ch = await page.evaluate(() => [...document.querySelectorAll('[data-horario-chapa]')].filter((e) => e.getClientRects().length > 0).map((e) => [e.getAttribute('data-horario-chapa'), e.innerText.trim()]));
   const porHorario = new Map(ch);
@@ -22366,13 +22372,13 @@ const cuad_mh17 = (raiz) => page.evaluate((r) => {
     const b = e.getBoundingClientRect();
     const sale = [...e.children].some((c) => { const q = c.getBoundingClientRect(); return q.left < b.left - 0.5 || q.right > b.right + 0.5 || q.top < b.top - 0.5 || q.bottom > b.bottom + 0.5; });
     return { t: e.getAttribute('data-cuadricula-pieza'), dia: e.getAttribute('data-cuadricula-pieza-dia'), texto: e.innerText.replace(/\s*-\n/g, '').replace(/\s+/g, ' ').trim(), top: b.top, alto: b.height, sale,
-      profesores: e.querySelectorAll('[data-cuadricula-profesor]').length };
+      profesores: e.querySelectorAll('[data-cuadricula-profesor]').length, filas: e.getAttribute('data-cuadricula-filas'), bajo: b.bottom };
   });
-  const horas = Object.fromEntries([...g.querySelectorAll('[data-cuadricula-hora]')].map((h) => [h.getAttribute('data-cuadricula-hora'), h.nextElementSibling ? h.nextElementSibling.getBoundingClientRect().top : null]));
-  const linea08 = [...g.querySelectorAll('[data-cuadricula-hora]')].find((h) => h.getAttribute('data-cuadricula-hora') === '08:00');
+  /* C-99 — las horas del eje son los límites reales, y cada uno tiene su línea (`data-cuadricula-limite`). */
+  const limites = Object.fromEntries([...g.querySelectorAll('[data-cuadricula-limite]')].map((l) => [l.getAttribute('data-cuadricula-limite'), l.getBoundingClientRect().top]));
   return {
-    tema: g.getAttribute('data-cuadricula-horario'), piezas, horas: Object.keys(horas),
-    linea08: linea08 ? linea08.parentElement.querySelector('div')?.getBoundingClientRect().top : null,
+    tema: g.getAttribute('data-cuadricula-horario'), piezas, horas: [...g.querySelectorAll('[data-cuadricula-hora]')].map((h) => h.getAttribute('data-cuadricula-hora')),
+    limites, linea08: limites['08:00'] ?? null,
     descansos: [...g.querySelectorAll('[data-cuadricula-descanso]')].map((d) => d.getAttribute('data-cuadricula-descanso')),
     dias: [...g.querySelectorAll('[data-cuadricula-dia]')].map((d) => d.getAttribute('data-cuadricula-dia')),
     dentro: gr.right <= window.innerWidth + 0.5 && gr.left >= -0.5, scroll: document.documentElement.scrollWidth > window.innerWidth,
@@ -22391,8 +22397,11 @@ ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[da
 {
   const g = await cuad_mh17('[data-horario-semana-cuadricula]');
   ok(g && g.tema === 'claro', `MH17 — tema claro por defecto (${g && g.tema})`);
+  ok((await page.evaluate(() => document.querySelector('[data-horario-semana-titulo]')?.innerText || '')) === 'Horario: Colegio MH17', '🚨 MH17 — la cabecera: «Horario: Colegio MH17» (su nombre, sin el rango de la semana)');
   ok(g && JSON.stringify(g.dias) === '["1","2","3","4","5","6","7"]', 'MH17 — los días, de lunes a domingo');
-  ok(g && g.horas[0] === '08:00' && g.horas.every((h) => /^\d\d:00$/.test(h)) && g.horas.includes('11:00') && g.horas.includes('12:00'), `MH17 — a la izquierda, las horas en punto (${g && g.horas.join(' ')})`);
+  /* C-99 da la vuelta a «las horas en punto»: a la izquierda, los límites reales de la semana. */
+  ok(g && g.horas.join(' ') === '08:00 09:00 09:20 09:50 10:50 11:00 12:00', `🚨 MH17 — a la izquierda, las horas reales donde empieza o acaba algo (${g && g.horas.join(' ')})`);
+  ok(g && Object.keys(g.limites).join(' ') === g.horas.join(' '), 'MH17 — …cada una con su línea');
   ok(g && g.piezas.length === 5, `🚨 MH17 — una celda por actividad, ni una más ni una menos (${g && g.piezas.length})`);
   const largas = g ? g.piezas.filter((x) => x.t === LARGO_mh17) : [];
   ok(largas.length === 2 && largas.every((x) => x.texto.startsWith(LARGO_mh17)), `🚨 MH17 — el nombre largo, entero (${largas.map((x) => x.texto).join(' | ')})`);
@@ -22407,6 +22416,11 @@ ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[da
   const larga = g && g.piezas.find((x) => x.t === 'Inglés MH17' && x.dia === '1');
   const corta = g && g.piezas.find((x) => x.t === 'Inglés MH17' && x.dia === '2');
   ok(larga && corta && Math.abs((larga.alto + 2) / (corta.alto + 2) - 3) < 0.15, `🚨 MH17 — la duración se respeta: 90 min miden el triple que 30 (${larga && larga.alto} / ${corta && corta.alto})`);
+  /* C-99 — la celda fusionada: el inglés del lunes (09:20–10:50) cruza el límite de las 09:50 que pone el martes. */
+  ok(larga && larga.filas === '2' && g.piezas.filter((x) => x.dia === '1' && x.t === 'Inglés MH17').length === 1, `🚨 MH17 — una actividad que cruza un límite de otro día es UNA celda que ocupa sus dos intervalos (${larga && larga.filas})`);
+  ok(larga && (larga.texto.match(/Inglés MH17/g) || []).length === 1, 'MH17 — …con su nombre una sola vez');
+  ok(larga && corta && Math.abs(larga.top - corta.top) <= 1 && Math.abs(corta.bajo - g.limites['09:50']) <= 2 && Math.abs(larga.bajo - g.limites['10:50']) <= 2,
+    `🚨 MH17 — los días, alineados: las dos empiezan a la misma altura y cada una acaba en la línea de su hora (${larga && larga.top}/${corta && corta.top})`);
 }
 await page.locator('[data-horario-semana-cuadricula]').screenshot({ path: `${process.env.HV_CAPTURAS || '/tmp'}/mh17-semana-claro.png` }).catch(() => {});
 
@@ -22425,6 +22439,7 @@ await page.click('[data-importar-tema] [data-cuadricula-tema="oscuro"]');
 ok(await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-importar-tema]')?.getAttribute('data-importar-tema') === 'oscuro'), 3000), 'MH17 — se elige «Oscuro»');
 await page.click('[data-importar-anadir] button');
 const ed_mh17 = await esperarTexto(/Borrador · Colegio MH17/);
+ok(await page.evaluate(() => (document.querySelector('[data-borrador-cuadricula]')?.innerText || '').startsWith('Horario: Colegio MH17')), 'MH17 — el borrador titula su cuadrícula «Horario: Colegio MH17»');
 ok(/Añadida 1 actividad al borrador \(y tema oscuro\)/.test(ed_mh17), `MH17 — el aviso lo dice (${(ed_mh17.match(/Añadida[^.]*\./) || [''])[0]})`);
 ok(await esperarQue_abis(async () => (await cuad_mh17('[data-borrador-cuadricula]'))?.tema === 'oscuro', 4000), '🚨 MH17 — el borrador enseña su cuadrícula en oscuro');
 {

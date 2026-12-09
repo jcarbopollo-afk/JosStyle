@@ -29,7 +29,7 @@ import { semanaDeLaAgenda } from './semanaHorario';
 import { fechaValida as diaQueExiste } from './helpers';
 import {
   FUENTE_CUADRICULA, medirAprox, maquetaSemana, anchosDeColumnas, escalaDeCuadricula, paletaDeCuadricula, coloresDePieza,
-  piezasDeLaSemana, temaDeHorarios,
+  piezasDeLaSemana, temaDeHorarios, geometriaDeFilas, etiquetasDelEje, tituloDeHorarios,
 } from './cuadriculaHorario';
 
 /** Lo que se puede exportar y en qué formato. */
@@ -221,7 +221,7 @@ export const LETRA_PAPEL = Object.freeze({ max: 22, min: 14, alto: 1.2, relleno:
 
 /**
  * C-98 — el plan de dibujo de una semana: LA MISMA cuadrícula que la pantalla (`cuadriculaHorario.js`): lunes a domingo,
- * horas en punto, cada actividad en su día y con su duración, nombre entero y «(profesor)» debajo si se conoce, sin
+ * las horas reales (C-99: los intervalos entre límites, con las celdas fusionadas), cada actividad en su día y con su duración, nombre entero y «(profesor)» debajo si se conoce, sin
  * horas dentro y sin «…» (el texto se parte en líneas y, si hace falta, la hoja crece hacia abajo: el PDF la encaja en
  * el A4). El tema, el de los horarios que salen (claro si son varios con temas distintos). `medir` (opcional): cómo
  * mide el texto el lienzo; sin él, una aproximación.
@@ -243,7 +243,9 @@ export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId
   const subtitulo = !nombres.length ? 'Sin horarios activos esta semana'
     : s.mostrarChapa && s.leyenda.length ? `Horarios: ${s.leyenda.filter(Boolean).map((c) => `${c.nombre} (${c.iniciales})`).join(' · ')}`
       : subtituloDe(nombres, horarioId);
-  cabecera(ops, { ancho, titulo: s.titulo, subtitulo, paleta });
+  /* C-99 — el título es el del horario («Horario: 1HCS»), no el rango de la semana; el subtítulo queda para la leyenda de
+     chapas (varios horarios) o para decir que no hay ninguno. */
+  cabecera(ops, { ancho, titulo: tituloDeHorarios(nombres), subtitulo: !nombres.length || (s.mostrarChapa && s.leyenda.length) ? subtitulo : '', paleta });
 
   const sinHora = s.dias.flatMap((d) => d.sinHora.map((ev) => `${d.corto} ${ev.titulo}`));
   const pie = sinHora.length ? [`Sin hora: ${sinHora.join(', ')}`] : [];
@@ -255,16 +257,22 @@ export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId
   const anchoDias = zona.ancho - ANCHO_HORAS;
   const anchos = anchosDeColumnas(maqueta, anchoDias);
   const xs = anchos.reduce((acc, w, i) => { acc.push(i === 0 ? 0 : acc[i - 1] + anchos[i - 1]); return acc; }, []);
-  const minutosTotales = maqueta.hasta - maqueta.desde;
-  const { porMin, textos } = escalaDeCuadricula(maqueta, anchos, { base: zona.alto / minutosTotales, medir, letra: LETRA_PAPEL, altoDescanso: 26, hueco: 4 });
-  zona.alto = Math.ceil(minutosTotales * porMin);
+  const minutosTotales = Math.max(1, maqueta.hasta - maqueta.desde);
+  const ALTO_HORA_PAPEL = 22;
+  const { porMin, textos } = escalaDeCuadricula(maqueta, anchos, {
+    base: zona.alto / minutosTotales, medir, letra: LETRA_PAPEL, altoDescanso: 26, hueco: 4, altoEtiqueta: ALTO_HORA_PAPEL, maxPorEtiqueta: 6,
+  });
+  /* C-99 — las filas son los intervalos reales (`geometriaDeFilas`, la misma que la pantalla): cada celda ocupa las suyas,
+     y una actividad que cruza varios límites es UN rectángulo con su nombre una vez. */
+  const geo = geometriaDeFilas(maqueta, porMin);
+  zona.alto = Math.ceil(geo.alto);
   const alto = Math.max(LIENZO.semana.alto, zona.y + zona.alto + altoPie + MARGEN);
-  const y = (m) => Math.round(zona.y + (m - maqueta.desde) * porMin);
+  const y = (m) => Math.round(zona.y + geo.yDe(m));
 
-  for (const h of maqueta.horas) {
-    const yy = y(Number(h.slice(0, 2)) * 60);
+  for (const e of etiquetasDelEje(maqueta, porMin, ALTO_HORA_PAPEL)) {
+    const yy = Math.round(zona.y + e.y);
     ops.push(linea(zona.x + ANCHO_HORAS - 8, yy, zona.x + zona.ancho, yy, { color: paleta.linea, grosor: 2 }));
-    ops.push(texto(zona.x + ANCHO_HORAS - 16, yy + 7, h, { tam: 18, color: paleta.tenue, alinear: 'right' }));
+    ops.push(texto(zona.x + ANCHO_HORAS - 16, Math.round(zona.y + e.yTexto + 7), e.hora, { tam: 18, color: paleta.tenue, alinear: 'right' }));
   }
   maqueta.columnas.forEach((c, i) => {
     const x = zona.x + ANCHO_HORAS + xs[i];

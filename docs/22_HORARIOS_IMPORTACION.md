@@ -1309,3 +1309,78 @@ editor de siempre (franjas × días), que no representa la duración.
 - Más de 10 asignaturas repiten color. Con varios horarios de temas distintos a la vez, la Semana y la exportación usan
   el claro.
 - La exportación del día y la cuadrícula del editor de siempre no cambian.
+
+## 15. Cuadrícula semanal: intervalos reales y celdas fusionadas (2026-12-09, sin commit)
+
+Encargo de Josué del 2026-12-09, sobre §14 (publicado en `f206052`). Sin commit, push, PR, merge, despliegue, Vercel,
+Supabase, SQL ni producción, y sin el parche I-6a. Lectura tomada, en `docs/03` C-99.
+
+### 15.0 Entorno
+
+«Entorno 1»: `/home/user/JosStyle`, rama `claude/horarios-fase4-constructor` sobre `f206052` (v3.167.0), sin cambios
+concurrentes en la rama (local = remota al empezar). Lo aprobado de §14 (texto centrado y entero, profesor debajo,
+colores, descansos, temas, exportación) no se rediseña.
+
+### 15.1 La escala: los límites reales
+
+- `maquetaSemana` ya no redondea a la hora en punto: los **límites** son todos los minutos en que empieza o acaba algo de
+  lo que se pinta esa semana (actividades y descansos, de todos los días), sin redondear. Entre dos seguidos hay un
+  **intervalo**, común a toda la semana (`maqueta.filas`). El eje enseña esas horas (`maqueta.horas`).
+- Ni divisiones cada 60 minutos ni una rejilla de 5: solo los límites que pone alguna actividad o algún descanso.
+- Proporcional: cada intervalo mide sus minutos × la escala (una sola para toda la cuadrícula); 30 minutos, la mitad que 60.
+- Las horas del eje van cada una en su línea. Si dos límites están tan cerca que sus horas se pisarían (un descanso de 5
+  minutos), la escala crece para que se lean, con un tope (2,4 px/min en pantalla) para que un intervalo de un minuto no
+  estire la semana; si aun así se pisarían, el texto de la siguiente baja lo justo y su línea se queda en su minuto
+  (`etiquetasDelEje`).
+
+### 15.2 Las celdas fusionadas
+
+- En pantalla, la cuadrícula es una rejilla CSS de verdad: una fila por intervalo (alto = sus minutos) y una columna por
+  día. Cada actividad (cada clase del horario, `bloque`) es **un solo elemento** que ocupa sus filas
+  (`grid-row: filaInicio / filaFin`): si cruza límites que ponen otros días, es una celda fusionada con su nombre una vez,
+  centrado en toda ella, con su color y su marca. Los descansos, igual.
+- En la exportación, la misma geometría (`geometriaDeFilas`): cada actividad es un rectángulo desde su primer límite hasta
+  el último, con su texto una vez.
+- No se fusiona por nombre: dos clases seguidas (de la misma asignatura o de dos distintas que se llaman igual) son dos
+  celdas pegadas. Nada se duplica ni se parte en el modelo: la fusión es solo cómo se pinta una clase que ya es una.
+
+### 15.3 Encabezado
+
+- La Semana dice «Horario: [nombre]» (varios: «Horarios: A · B»; ninguno: «Horario») en lugar de «Semana del … al …».
+  Las flechas de semana y «Esta semana» siguen; los días con su número, en el mapa de debajo.
+- El borrador: «Horario: [nombre] · [temporada que se mira]». La exportación de la semana: el mismo título (el subtítulo
+  queda solo para la leyenda de varios horarios o para decir que no hay ninguno).
+- El texto «Semana del …» sigue existiendo para el Calendario (`semanaDeLaAgenda().titulo`), que no cambia.
+
+### 15.4 Asignaturas sin duplicados
+
+Revisadas las listas y selectores de asignaturas del horario: «Tus asignaturas y actividades» (`actividadesOrdenadas`,
+una por actividad, con su número de clases), las sugerencias al escribir el nombre (`sugerencias`) y «Vincular con…»
+(las de Estudios, por id). Ya salía cada una una vez: la importación crea UNA actividad por asignatura y le cuelga sus
+clases. No se ha cambiado nada; la prueba lo fija (cuatro clases de Matemáticas, una entrada; dos asignaturas distintas
+que se llaman igual, dos).
+
+### 15.5 Pruebas
+
+- `scripts/test-cuadricula-horario.mjs`: 149 comprobaciones (eran 94). Nuevas secciones 11–20 con los quince casos del
+  encargo: finales distintos en una misma hora, cruzar dos y tres límites, una etiqueta por celda fusionada, mismo nombre
+  sin fusionar, días alineados, descansos de 5 y 20 minutos, huecos que no son descansos, temporadas sin mezclarse
+  (también por fecha), temas, nombres largos con profesor, exportación (título, eje, un rectángulo por celda fusionada,
+  PDF), listas sin duplicados, horarios de antes y Deshacer/Rehacer sin perder ni duplicar. Dos comprobaciones de §14 se
+  dan la vuelta («horas en punto» → «horas reales»; «vacía» ya no inventa horas). Mutaciones (horas en punto, sin
+  fusión, horas que se pisan, sin empujar, escala sin tope, título con fechas, exportación en punto): todas detectadas.
+- `test-app-real.mjs`: MH7 da la vuelta a «la cabecera dice "Semana del …"» (ahora «Horarios: …» con los suyos); MH17
+  da la vuelta a «las horas en punto» (ahora las reales, cada una con su línea) y añade la celda fusionada (UNA, dos
+  intervalos, el nombre una vez), la alineación entre días y los títulos «Horario: Colegio MH17». Recorrido parcial
+  desde MH7 hasta el final: 660/660.
+- Prueba visual con el horario real 1HCS (fuera del repositorio) en un iPhone 13 emulado, claro y oscuro: eje 08:00,
+  08:55, 09:50, 10:10, 11:05, 12:00, 12:55, 13:15, 14:10 y 15:05; 33 celdas; nada se sale; sin desplazamiento lateral.
+  Exportación PNG y PDF del real y del ejemplo del encargo en los dos temas.
+
+### 15.6 Limitaciones
+
+- R1: sin probar en el iPhone real ni en Safari.
+- Un intervalo de menos de ~5 minutos (en pantalla) no tiene alto para escribir su hora sin desplazarla: la hora baja un
+  poco y la línea sigue en su minuto. Una actividad de menos de 5 minutos cuenta como 5 al calcular cuánto texto cabe
+  (como en §14).
+- La exportación del día no cambia (no hacía falta para evitar ninguna regresión).

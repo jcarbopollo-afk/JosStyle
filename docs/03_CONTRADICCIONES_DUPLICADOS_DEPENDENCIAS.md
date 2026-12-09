@@ -2605,3 +2605,23 @@ exportación coherentes; sin romper temporadas, días, descansos, profesores, im
 - **Descansos:** se pintan solo los días en que hay clase antes y después (C-97), también en franjas antiguas sin días.
 
 **Lo que no cambia:** D-I1 a D-I11, C-97, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y el parche I-6a sin aplicar.
+
+### C-99 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-09) · Horarios: intervalos reales y celdas fusionadas
+
+**Encargo de Josué (2026-12-09):** la cuadrícula semanal con los intervalos reales (límites comunes a toda la semana,
+sin horas en punto ni redondeos), una sola celda fusionada cuando una actividad cruza varios límites, «Horario: [nombre]»
+en lugar del rango de la semana, asignaturas sin duplicados en sus listas, y la exportación con el mismo sistema.
+
+**Lecturas tomadas (regla 49):**
+- **«Las horas legibles» contra «la escala proporcional» y «sin granularidad fija»:** la escala es una y proporcional;
+  para que dos horas muy cercanas no se pisen, la escala crece hasta un tope y, si aun así se pisarían, el texto baja y la
+  línea no se mueve. No se añade ninguna división que no ponga una actividad o un descanso.
+- **«Fusionar solo la misma actividad» contra «no fusionar actividades distintas aunque se llamen igual» y «si una
+  termina y otra empieza, celdas independientes»:** «actividad» es cada clase del horario (bloque). Se fusionan los
+  intervalos que cruza UNA clase; dos clases seguidas, aunque sean de la misma asignatura, son dos celdas.
+- **Quitar «Semana del …» contra navegar por semanas:** se quita el texto; las flechas y «Esta semana» siguen, y el número
+  de cada día sigue en el mapa. El Calendario conserva su «Semana del …».
+- **Asignaturas sin duplicados:** las listas ya eran por id; no se cambian, se fijan con pruebas.
+
+**Lo que no cambia:** C-98 (texto, colores, tema), C-97 (descansos por días), D-I1 a D-I11, N-1, DEP-35, C-84,
+`VERSION_HORARIO` en 1, ni el modelo de datos (la fusión es solo de presentación), y el parche I-6a sin aplicar.
