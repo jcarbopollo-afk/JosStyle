@@ -42,7 +42,7 @@ import { Card, SectionTitle, PrimaryButton, GhostBtn, Field, TextInput } from '.
 import { ChevronDespliegue } from '../components/motion';
 import { Plegable } from '../components/layoutMotion';
 import { normalizarHorarioTop } from '../lib/horario';
-import { gruposDeMisHorarios, estadoDeHorario, accionesDeEstado } from '../lib/estadosHorario';
+import { gruposDeMisHorarios, estadoDeHorario, accionesDeEstado, repartoDelMenu } from '../lib/estadosHorario';
 import {
   ACCIONES_DE_GESTION, aplicarAccionDeGestion, textoDeHecho, crearHorarioNuevo, crearCopiaDeHorario, horariosParaCopiar,
   cambiarNombreYFechas, eliminarDesdeMisHorarios, impactoDeEliminar, fechaParaFormulario,
@@ -221,7 +221,9 @@ function TarjetaHorario({ horario, clases, accent, soloLectura, disponibles, onA
   const [menuAbierto, setMenuAbierto] = useState(false);
   // Un horario guardado sin id no se puede abrir ni cambiar (todo lo busca por id): no se le ofrece nada.
   const acciones = horario.id ? accionesVisibles(estado.id, { soloLectura, disponibles }) : [];
-  const [principal, ...resto] = acciones;
+  /* C-100 — «Editar» siempre fuera del `⋯` (si no es la principal, a su lado); el resto, por grupos (`repartoDelMenu`). */
+  const { principal, fuera, grupos } = repartoDelMenu(acciones);
+  const hayMenu = grupos.length > 0;
   const IconoPrincipal = principal ? ICONO_PRINCIPAL[principal.id] : null;
   const puedeEditar = acciones.some((a) => a.id === 'editar');
   return (
@@ -244,7 +246,15 @@ function TarjetaHorario({ horario, clases, accent, soloLectura, disponibles, onA
               style={{ background: COLORS.surface2, color: COLORS.text, border: `1px solid ${COLORS.border}` }}>
               {IconoPrincipal && <IconoPrincipal size={14} aria-hidden="true" />} {principal.label}
             </button>
-            {resto.length > 0 && (
+            {fuera.map((a) => (
+              <button key={a.id} type="button" onClick={() => onAccion(a.id, horario)}
+                aria-label={`${a.label} «${horario.nombre}»`} data-accion={a.id}
+                className="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold toque-44"
+                style={{ background: COLORS.surface2, color: COLORS.text, border: `1px solid ${COLORS.border}` }}>
+                {ICONO_PRINCIPAL[a.id] && React.createElement(ICONO_PRINCIPAL[a.id], { size: 14, 'aria-hidden': 'true' })} {a.label}
+              </button>
+            ))}
+            {hayMenu && (
               <button type="button" onClick={() => setMenuAbierto((v) => !v)} aria-expanded={menuAbierto}
                 aria-label={`Más acciones de «${horario.nombre}»`}
                 className="ml-auto flex items-center justify-center rounded-xl toque-44" style={{ color: COLORS.textMuted }}>
@@ -253,17 +263,27 @@ function TarjetaHorario({ horario, clases, accent, soloLectura, disponibles, onA
             )}
           </div>
         )}
-        {resto.length > 0 && (
+        {hayMenu && (
           <Plegable abierto={menuAbierto}>
             {() => (
+              /* C-100 — los grupos, separados por una línea fina; «Eliminar», en el suyo y en el color de lo destructivo
+                 (el mismo de su confirmación). Sin fondos ni colores nuevos: el `⋯` sigue siendo una lista discreta.
+                 Cada línea mide de verdad 44 px (antes, 16 px con la zona de toque de `toque-44` encima: las zonas de dos
+                 líneas seguidas se pisaban). */
               <div className="pt-2 flex flex-col" data-mis-horarios-menu={horario.id}>
-                {resto.map((a) => (
-                  <button key={a.id} type="button" data-accion={a.id}
-                    onClick={() => { setMenuAbierto(false); onAccion(a.id, horario); }}
-                    aria-label={`${a.label} «${horario.nombre}»`}
-                    className="text-left text-xs font-semibold px-1 toque-44" style={{ color: COLORS.text }}>
-                    {a.label}
-                  </button>
+                {grupos.map((grupo, i) => (
+                  <div key={grupo.map((a) => a.id).join('-')} role="group" data-mis-horarios-menu-grupo={i}
+                    className="flex flex-col" style={i > 0 ? { borderTop: `1px solid ${COLORS.border}`, marginTop: 4, paddingTop: 4 } : undefined}>
+                    {grupo.map((a) => (
+                      <button key={a.id} type="button" data-accion={a.id} data-destructiva={a.destructiva ? 'si' : undefined}
+                        onClick={() => { setMenuAbierto(false); onAccion(a.id, horario); }}
+                        aria-label={`${a.label} «${horario.nombre}»`}
+                        className="text-left text-xs font-semibold px-1 flex items-center"
+                        style={{ minHeight: 44, color: a.destructiva ? COLORS.negative : COLORS.text }}>
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
                 ))}
               </div>
             )}

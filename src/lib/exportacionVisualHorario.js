@@ -29,8 +29,9 @@ import { semanaDeLaAgenda } from './semanaHorario';
 import { fechaValida as diaQueExiste } from './helpers';
 import {
   FUENTE_CUADRICULA, medirAprox, maquetaSemana, anchosDeColumnas, escalaDeCuadricula, paletaDeCuadricula, coloresDePieza,
-  piezasDeLaSemana, temaDeHorarios, geometriaDeFilas, etiquetasDelEje, tituloDeHorarios,
+  piezasDeLaSemana, temaDeHorarios, geometriaDeFilas, etiquetasDelEje, tituloDeHorarios, lineasDeTexto,
 } from './cuadriculaHorario';
+import { analizarCelda } from './importacionHorario';
 
 /** Lo que se puede exportar y en qué formato. */
 export const ALCANCES_EXPORTAR = Object.freeze([{ id: 'dia', label: 'Este día' }, { id: 'semana', label: 'Esta semana' }]);
@@ -216,6 +217,58 @@ export function planDelDia(estado, fecha, { asignaturas = [], hoy, horarioId = n
   };
 }
 
+/* ── C-100 · Las optativas de la semana, una vez cada una ────────────────────────────────────────────────────────
+
+   Una optativa sin elegir en la importación (D-I7) se queda como UNA actividad cuyo nombre es el texto de la celda con
+   todas sus opciones («GREC (KARINA) / ECONOMIA (LOLES)»), con un bloque en cada franja en que se da. En la semana, esas
+   opciones salían enteras en cada clase. Ahora cada clase sigue en su día y su hora, con su duración y su profesor, y
+   lleva solo «Optativa» (o «Optativa A», «Optativa B»… si hay varias); las opciones van UNA vez, debajo, en «Optativas».
+
+   · Qué es una optativa: el nombre que la importación compone con las opciones de la celda, leído con la MISMA regla
+     (`analizarCelda`: separadas por «/» fuera de los paréntesis) y, para no tocar un nombre puesto a mano como
+     «Física / Química», solo si al menos dos opciones traen su paréntesis («ASIGNATURA (PROFESOR)», D-I7).
+   · Identidad: la actividad (`actividadId`), no el texto: dos actividades distintas con el mismo nombre son dos
+     optativas. Solo un acontecimiento sin actividad (no debería haberlo) se agrupa por horario y texto.
+   · Orden: por la primera clase de la semana (día y hora); dentro, las opciones en el orden del documento.
+   · No cambia nada guardado ni ninguna otra actividad: es solo cómo se escribe en el papel. */
+
+export const TEXTOS_OPTATIVAS = Object.freeze({ etiqueta: 'Optativa', leyenda: 'Optativas' });
+
+const letraDeGrupo = (i) => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1));
+
+/** Las opciones de una optativa sin elegir (su nombre), o `null` si el nombre no es de una optativa. */
+export function opcionesDeOptativa(titulo) {
+  const c = analizarCelda(String(titulo ?? '').replace(/\s*\n\s*/g, ' '));
+  if (!c.alternativas) return null;
+  const opciones = c.opciones.map((o) => String(o.texto ?? '').trim()).filter(Boolean);
+  return opciones.length > 1 && opciones.filter((o) => /\([^)]*\)/.test(o)).length >= 2 ? opciones : null;
+}
+
+/**
+ * Las optativas de unas piezas de la semana (`piezasDeLaSemana`): `{ grupos, etiquetaDe }`.
+ * · `grupos`: `[{ clave, etiqueta, opciones: [texto], sesiones }]`, uno por optativa (por actividad), en el orden de su
+ *   primera clase; `sesiones`, en cuántas clases sale.
+ * · `etiquetaDe`: `Map` de la `clave` de cada pieza que es de una optativa → su etiqueta («Optativa», «Optativa A»…).
+ */
+export function optativasDeLaSemana(piezas = []) {
+  const ordenadas = (Array.isArray(piezas) ? piezas : []).filter((p) => esObjeto(p) && p.clave)
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => (a.p.dia - b.p.dia) || ((minutos(a.p.inicio) ?? 0) - (minutos(b.p.inicio) ?? 0)) || (a.i - b.i));
+  const grupos = []; const porClave = new Map(); const grupoDe = new Map();
+  for (const { p } of ordenadas) {
+    const opciones = opcionesDeOptativa(p.titulo);
+    if (!opciones) continue;
+    const ev = esObjeto(p.dato) ? p.dato : {};
+    const clave = ev.actividadId ? `actividad:${ev.actividadId}` : `texto:${ev.horarioId || ''}:${String(p.titulo).trim()}`;
+    let g = porClave.get(clave);
+    if (!g) { g = { clave, etiqueta: '', opciones, sesiones: 0 }; porClave.set(clave, g); grupos.push(g); }
+    g.sesiones += 1;
+    grupoDe.set(p.clave, g);
+  }
+  grupos.forEach((g, i) => { g.etiqueta = grupos.length === 1 ? TEXTOS_OPTATIVAS.etiqueta : `${TEXTOS_OPTATIVAS.etiqueta} ${letraDeGrupo(i)}`; });
+  return { grupos, etiquetaDe: new Map([...grupoDe].map(([k, g]) => [k, g.etiqueta])) };
+}
+
 /** Las letras del papel (px de un lienzo A4 a 150 ppp): el doble, más o menos, que en la pantalla. */
 export const LETRA_PAPEL = Object.freeze({ max: 22, min: 14, alto: 1.2, relleno: 8, marca: 6 });
 
@@ -250,10 +303,19 @@ export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId
   const sinHora = s.dias.flatMap((d) => d.sinHora.map((ev) => `${d.corto} ${ev.titulo}`));
   const pie = sinHora.length ? [`Sin hora: ${sinHora.join(', ')}`] : [];
   const altoPie = pie.length ? 54 : 0;
-  const piezas = datos.piezas.map((p) => ({ ...p, extra: s.mostrarChapa && p.dato && p.dato.chapa ? p.dato.chapa.iniciales : '' }));
+  /* C-100 — cada clase de una optativa sin elegir lleva su etiqueta; sus opciones, una vez, en la leyenda de debajo. */
+  const optativas = optativasDeLaSemana(datos.piezas);
+  const piezas = datos.piezas.map((p) => ({
+    ...p,
+    ...(optativas.etiquetaDe.has(p.clave) ? { titulo: optativas.etiquetaDe.get(p.clave) } : {}),
+    extra: s.mostrarChapa && p.dato && p.dato.chapa ? p.dato.chapa.iniciales : '',
+  }));
+  const TAM_LEYENDA = 18; const ALTO_LINEA_LEYENDA = 26;
+  const lineasLeyenda = optativas.grupos.flatMap((g) => lineasDeTexto(`${g.etiqueta}: ${g.opciones.join(' · ')}`, ancho - 2 * MARGEN, (t) => medir(TAM_LEYENDA, 400, t)).lineas);
+  const altoLeyenda = lineasLeyenda.length ? 24 + 30 + lineasLeyenda.length * ALTO_LINEA_LEYENDA : 0;
   const maqueta = maquetaSemana({ piezas, descansos: datos.descansos, dias: datos.dias });
   const cabDias = 44;
-  const zona = { x: MARGEN, y: MARGEN + ALTO_CABECERA + cabDias, ancho: ancho - 2 * MARGEN, alto: LIENZO.semana.alto - 2 * MARGEN - ALTO_CABECERA - cabDias - altoPie };
+  const zona = { x: MARGEN, y: MARGEN + ALTO_CABECERA + cabDias, ancho: ancho - 2 * MARGEN, alto: LIENZO.semana.alto - 2 * MARGEN - ALTO_CABECERA - cabDias - altoPie - altoLeyenda };
   const anchoDias = zona.ancho - ANCHO_HORAS;
   const anchos = anchosDeColumnas(maqueta, anchoDias);
   const xs = anchos.reduce((acc, w, i) => { acc.push(i === 0 ? 0 : acc[i - 1] + anchos[i - 1]); return acc; }, []);
@@ -266,7 +328,7 @@ export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId
      y una actividad que cruza varios límites es UN rectángulo con su nombre una vez. */
   const geo = geometriaDeFilas(maqueta, porMin);
   zona.alto = Math.ceil(geo.alto);
-  const alto = Math.max(LIENZO.semana.alto, zona.y + zona.alto + altoPie + MARGEN);
+  const alto = Math.max(LIENZO.semana.alto, zona.y + zona.alto + altoLeyenda + altoPie + MARGEN);
   const y = (m) => Math.round(zona.y + geo.yDe(m));
 
   for (const e of etiquetasDelEje(maqueta, porMin, ALTO_HORA_PAPEL)) {
@@ -312,12 +374,21 @@ export function planDeLaSemana(estado, fecha, { asignaturas = [], hoy, horarioId
     }
   }
   if (maqueta.vacia) ops.push(texto(ancho / 2, zona.y + 120, nombres.length ? 'Sin actividades esta semana' : 'Sin horarios activos esta semana', { tam: 28, color: paleta.tenue, alinear: 'center' }));
+  if (lineasLeyenda.length) {
+    let yy = zona.y + zona.alto + 24 + 22;
+    ops.push(texto(MARGEN, yy, TEXTOS_OPTATIVAS.leyenda, { tam: 20, peso: 700, color: paleta.texto, maxAncho: ancho - 2 * MARGEN }));
+    yy += 8;
+    for (const l of lineasLeyenda) { yy += ALTO_LINEA_LEYENDA; ops.push(texto(MARGEN, yy, l, { tam: TAM_LEYENDA, color: paleta.tenue, maxAncho: ancho - 2 * MARGEN })); }
+  }
   pie.forEach((t) => ops.push(texto(MARGEN, alto - MARGEN, t, { tam: 18, color: paleta.tenue, maxAncho: ancho - 2 * MARGEN })));
 
   const todos = s.dias.flatMap((d) => d.eventos);
   return {
     ancho, alto, fondo: paleta.fondo, ops, tema: pal.tema,
-    resumen: { actividades: todos.map((ev) => ev.titulo), sinHora: sinHora.length, coinciden: todos.filter((ev) => ev.coincide).length, horarios: nombres },
+    resumen: {
+      actividades: todos.map((ev) => ev.titulo), sinHora: sinHora.length, coinciden: todos.filter((ev) => ev.coincide).length, horarios: nombres,
+      optativas: optativas.grupos.map((g) => ({ etiqueta: g.etiqueta, opciones: [...g.opciones], sesiones: g.sesiones })),
+    },
   };
 }
 

@@ -2625,3 +2625,34 @@ en lugar del rango de la semana, asignaturas sin duplicados en sus listas, y la 
 
 **Lo que no cambia:** C-98 (texto, colores, tema), C-97 (descansos por días), D-I1 a D-I11, N-1, DEP-35, C-84,
 `VERSION_HORARIO` en 1, ni el modelo de datos (la fusión es solo de presentación), y el parche I-6a sin aplicar.
+
+### C-100 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: optativas una vez en la exportación y el ⋯ de Mis horarios por grupos
+
+**Encargo de Josué (2026-12-10):** en la exportación, cada opción de una optativa una sola vez aunque esté en varias
+clases, sin quitar ni juntar ninguna clase y sin juntar dos asignaturas distintas que se llamen igual; y el `⋯` de
+«Mis horarios» en cuatro grupos (nombre y fechas, duplicar · versiones · desactivar, archivar · eliminar), con «Editar»
+fuera y cada acción haciendo exactamente lo de antes.
+
+**Lecturas tomadas (regla 49):**
+- **Dónde se repetían las opciones:** la exportación nunca ha escrito las notas del bloque (donde la importación guarda
+  las opciones NO elegidas, D-I7 b). Lo que se repetía era el NOMBRE de una optativa que se dejó sin elegir: la
+  importación lo compone con todas sus opciones («GREC (KARINA) / ECONOMIA (LOLES)») y sale entero en cada clase. Eso es
+  lo que se cambia; las notas de una optativa elegida siguen sin exportarse (no se añade información que no estaba).
+- **«Cada opción una vez» contra «las clases siguen en sus días y horas» y «no cambiar las actividades»:** cada clase
+  sigue en su sitio, con su duración, su profesor y su temporada, y lleva «Optativa» («Optativa A», «B»… si hay varias);
+  las opciones, con su profesor entre paréntesis, van una vez en «Optativas», debajo de la cuadrícula. Nada guardado
+  cambia: es solo cómo se escribe en el papel.
+- **«Identidad estable, no el texto»:** la optativa es la actividad (`actividadId`). Dos actividades con el mismo texto
+  son dos optativas (dos letras). Qué nombre es de una optativa se decide con la regla de la importación
+  (`analizarCelda`) y, para no tocar un nombre puesto a mano como «Física / Química», solo si al menos dos opciones traen
+  su paréntesis.
+- **«Editar fuera del menú» contra el desactivado, cuya acción principal es «Activar» (`docs/20` §7.3):** en el
+  desactivado «Activar» sigue siendo la principal y «Editar» sale del `⋯` y va a su lado. En el catálogo
+  (`accionesDeEstado`) «Editar» sigue en la lista del desactivado: quien la saca es la tarjeta (`repartoDelMenu`).
+- **«Eliminar» con tratamiento destructivo:** su línea del `⋯` va en el color negative (el de su confirmación), en su
+  propio grupo; el resto del `⋯` sigue sin colores. La confirmación, la protección y el texto no cambian.
+
+**Lo que no cambia:** C-98 y C-99 (la cuadrícula), D-I7 (cómo se importan las optativas), la exportación del día, las
+acciones y sus permisos (`ACCIONES_DISPONIBLES`, `aplicarAccionDeGestion`), N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y
+el parche I-6a sin aplicar.
+

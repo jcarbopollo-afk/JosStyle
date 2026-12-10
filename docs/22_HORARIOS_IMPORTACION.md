@@ -1384,3 +1384,83 @@ que se llaman igual, dos).
   poco y la línea sigue en su minuto. Una actividad de menos de 5 minutos cuenta como 5 al calcular cuánto texto cabe
   (como en §14).
 - La exportación del día no cambia (no hacía falta para evitar ninguna regresión).
+
+## 16. Optativas una vez en la exportación y el ⋯ de Mis horarios por grupos (2026-12-10, sin commit)
+
+Encargo de Josué del 2026-12-10, sobre §15 (publicado en `4c74c59`). Sin commit, push, PR, merge, despliegue, Vercel,
+Supabase, SQL ni producción, y sin el parche I-6a. Lecturas tomadas, en `docs/03` C-100.
+
+### 16.0 Entorno
+
+«Entorno 1»: `/home/user/JosStyle`, rama `claude/horarios-fase4-constructor` sobre `4c74c59`, árbol limpio y local =
+remota al empezar, sin trabajo concurrente. La cuadrícula de §14 y §15 no se toca.
+
+### 16.1 Las optativas en la exportación de la semana
+
+- **Qué se repetía:** una optativa sin elegir en la revisión (D-I7) es UNA actividad con el nombre de la celda entera
+  («GREC (KARINA) / ECONOMIA (LOLES)») y un bloque por clase; en la exportación ese nombre salía en cada clase. Las
+  opciones no elegidas de una optativa elegida viven en las notas del bloque, que la exportación no escribe (ni antes ni
+  ahora).
+- **Cómo se reconoce:** `opcionesDeOptativa(nombre)` (`exportacionVisualHorario.js`) usa la misma regla que la
+  importación (`analizarCelda`: opciones separadas por «/» fuera de los paréntesis) y exige al menos dos opciones con su
+  paréntesis, para no tocar un nombre a mano como «Física / Química».
+- **Identidad:** `optativasDeLaSemana(piezas)` agrupa por la actividad (`actividadId`), nunca por el texto. Dos
+  actividades distintas con el mismo nombre son dos optativas. Solo un acontecimiento sin actividad (no debería haberlo)
+  se agrupa por horario y texto.
+- **Qué sale:** cada clase sigue en su día y su hora, con su duración, su profesor (el de la actividad, si lo tiene), su
+  temporada y su chapa, con «Optativa» (o «Optativa A», «B»…, por orden de la primera clase de la semana; desde la 27,
+  números). Debajo de la cuadrícula, «Optativas» y una línea por optativa con sus opciones en el orden del documento,
+  partida en líneas si no cabe (nada se corta). La cuadrícula se encoge lo justo para que todo quepa en el A4.
+- **Cómo se evita perder clases:** la deduplicación solo cambia el texto que se escribe en cada pieza (`titulo`); el
+  número de piezas, sus días, sus horas y su geometría salen igual que antes (`maquetaSemana`, `geometriaDeFilas`). Las
+  pruebas comparan la lista de actividades del papel con la Semana de la pantalla y cuentan una caja por clase.
+- **PNG y PDF:** salen del mismo plan (`planDeLaSemana`): la imagen es el lienzo pintado con él y el PDF lleva el JPEG de
+  ese mismo lienzo. El plan no depende del formato. La exportación del día no cambia.
+
+### 16.2 El ⋯ de Mis horarios
+
+- **Grupos** (`GRUPOS_DEL_MENU` en `estadosHorario.js`, en este orden): «Cambiar nombre y fechas» y «Duplicar» ·
+  «Guardar una versión» y «Versiones anteriores» · «Desactivar» y «Archivar» · «Eliminar». El catálogo
+  (`accionesDeEstado`) va en ese orden; `repartoDelMenu` reparte las acciones de una tarjeta en `{ principal, fuera,
+  grupos }`, sin grupos vacíos, y si una acción no estuviera en ningún grupo la pone en uno propio antes de «Eliminar»
+  (nunca se pierde).
+- **«Editar»** siempre fuera del `⋯`: principal en los activos; en un desactivado, al lado de «Activar» (que sigue
+  siendo la principal); un archivado no la tiene (como antes).
+- **Aspecto:** los grupos se separan con una línea fina (`COLORS.border`) y un poco de aire; «Eliminar» va en su grupo,
+  en el color negative (el de su confirmación). Mismas letras, mismos rótulos y el `Plegable` de siempre (sin capas ni
+  movimiento nuevos). Cada línea mide ahora 44 px de verdad: antes medía 16 px con la zona de toque invisible de
+  `toque-44` encima, y las zonas de dos líneas seguidas se pisaban (lo encontró la prueba de MH18). Ninguna acción cambia: mismos ids, mismos permisos, la misma confirmación de
+  «Eliminar».
+
+### 16.3 Pruebas
+
+- `scripts/test-optativas-exportacion.mjs` (nueva, en `verificar.sh`): 64 comprobaciones. Qué nombre es una optativa;
+  una optativa en cuatro clases sale una vez y sus cuatro clases siguen en su día y hora; varias optativas, una vez cada
+  una y en orden; dos actividades con el mismo nombre no se juntan; nada de la semana se pierde (actividades, una caja
+  por clase, opciones con su profesor, descansos, título y eje); PNG y PDF del mismo plan (el plan no depende del
+  formato; el lienzo pinta cada opción una vez); temporadas (las horas de septiembre y junio), descansos, profesores y
+  duraciones; entradas raras. Mutaciones (identidad por texto, sin etiqueta, sin exigir paréntesis, sin leyenda,
+  juntar clases repetidas): todas detectadas.
+- `scripts/test-estados-horario.mjs`: 162 (nueva sección 6 bis: grupos, orden, «Editar» fuera, «Eliminar» solo y
+  destructivo, nada se pierde ni se repite, entradas raras). Se da la vuelta al orden del catálogo (antes: Cambiar
+  nombre y fechas, Desactivar, Duplicar…; el archivado, versiones antes que duplicar).
+- `scripts/test-mis-horarios-vista.jsx`: 97. Se da la vuelta al orden y a «el rojo, solo al confirmar Eliminar»
+  (ahora también en su línea del `⋯`, solo por ser destructiva).
+- `test-app-real.mjs`: MH3 da la vuelta a los botones del desactivado (ahora «Activar», «Editar» y el `⋯`) y a «Editar
+  en su ⋯»; MH4 da la vuelta a los siete botones del `⋯` del desactivado (ahora seis). Nueva sección MH18: orden y
+  grupos, línea entre grupos, «Eliminar» aparte y en otro color, «Editar» fuera (activo y desactivado), a 390 y 320 px
+  sin nada que se pise, se corte o desborde, cada acción (Eliminar con su confirmación y Cancelar, Cambiar nombre y
+  fechas, Duplicar, Desactivar y Activar, Archivar y Recuperar, Guardar una versión, Versiones anteriores, Editar) y la
+  exportación de la semana en el lienzo (cada opción una vez, las cuatro clases). Recorrido parcial desde MH18 hasta el
+  final: 87/87.
+- Prueba visual con el horario real 1HCS (fuera del repositorio) dejando las tres optativas sin elegir: 33 celdas en su
+  sitio; «Optativa A» (OPT4, 4 opciones), «B» (GREC/ECONOMIA) y «C» (MATES CCSS/LLATÍ), cada una una vez debajo.
+
+### 16.4 Limitaciones
+
+- R1: sin probar en el iPhone real ni en Safari.
+- Las opciones NO elegidas de una optativa elegida (las notas del bloque) siguen sin salir en la exportación, como antes.
+- La pantalla (la Semana de Horario y el borrador) sigue escribiendo el nombre entero de una optativa sin elegir en cada
+  clase: el encargo era la exportación.
+- La exportación del día no cambia (en un solo día una optativa sale una o dos veces).
+- Un nombre escrito a mano con la forma exacta de una optativa («A (X) / B (Y)») se trata como optativa.

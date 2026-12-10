@@ -2312,6 +2312,15 @@ else
   fallo "Falla la cuadrícula semanal del horario (C-98 y C-99)"; grep '✗' /tmp/jc_cuadricula_horario.log
 fi
 
+# Horarios · optativas en la exportación de la semana (C-100, `docs/22` §16): cada optativa sin elegir una vez (por su
+# actividad, no por el texto), sus clases todas en su día y hora, con temporadas, descansos, profesores y duraciones, y
+# PNG y PDF del mismo plan.
+if node --import ./scripts/resolver-vite.mjs scripts/test-optativas-exportacion.mjs >/tmp/jc_optativas_exportacion.log 2>&1; then
+  ok "Optativas una vez en la exportación de la semana (C-100) — $(grep -c '✓' /tmp/jc_optativas_exportacion.log) comprobaciones"
+else
+  fallo "Falla la exportación de las optativas (C-100)"; grep '✗' /tmp/jc_optativas_exportacion.log
+fi
+
 # Horarios · diagnóstico de solo lectura de fechas (2026-11-30) — inicio y fin de cada horario (R-3: válidas, en blanco,
 # imposibles, sin forma, nulas, de otro tipo, rango invertido) y P12 (R-1) con el detalle de qué hace la carga; sin
 # falsos positivos y sin cambiar lo que recibe.

@@ -117,13 +117,15 @@ console.log('\n── 3. Las acciones ──');
    este» ni «Exportar»). */
 comprobar('existen «Editar», las cinco de gestión (paso 4), las dos de versiones (paso 8) y, desde las funciones finales, «Cambiar nombre y fechas» y «Eliminar»; nada más',
   JSON.stringify(ACCIONES_DISPONIBLES) === JSON.stringify(['editar', 'activar', 'desactivar', 'archivar', 'recuperar', 'duplicar', 'guardar_version', 'versiones_anteriores', 'cambiar_nombre_y_fechas', 'eliminar']), JSON.stringify(ACCIONES_DISPONIBLES));
-/* 🔄 Funciones finales — cada estado, en el orden de `accionesDeEstado`, con las dos nuevas donde el catálogo las pone. */
+/* 🔄 Funciones finales — cada estado, en el orden de `accionesDeEstado`, con las dos nuevas donde el catálogo las pone.
+   🔄 C-100 (2026-12-10) — el orden es el de los grupos del ⋯: nombre y fechas, duplicar · versiones · desactivar,
+   archivar · eliminar (antes, desactivar iba segundo y, en el archivado, las versiones antes que duplicar). */
 const esperadas = {
-  activo: ['editar', 'cambiar_nombre_y_fechas', 'desactivar', 'duplicar', 'guardar_version', 'versiones_anteriores', 'archivar', 'eliminar'],
-  activo_no_vigente: ['editar', 'cambiar_nombre_y_fechas', 'desactivar', 'duplicar', 'guardar_version', 'versiones_anteriores', 'archivar', 'eliminar'],
-  activo_caducado: ['editar', 'cambiar_nombre_y_fechas', 'desactivar', 'duplicar', 'guardar_version', 'versiones_anteriores', 'archivar', 'eliminar'],
+  activo: ['editar', 'cambiar_nombre_y_fechas', 'duplicar', 'guardar_version', 'versiones_anteriores', 'desactivar', 'archivar', 'eliminar'],
+  activo_no_vigente: ['editar', 'cambiar_nombre_y_fechas', 'duplicar', 'guardar_version', 'versiones_anteriores', 'desactivar', 'archivar', 'eliminar'],
+  activo_caducado: ['editar', 'cambiar_nombre_y_fechas', 'duplicar', 'guardar_version', 'versiones_anteriores', 'desactivar', 'archivar', 'eliminar'],
   desactivado: ['activar', 'editar', 'cambiar_nombre_y_fechas', 'duplicar', 'guardar_version', 'versiones_anteriores', 'archivar', 'eliminar'],
-  archivado: ['recuperar', 'versiones_anteriores', 'duplicar', 'eliminar'],
+  archivado: ['recuperar', 'duplicar', 'versiones_anteriores', 'eliminar'],
 };
 for (const [id, lista] of Object.entries(esperadas)) {
   comprobar(`${id}: ${lista.join(', ')} (la principal primero, en el orden de accionesDeEstado)`, JSON.stringify(accionesVisibles(id).map((a) => a.id)) === JSON.stringify(lista), JSON.stringify(accionesVisibles(id).map((a) => a.id)));
@@ -252,8 +254,12 @@ const fuenteV = leer('src/views/MisHorariosView.jsx').replace(/\/\*[\s\S]*?\*\//
 /* 🔄 Funciones finales — el rojo (`negative`) entra en la pantalla SOLO para la confirmación de «Eliminar» (lo destructivo,
    como en el editor). El aviso de coincidencias sigue sin él. */
 const cuerpoCoincide = (fuenteV.match(/function CoincidenciasAlActivar[\s\S]*?\n}\n/) || [''])[0];
-const fueraDeEliminar = fuenteV.replace(/function ConfirmarEliminar[\s\S]*?\n}\n/, '');
-comprobar('el aviso de coincidencias usa «coincide» y el color warning, nunca danger/negative (el rojo, solo al confirmar «Eliminar»)',
+/* 🔄 C-100 — «Eliminar» lleva en el ⋯ el tratamiento destructivo (su rótulo, en negative, solo si la acción es
+   `destructiva`): el rojo sigue siendo solo de «Eliminar», en su confirmación y en su línea del menú. */
+const lineaDestructiva = /style=\{\{ minHeight: 44, color: a\.destructiva \? COLORS\.negative : COLORS\.text \}\}/;
+const fueraDeEliminar = fuenteV.replace(/function ConfirmarEliminar[\s\S]*?\n}\n/, '').replace(lineaDestructiva, '');
+comprobar('«Eliminar» en el ⋯: en rojo (negative) solo por ser destructiva', lineaDestructiva.test(fuenteV));
+comprobar('el aviso de coincidencias usa «coincide» y el color warning, nunca danger/negative (el rojo, solo en «Eliminar»: su confirmación y su línea del ⋯)',
   /coincidiría con otras actividades/.test(fuenteV) && /COLORS\.warning/.test(cuerpoCoincide) && !/COLORS\.(danger|negative)/.test(cuerpoCoincide) && !/COLORS\.(danger|negative)/.test(fueraDeEliminar) && cuerpoCoincide.length > 0);
 comprobar('🚨 el aviso de coincidencias no tiene ningún botón que active: solo «Editar» y «Dejarlo desactivado»',
   /function CoincidenciasAlActivar[\s\S]*?Dejarlo desactivado[\s\S]*?\n}\n/.test(fuenteV) && !/function CoincidenciasAlActivar[\s\S]*?(onAccion\('activar'|Activar igualmente)[\s\S]*?\n}\n/.test(fuenteV));
