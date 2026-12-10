@@ -2656,3 +2656,32 @@ fuera y cada acción haciendo exactamente lo de antes.
 acciones y sus permisos (`ACCIONES_DISPONIBLES`, `aplicarAccionDeGestion`), N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y
 el parche I-6a sin aplicar.
 
+
+### C-101 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: una pregunta por decisión al revisar una importación
+
+**Encargo de Josué (2026-12-10, con vídeo):** en la revisión de una importación, una decisión que plantean varias
+sesiones (la optativa, el profesor) se pregunta una vez y vale para todas; cada sesión sigue siendo su actividad, con
+su día, sus horas y sus datos; no se reutiliza una respuesta entre asignaturas distintas, opciones distintas, profesores
+distintos o cuando una sesión tiene algo propio. Detalle en `docs/22` §17.
+
+**Lecturas tomadas (regla 49):**
+- **«Una pregunta» contra «cada sesión conserva sus datos»:** la respuesta solo cambia lo que resuelve (el nombre, la
+  opción, las notas de las otras opciones, el profesor). Día, horas, franja, versión, otras dudas, «Está bien» y «No
+  importar» siguen siendo de cada sesión; una sesión con una duda propia recibe la respuesta y sigue por revisar.
+- **«Identificadores estables o una clave semántica, no solo el texto visible»:** la clave es la estructura de la celda
+  analizada (cada opción con su asignatura y sus paréntesis con su tipo), sin importar el orden; el profesor, con su
+  opción y el nombre resultante. Solo se normalizan espacios y NFC: una diferencia de letras es otra pregunta (mejor
+  preguntar de más que juntar lo que quizá no es igual).
+- **Una sesión corregida a mano** deja de compartir: ya no es lo que dice su celda. Pregunta lo suyo, sola, y la
+  respuesta compartida no la pisa.
+- **Cambiar una respuesta** se aplica a todo el grupo (también «Quitar»), para que ninguna sesión quede con la
+  respuesta vieja; por eso, contestada, el control para cambiarla sale también en una sola fila.
+- **Una descartada** no pregunta (no está en la importación), pero si se vuelve a incluir trae la respuesta del grupo.
+- **Variantes de acentos (opción A, decidida por Josué el 2026-12-10, con el horario real):** «una letra distinta es otra
+  pregunta» contra «una pregunta por optativa» (OPT4 salía dos veces porque el OCR leyó «INFORMÀTICA» e «INFORMÁTICA»).
+  Se comparan sin acentos solo las palabras que el motor ya marca como escritas de varias formas en el documento (duda
+  `acentos`), y solo fuera de los paréntesis; el texto de cada sesión no se corrige (conserva el suyo y su aviso de
+  revisar el nombre). Otra letra, otra palabra, otra opción o un profesor distinto siguen siendo otra pregunta.
+
+**Lo que no cambia:** D-I7 y D-I8 (qué hace elegir una optativa o confirmar un profesor en una sesión), las decisiones
+de todo el documento, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y el parche I-6a sin aplicar.

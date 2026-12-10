@@ -2294,6 +2294,15 @@ else
   fallo "Falla el motor de la importación de horarios (Horarios F5)"; grep '✗' /tmp/jc_importacion_horario.log
 fi
 
+# Horarios · una pregunta por decisión en la revisión de una importación (C-101, `docs/22` §17): la optativa y el
+# profesor de una asignatura se preguntan una vez y valen para todas sus sesiones; cada sesión sigue siendo su clase, y
+# lo que es otra decisión (otras opciones, otro profesor, una fila corregida a mano) se pregunta aparte.
+if node --import ./scripts/resolver-vite.mjs scripts/test-decisiones-importacion.mjs >/tmp/jc_decisiones_importacion.log 2>&1; then
+  ok "Una pregunta por decisión en la importación (C-101) — $(grep -c '✓' /tmp/jc_decisiones_importacion.log) comprobaciones"
+else
+  fallo "Falla la pregunta compartida de la importación (C-101)"; grep '✗' /tmp/jc_decisiones_importacion.log
+fi
+
 # Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
 # de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
 if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then

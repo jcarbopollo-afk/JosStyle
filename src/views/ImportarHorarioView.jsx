@@ -29,7 +29,7 @@ import { DIAS_SEMANA } from '../lib/horario';
 import { textoDias } from '../lib/temporadasHorario';
 import {
   TEXTOS_IMPORTACION, tablaDeTexto, interpretarCeldas, cajasATabla, prepararImportacion, corregirFila, marcarFila,
-  revisarImportacion, incorporarImportacion, elegirOpcion, profesorPropuesto, confirmarProfesor, quitarProfesor,
+  revisarImportacion, incorporarImportacion, elegirOpcion, profesorPropuesto, confirmarProfesor, quitarProfesor, preguntasCompartidas,
   CONTEXTOS_HORARIO, contextoHorario, VERSIONES_HORARIAS, confirmarContexto, decidirVersiones, descansosDeImportacion,
   elegirDescanso, nombrarHorario, destinoEsNuevo, elegirTemaDeImportacion,
 } from '../lib/importacionHorario';
@@ -47,6 +47,21 @@ export const TEXTOS_PANTALLA_IMPORTAR = Object.freeze({
 const TEXTOS_PARENTESIS = Object.freeze({ persona: 'profesor/a, probablemente', grupo: 'grupo o modalidad', nota: 'nota' });
 const nombreDia = (d) => (DIAS_SEMANA.find((x) => x.dia === d) || {}).label || 'Sin día';
 const textoFila = (f) => `${f.nombre || 'Sin nombre'} · ${f.dia ? nombreDia(f.dia).toLowerCase() : 'sin día'}${f.inicio && f.fin ? ` · ${f.inicio}–${f.fin}` : ''}`;
+/* C-101 — cuándo es una sesión, para decir a qué clases vale una respuesta («lunes 08:00–08:55»). */
+const cuandoFila = (f) => (f ? `${f.dia ? nombreDia(f.dia).toLowerCase() : 'sin día'}${f.inicio && f.fin ? ` ${f.inicio}–${f.fin}` : ''}` : '');
+
+/* C-101 — la línea que acompaña a una pregunta compartida: dónde se contesta (si no es aquí) o a qué clases vale. */
+function NotaCompartida({ grupo, fila, porId, que }) {
+  if (!grupo || grupo.ids.length < 2) return null;
+  const aqui = grupo.principal === fila.id;
+  const texto = aqui
+    ? `Vale para sus ${grupo.ids.length} clases: ${grupo.ids.map((id) => cuandoFila(porId.get(id))).join(', ')}.`
+    : `${que} una sola vez para sus ${grupo.ids.length} clases: se ${grupo.resuelta ? 'cambia' : 'pregunta'} en la del ${cuandoFila(porId.get(grupo.principal))}.`;
+  return (
+    <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-pregunta={grupo.tipo}
+      data-importar-pregunta-aqui={aqui ? 'si' : 'no'} data-importar-pregunta-cuantas={grupo.ids.length}>{texto}</p>
+  );
+}
 
 /* Las filas leídas de una o varias páginas o del texto pegado → `{ filas, error }`. */
 export function filasDeLectura({ texto = null, paginas = null } = {}) {
@@ -85,12 +100,18 @@ function Boton({ children, onClick, tono, disabled, ...resto }) {
 }
 
 /* Una fila de la revisión: lo leído, por qué no está lista (en palabras), y corregirla, darla por buena o no importarla. */
-function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', onCorregir, onMarcar, onElegir, onProfesor }) {
+function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', preguntas = [], onCorregir, onMarcar, onElegir, onProfesor }) {
   const [editando, setEditando] = useState(false);
   const [campos, setCampos] = useState({ dia: f.dia || '', inicio: f.inicio, fin: f.fin, nombre: f.nombre });
   const color = f.estado === 'lista' ? COLORS.positive : f.estado === 'descartada' ? COLORS.textMuted : COLORS.warning;
   const otra = (id) => (porId.get(id) ? textoFila(porId.get(id)) : '');
   const profesor = f.estado !== 'descartada' ? profesorPropuesto(f) : null;
+  /* C-101 — si la misma pregunta la plantean otras sesiones, se contesta una vez, en la primera: aquí solo se dice. */
+  const pOpciones = preguntas.find((g) => g.tipo === 'opciones') || null;
+  const pProfesor = preguntas.find((g) => g.tipo === 'profesor' && !g.resuelta) || null;
+  const pProfesorHecho = preguntas.find((g) => g.tipo === 'profesor' && g.resuelta) || null;
+  const opcionesEnOtra = !!pOpciones && pOpciones.principal !== f.id;
+  const profesorEnOtra = !!pProfesor && pProfesor.principal !== f.id;
   return (
     <div className="rounded-xl px-3 py-2" data-importar-fila={f.id} data-importar-estado={f.estado} data-importar-motivo={f.motivo || ''}
       style={{ background: COLORS.surface, border: `1px solid ${hexToRgba(color, 0.45)}` }}>
@@ -124,28 +145,39 @@ function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', onCorre
                 <span className="text-xs font-semibold flex items-center gap-1" style={{ color: COLORS.positive }} data-importar-elegida={k}>
                   <Check size={12} aria-hidden="true" /> La tuya
                 </span>
-              ) : (
+              ) : !opcionesEnOtra && (
                 <Boton onClick={() => onElegir(f.id, k)} data-importar-elegir={k}>Es la mía</Boton>
               ))}
             </div>
           ))}
+          <NotaCompartida grupo={pOpciones} fila={f} porId={porId} que={pOpciones && pOpciones.resuelta ? 'Elegida' : 'Se elige'} />
         </div>
       )}
       {f.notas && f.estado !== 'descartada' && (
         <p className="text-xs mt-1" style={{ color: COLORS.textMuted }} data-importar-notas="">{`Notas: ${f.notas}`}</p>
       )}
-      {profesor && !profesor.confirmado && (
-        <div className="mt-1 flex flex-wrap items-center gap-2" data-importar-profesor-propuesta="">
-          <span className="text-xs" style={{ color: COLORS.text }}>
-            {`¿«${profesor.texto}» es tu ${persona}? Si lo confirmas, se guarda aparte, como ${persona}, y la actividad se llama «${profesor.nombre}».`}
-          </span>
-          <Boton onClick={() => onProfesor(f.id, true)} data-importar-profesor="si">{`Sí, guardarlo como ${persona}`}</Boton>
+      {profesor && !profesor.confirmado && (profesorEnOtra ? (
+        <NotaCompartida grupo={pProfesor} fila={f} porId={porId} que={`Su ${persona} se confirma`} />
+      ) : (
+        <div className="mt-1" data-importar-profesor-propuesta="">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs" style={{ color: COLORS.text }}>
+              {`¿«${profesor.texto}» es tu ${persona}? Si lo confirmas, se guarda aparte, como ${persona}, y la actividad se llama «${profesor.nombre}».`}
+            </span>
+            <Boton onClick={() => onProfesor(f.id, true)} data-importar-profesor="si">{`Sí, guardarlo como ${persona}`}</Boton>
+          </div>
+          <NotaCompartida grupo={pProfesor} fila={f} porId={porId} que={`Su ${persona} se confirma`} />
         </div>
-      )}
+      ))}
       {f.persona && f.estado !== 'descartada' && (
-        <div className="mt-1 flex flex-wrap items-center gap-2" data-importar-profesor-confirmado="">
-          <span className="text-xs" style={{ color: COLORS.text }}>{`${persona.charAt(0).toUpperCase()}${persona.slice(1)}: ${f.persona}`}</span>
-          <Boton onClick={() => onProfesor(f.id, false)} data-importar-profesor="quitar">Quitar</Boton>
+        <div className="mt-1" data-importar-profesor-confirmado="">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs" style={{ color: COLORS.text }}>{`${persona.charAt(0).toUpperCase()}${persona.slice(1)}: ${f.persona}`}</span>
+            {!(pProfesorHecho && pProfesorHecho.principal !== f.id) && (
+              <Boton onClick={() => onProfesor(f.id, false)} data-importar-profesor="quitar">Quitar</Boton>
+            )}
+          </div>
+          <NotaCompartida grupo={pProfesorHecho} fila={f} porId={porId} que="Confirmado" />
         </div>
       )}
       {f.estado !== 'descartada' && f.dudosos.length > 0 && !f.revisada && (
@@ -444,6 +476,8 @@ export default function ImportarHorarioView({
 
   if (paso === 'revision' && revision) {
     const c = revision.cuenta;
+    /* C-101 — una pregunta por decisión: el grupo de cada fila, en el orden en que se ven (la primera pregunta). */
+    const preguntas = preguntasCompartidas(GRUPOS.flatMap((g) => revision.filas.filter(g.es)));
     const incorporar = () => {
       const r = incorporarImportacion(leerEstado().estado, borrador, preparada, { hoy, asignaturas });
       if (r.error) { setAviso(r.error); return; }
@@ -477,6 +511,7 @@ export default function ImportarHorarioView({
                   {filas.map((f) => (
                     <FilaImportada key={`${f.id}-${f.dia}-${f.inicio}-${f.fin}-${f.nombre}`} fila={f} porId={porId} accent={accent}
                       persona={(contextoHorario(preparada.documento && preparada.documento.contexto) || {}).persona || 'profesor/a'}
+                      preguntas={preguntas.get(f.id) || []}
                       onCorregir={(id, campos) => { setAviso(''); setPreparada((p) => corregirFila(p, id, campos)); }}
                       onMarcar={(id, m) => { setAviso(''); setPreparada((p) => marcarFila(p, id, m)); }}
                       onElegir={(id, k) => { setAviso(''); setPreparada((p) => elegirOpcion(p, id, k)); }}

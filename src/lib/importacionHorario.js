@@ -859,6 +859,9 @@ export function prepararImportacion(filas = [], documento = null) {
       notasVersion: '',
       revisada: false,
       descartada: false,
+      /* C-101 — las formas de una palabra que el documento escribe de varias maneras (duda `acentos`): solo para
+         reconocer la misma pregunta; el texto leído no se cambia. */
+      formas: lista(f.formas).filter((w) => typeof w === 'string'),
     })),
   };
 }
@@ -895,27 +898,112 @@ export function notasDeAlternativas(celda, elegida) {
    Las demás (la franja doble, el recreo, el día, el texto poco seguro) siguen pidiendo revisión. */
 const DUDAS_DE_OPCIONES = new Set(['alternativas', 'varias', 'partida']);
 
+/* ── C-101 · Una decisión, una pregunta (Josué, 2026-12-10) ───────────────────────────────────────────────────────
+
+   La misma optativa o la misma asignatura con su profesor sale en varias franjas de la semana (cuatro sesiones de GREC /
+   ECONOMIA, cinco de ANGLÉS (GRACIELA)…), y cada sesión es una fila. Antes cada fila hacía su pregunta y la respuesta
+   cambiaba solo esa fila: se preguntaba lo mismo cuatro o cinco veces. Ahora la decisión es del GRUPO de filas que
+   plantean exactamente la misma pregunta: se contesta una vez y se aplica a todas; cada fila sigue siendo su sesión, con
+   su día, sus horas, su franja, sus notas y sus otras dudas (que siguen siendo suyas).
+
+   · Qué es «la misma pregunta» (`claveDeOpciones`, `claveDeProfesor`): no el texto que se ve, sino lo analizado de la
+     celda: cada opción con su asignatura y sus paréntesis, cada uno con su tipo (profesor o grupo) y su texto. Para el
+     profesor, además, a quién se propone y cómo se llamaría la actividad. Con otras opciones, otro profesor, otro grupo
+     o una letra distinta, es otra pregunta. Solo los espacios se normalizan, y una excepción (opción A de Josué,
+     2026-12-10, el OPT4 del horario real): una palabra FUERA de los paréntesis que el propio motor ha marcado como
+     escrita de varias formas en el documento (duda `acentos`, `formas` de la fila: «INFORMÀTICA» e «INFORMÁTICA») se
+     compara sin acentos. Solo esas: otra letra, otra palabra o un profesor (dentro de los paréntesis) siguen siendo otra
+     pregunta. El texto de cada sesión no se toca: conserva el suyo y su aviso de revisar el nombre.
+   · Quién sigue al grupo (`sigueLaCelda`): la fila cuyo nombre es todavía el de la celda (o el de la opción elegida, o
+     ese sin el profesor confirmado). Si Josué ha corregido una fila a mano, esa fila sale del grupo: lo que conteste en
+     las demás no la toca, y la pregunta que le quede es solo suya.
+   · Cambiar la respuesta (otra opción, o «Quitar» el profesor) vuelve a aplicarse a todo el grupo: ninguna sesión se
+     queda con la respuesta vieja. */
+
+const textoNormal = (t) => String(t ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+
+/* Para comparar (nunca para mostrar ni guardar): fuera de los paréntesis, cada palabra que el motor marcó como escrita de
+   varias formas en el documento (`formas` de la fila, duda `acentos`) pasa a su forma sin acentos. Lo demás, igual. */
+function comparable(t, formas = []) {
+  const marcadas = new Set(lista(formas).map((w) => String(w).toUpperCase()));
+  const texto = textoNormal(t);
+  if (!marcadas.size) return texto;
+  return texto.split(/(\([^)]*\)?)/).map((trozo, i) => (i % 2 === 1 ? trozo
+    : trozo.replace(/[\p{L}·]+/gu, (w) => (marcadas.has(w.toUpperCase()) ? sinAcentos(w).toUpperCase() : w)))).join('');
+}
+
+/** Lo que identifica a una opción en una pregunta: su texto, su asignatura y sus paréntesis (tipo y texto). Con las
+ *  `formas` de la fila, sus variantes de acentos ya marcadas se comparan sin acentos (fuera de los paréntesis). */
+const firmaDeOpcion = (o, formas = []) => JSON.stringify([comparable(o && o.texto, formas), comparable(o && o.asignatura, formas),
+  lista(o && o.parentesis).map((x) => [String(x && x.tipo), textoNormal(x && x.texto)])]);
+
+const nombreDeLaCelda = (f) => lista(f && f.celda && f.celda.opciones).map((o) => o.texto).join(' / ');
+
+/** ¿La fila sigue siendo lo de su celda (nadie la ha corregido a mano)? Solo esas comparten respuesta. */
+export function sigueLaCelda(f) {
+  if (!esObjeto(f) || !esObjeto(f.celda)) return false;
+  const ops = lista(f.celda.opciones);
+  const nombre = textoNormal(f.nombre);
+  if (!Number.isInteger(f.opcion)) return f.opcion == null && nombre === textoNormal(nombreDeLaCelda(f));
+  const o = ops[f.opcion];
+  if (!o) return false;
+  if (nombre === textoNormal(o.texto)) return true;
+  const p = profesorPropuesto(f);
+  return !!(p && p.confirmado);
+}
+
+/** La clave de la pregunta «¿cuál es la tuya?» de una fila con varias opciones; `null` si no la plantea o si la fila se
+ *  ha corregido a mano. Las opciones, sin importar en qué orden venían. */
+export function claveDeOpciones(f) {
+  if (!esObjeto(f) || !esObjeto(f.celda) || !f.celda.alternativas || !sigueLaCelda(f)) return null;
+  const ops = lista(f.celda.opciones);
+  return ops.length > 1 ? `opciones:${JSON.stringify(ops.map((o) => firmaDeOpcion(o, f.formas)).sort())}` : null;
+}
+
+/** La clave de la pregunta «¿X es tu profesor/a?» de una fila; `null` si no hay profesor que proponer. */
+export function claveDeProfesor(f) {
+  const p = profesorPropuesto(f);
+  const o = opcionDeFila(f);
+  if (!p || !o) return null;
+  return `profesor:${JSON.stringify([firmaDeOpcion(o, f.formas), textoNormal(p.texto), comparable(p.nombre, f.formas)])}`;
+}
+
+/* La fila con la opción k elegida (D-I7 b). */
+function conOpcion(f, k) {
+  const ops = lista(f.celda && f.celda.opciones);
+  const dudosos = f.dudosos.filter((m) => !DUDAS_DE_OPCIONES.has(m));
+  return {
+    ...f,
+    opcion: k,
+    nombre: String(ops[k].texto ?? '').trim(),
+    notas: notasDeAlternativas(f.celda, k),
+    persona: '',
+    dudosos,
+    revisada: f.revisada || dudosos.length === 0,
+  };
+}
+
 /**
  * «Es la mía» (D-I7 b): la fila pasa a ser esa opción. Su nombre, el texto de la opción tal cual; las demás, a sus
  * notas (`notasDeAlternativas`), sin convertirlas en actividades. El profesor no se toca aquí: se confirma aparte.
  * Resuelve solo las dudas de las opciones; si quedan otras, la fila sigue por revisar.
+ * C-101 — y lo mismo en todas las filas que plantean la misma pregunta (`claveDeOpciones`): en cada una, su opción con
+ * la misma firma. Cada fila conserva su día, sus horas y sus otras dudas.
  */
 export function elegirOpcion(preparada, id, k) {
+  const filas = lista(preparada && preparada.filas);
+  const base = filas.find((f) => f.id === id);
+  const ops = lista(base && base.celda && base.celda.opciones);
+  if (!base || !Number.isInteger(k) || !ops[k]) return { ...preparada, filas };
+  const clave = claveDeOpciones(base);
+  const firma = firmaDeOpcion(ops[k], base.formas);
   return {
     ...preparada,
-    filas: lista(preparada && preparada.filas).map((f) => {
-      const ops = lista(f.celda && f.celda.opciones);
-      if (f.id !== id || !Number.isInteger(k) || !ops[k]) return f;
-      const dudosos = f.dudosos.filter((m) => !DUDAS_DE_OPCIONES.has(m));
-      return {
-        ...f,
-        opcion: k,
-        nombre: String(ops[k].texto ?? '').trim(),
-        notas: notasDeAlternativas(f.celda, k),
-        persona: '',
-        dudosos,
-        revisada: f.revisada || dudosos.length === 0,
-      };
+    filas: filas.map((f) => {
+      if (f.id === id) return conOpcion(f, k);
+      if (!clave || claveDeOpciones(f) !== clave) return f;
+      const kk = lista(f.celda.opciones).findIndex((o) => firmaDeOpcion(o, f.formas) === firma);
+      return kk >= 0 ? conOpcion(f, kk) : f;
     }),
   };
 }
@@ -938,29 +1026,66 @@ export function profesorPropuesto(f) {
   return null;
 }
 
-/** «Sí, es mi profesor/a»: el paréntesis sale del nombre y va a `persona`. Solo con la confirmación de Josué. */
+/** «Sí, es mi profesor/a»: el paréntesis sale del nombre y va a `persona`. Solo con la confirmación de Josué.
+ *  C-101 — en todas las filas con la misma pregunta (`claveDeProfesor`) que aún no lo tienen confirmado. */
 export function confirmarProfesor(preparada, id) {
+  const filas = lista(preparada && preparada.filas);
+  const base = filas.find((f) => f.id === id);
+  const clave = base ? claveDeProfesor(base) : null;
   return {
     ...preparada,
-    filas: lista(preparada && preparada.filas).map((f) => {
-      if (f.id !== id) return f;
+    filas: filas.map((f) => {
+      if (f.id !== id && (!clave || claveDeProfesor(f) !== clave)) return f;
       const p = profesorPropuesto(f);
       return p && !p.confirmado ? { ...f, nombre: p.nombre, persona: p.texto } : f;
     }),
   };
 }
 
-/** «Quitar»: deja de guardarse el profesor; si el nombre no se ha tocado, vuelve a ser el del documento. */
+/** «Quitar»: deja de guardarse el profesor; si el nombre no se ha tocado, vuelve a ser el del documento.
+ *  C-101 — en todas las filas de la misma pregunta que lo tenían confirmado: ninguna se queda con la respuesta vieja. */
 export function quitarProfesor(preparada, id) {
+  const filas = lista(preparada && preparada.filas);
+  const base = filas.find((f) => f.id === id);
+  const clave = base ? claveDeProfesor(base) : null;
   return {
     ...preparada,
-    filas: lista(preparada && preparada.filas).map((f) => {
-      if (f.id !== id || !f.persona) return f;
+    filas: filas.map((f) => {
+      if ((f.id !== id && (!clave || claveDeProfesor(f) !== clave)) || !f.persona) return f;
       const p = profesorPropuesto(f);
       const o = opcionDeFila(f);
       return { ...f, persona: '', nombre: p && p.confirmado && o ? String(o.texto ?? '').trim() : f.nombre };
     }),
   };
+}
+
+/**
+ * C-101 — las decisiones de las filas, una por grupo: `Map` del id de cada fila → `[{ tipo, clave, resuelta, principal,
+ * ids }]` (`tipo`: 'opciones' | 'profesor'). Abiertas (`resuelta: false`): lo que falta por contestar. Resueltas: lo ya
+ * contestado y que se puede cambiar o quitar, también una sola vez. `principal` es la fila donde se pregunta (o se
+ * cambia): la primera de `filas`, en ese orden; `ids`, todas las del grupo, también ella. Las filas descartadas no
+ * preguntan. Una fila corregida a mano pregunta lo suyo, sola (y lo que ya contestó a mano no se agrupa).
+ */
+export function preguntasCompartidas(filas = []) {
+  const grupos = new Map();
+  const porFila = new Map();
+  for (const f of lista(filas)) {
+    if (!esObjeto(f) || f.descartada || f.estado === 'descartada') continue;
+    const deLaFila = [];
+    const p = profesorPropuesto(f);
+    if (f.celda && f.celda.alternativas && f.opcion == null) deLaFila.push(['opciones', claveDeOpciones(f) || `sola:opciones:${f.id}`, false]);
+    else if (Number.isInteger(f.opcion) && claveDeOpciones(f)) deLaFila.push(['opciones', claveDeOpciones(f), true]);
+    if (p && !p.confirmado) deLaFila.push(['profesor', claveDeProfesor(f) || `sola:profesor:${f.id}`, false]);
+    else if (p && p.confirmado && f.persona && claveDeProfesor(f)) deLaFila.push(['profesor', claveDeProfesor(f), true]);
+    for (const [tipo, clave, resuelta] of deLaFila) {
+      const k = `${resuelta ? 'resuelta' : 'abierta'}|${clave}`;
+      if (!grupos.has(k)) grupos.set(k, { tipo, clave, resuelta, principal: f.id, ids: [] });
+      grupos.get(k).ids.push(f.id);
+      if (!porFila.has(f.id)) porFila.set(f.id, []);
+      porFila.get(f.id).push(grupos.get(k));
+    }
+  }
+  return porFila;
 }
 
 /** «Está bien» (revisada), «No importar» (descartada) o «Volver a incluir». */

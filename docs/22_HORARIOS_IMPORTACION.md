@@ -1464,3 +1464,126 @@ remota al empezar, sin trabajo concurrente. La cuadrícula de §14 y §15 no se 
   clase: el encargo era la exportación.
 - La exportación del día no cambia (en un solo día una optativa sale una o dos veces).
 - Un nombre escrito a mano con la forma exacta de una optativa («A (X) / B (Y)») se trata como optativa.
+
+## 17. Una pregunta por decisión en la revisión de la importación (2026-12-10, sin commit)
+
+Encargo de Josué del 2026-12-10, con un vídeo de la revisión del horario 1HCS: la misma optativa («Es la mía») y el
+mismo profesor («¿«GRACIELA» es tu profesor/a?») se preguntaban en cada sesión de la semana. Sin commit, push, PR,
+merge, despliegue, Vercel, Supabase, SQL ni producción, y sin el parche I-6a. Lecturas tomadas, en `docs/03` C-101.
+
+### 17.0 Entorno
+
+«Entorno 1»: `/home/user/JosStyle`, rama `claude/horarios-fase4-constructor` sobre `e5b4c49` (C-100), árbol limpio y
+local = remota al empezar, sin trabajo concurrente.
+
+### 17.1 Por qué se repetía
+
+- No venía del OCR, de la normalización ni de cómo se crean las actividades: cada celda leída es una fila (una sesión),
+  y al añadirlas al borrador las sesiones de una misma asignatura ya van a UNA actividad con un bloque por sesión.
+- Venía del modelo de decisiones de la revisión: `elegirOpcion`, `confirmarProfesor` y `quitarProfesor` cambiaban UNA
+  fila, y la pantalla pintaba la pregunta en cada fila. Las decisiones de todo el documento (versiones, contexto,
+  descansos, título, tema) ya se preguntaban una vez; las de las filas no tenían ninguna agrupación que reutilizar.
+- Afectaba a esas dos decisiones (optativa y profesor/responsable). «Corregir», «Está bien» y «No importar» son de
+  cada sesión y siguen siéndolo.
+
+### 17.2 Cómo se reconoce que es la misma pregunta
+
+- **Optativa** (`claveDeOpciones`): la celda tiene varias opciones y la fila sigue siendo lo de su celda
+  (`sigueLaCelda`: nadie la ha corregido a mano). La clave es la lista de opciones, cada una con su texto, su asignatura
+  y sus paréntesis (con su tipo: persona, grupo, nota), sin importar el orden en que venían. Solo se normalizan los
+  espacios y la forma Unicode (NFC). Excepción (opción A de Josué, 2026-12-10, §17.7): una palabra fuera de los
+  paréntesis que el propio motor ha marcado como escrita de varias formas en el documento (duda `acentos`) se compara
+  sin acentos. Otra letra, otra palabra o un profesor distinto siguen siendo otra pregunta.
+- **Profesor** (`claveDeProfesor`): la opción de la fila (con la misma firma), el profesor propuesto y el nombre que
+  tendría la actividad. ANGLÉS con GRACIELA y ANGLÉS con ROSER son dos preguntas; la misma GRACIELA en LLATÍ, otra.
+- `preguntasCompartidas(filas)` agrupa por esas claves: por fila, `[{ tipo, clave, resuelta, principal, ids }]`. Las
+  abiertas son lo que falta por contestar; las resueltas, lo ya contestado (para cambiarlo o quitarlo también una vez).
+  `principal` es la primera fila en el orden de la pantalla. Una fila descartada no pregunta. Una fila corregida a mano
+  pregunta lo suyo, sola.
+
+### 17.3 Qué hace la respuesta
+
+- `elegirOpcion(preparada, id, k)`: la fila pasa a ser esa opción (como antes) y, en cada fila con la misma
+  `claveDeOpciones`, se elige la opción con la misma firma (aunque esté en otro lugar de la celda). Cada fila conserva
+  su día, sus horas, su franja, sus notas de versión y sus otras dudas: una sesión con una duda suya (la hora, una
+  franja doble, los acentos) recibe la respuesta y sigue por revisar por lo suyo.
+- `confirmarProfesor` y `quitarProfesor`: lo mismo con `claveDeProfesor`. Cambiar la optativa quita el profesor de la
+  anterior en todas las sesiones (como antes en una), y «Quitar» deja todas como venían: ninguna se queda con la
+  respuesta vieja.
+- Nada junta sesiones: las filas siguen siendo las mismas (mismos ids), y al añadirlas va un bloque por sesión.
+  Deshacer en el borrador quita la importación entera, como antes.
+
+### 17.4 La pantalla
+
+- La pregunta (los botones «Es la mía» o «Sí, guardarlo como profesor/a») sale en la fila principal del grupo, con
+  «Vale para sus N clases: lunes 08:00–09:00, …». Las demás sesiones dicen «Se elige una sola vez para sus N clases: se
+  pregunta en la del lunes 08:00–09:00» (o «Su profesor/a se confirma…»). Contestada, igual: «Es la mía» de otra opción
+  o «Quitar» salen en una sola fila, y las demás dicen dónde se cambia. Un grupo de una sola sesión se ve como antes.
+- Mismas piezas (`Boton`, textos en `COLORS.textMuted`), sin movimiento nuevo.
+
+### 17.5 Pruebas
+
+- `scripts/test-decisiones-importacion.mjs` (nueva, en `verificar.sh`): 65 comprobaciones. Una sesión, cuatro y cinco:
+  una pregunta; tres asignaturas: tres; mismo nombre y otro profesor, otra optativa con el mismo nombre de asignatura,
+  otras opciones, otro acento u otro grupo: preguntas aparte; opciones en otro orden: la misma; contestar una vez vale
+  para todas y no se vuelve a preguntar; cambiar la optativa o quitar el profesor no deja sesiones a medias; la sesión
+  corregida a mano sale del grupo y no se pisa; la que tiene una duda suya sigue por revisar; la descartada no pregunta;
+  importación completa: 19 sesiones, 19 bloques en su día y hora, con 10 respuestas (antes, 27); Deshacer y Rehacer enteros;
+  entradas raras. Mutaciones: sin ordenar las opciones (14 fallos), sin propagar la opción (21), sin propagar
+  confirmar (9) o quitar (3), sin `sigueLaCelda` (5), descartadas que preguntan (2): todas detectadas. En la clave del
+  profesor: quitar el texto del profesor (M2) es equivalente y no se puede detectar, porque ese texto ya va en la firma
+  de la opción (el único paréntesis de tipo persona), comprobado además con 300 celdas variadas (44 850 pares, 0
+  diferencias); cambiar la firma de la opción por la asignatura (M4) NO lo era: juntaba celdas leídas de otra forma
+  (paréntesis en otro orden, uno sin cerrar, sin espacio). El código ya las separaba; ahora 7 comprobaciones lo exigen.
+- `scripts/test-importacion-horario.mjs`: 542. Se da la vuelta a una comprobación de D-I7: elegir la optativa en una
+  sesión añadía 22 bloques (21 listas + esa); ahora 25 (las cuatro sesiones de la misma optativa), cada una en su día
+  y su hora.
+- `test-app-real.mjs`: nueva sección MH19 (390 px, texto pegado con una optativa en 4 sesiones, ANGLÉS con GRACIELA en
+  3 y con ROSER en 1): una fila con «Es la mía» y las otras tres diciendo dónde; una pregunta de profesor para
+  GRACIELA y otra para ROSER; elegir una vez → las cuatro con GREC y sus notas; confirmar GRACIELA una vez → las tres;
+  ROSER sigue con la suya; con 4 respuestas, ninguna pregunta y «Añadir 8 al borrador»; nada escrito; ni un error.
+  Recorrido parcial MH19: 60/60; MH15 (importación) sin cambios: 322/322.
+
+### 17.6 Limitaciones
+
+- R1: sin probar en el iPhone real ni con la foto real (el texto pegado y el motor usan la misma estructura de celdas).
+- Una diferencia de lectura del OCR que no sea un acento marcado por el motor (una letra, una palabra) hace dos
+  preguntas donde Josué vería una: se ha preferido preguntar de más a dar por igual lo que no se sabe si lo es.
+- Las decisiones de cada sesión («Corregir», «Está bien», «No importar», una hora dudosa) siguen siendo de cada sesión.
+
+### 17.7 El horario real 1HCS en la pantalla, y la opción A (variantes de acentos)
+
+- **Reproducción real:** la pantalla de importación (`ImportarHorarioView`) montada en Chromium a 390 px, la foto real
+  subida por su `<input type=file>` y leída con el OCR del navegador (33 sesiones), y cada pregunta contestada con un
+  toque. El arnés y los resultados viven fuera del repositorio, con la foto (`scratchpad/c101ui/`). Nada se escribe, ni
+  una petición fuera de la app (salvo la de las fuentes, bloqueada), ni un error.
+- **Por qué el vídeo repetía:** se grabó con la Preview de `e5b4c49` (C-100), sin C-101. Con ese código, la misma foto
+  da 12 sesiones con «Es la mía» (las 12 «Por revisar» del vídeo) y 33 «Sí, guardarlo como profesor/a».
+- **Lo que quedaba con C-101:** OPT4 (FRANCÉS / INFORMÁTICA / TECNO.INDUSTR / LITERAT.UNIV, cuatro sesiones) salía dos
+  veces: el OCR lee «INFORMÀTICA» el lunes y «INFORMÁTICA» las otras tres, y la clave contaba otro acento como otra
+  pregunta.
+- **Opción A (Josué, 2026-12-10):** las palabras que el motor ya marca como escritas de varias formas en el documento
+  (`formas` de la fila, la misma duda `acentos`, que ahora `prepararImportacion` conserva) se comparan sin acentos al
+  construir las claves, solo fuera de los paréntesis. No se corrige ni normaliza el texto: cada sesión conserva el suyo
+  (el lunes, «INFORMÀTICA (DAVID)» si se elige esa opción) y su único aviso «Revisa el nombre», y sigue por revisar
+  hasta que se mire. La respuesta se aplica a las cuatro, y la del profesor de esa opción también.
+- **Resultado en la pantalla con la foto real:**
+
+  | | `e5b4c49` (vídeo) | C-101 | C-101 + opción A |
+  |---|---|---|---|
+  | Sesiones con «Es la mía» al leer | 12 | 4 | 3 |
+  | Toques para las optativas | 12 | 4 | 3 |
+  | Toques para los profesores | 33 | 11 | 11 |
+  | Sesiones al final | 33 | 33 | 33 |
+
+  OPT4: una pregunta en la sesión del lunes y «se pregunta en la del lunes 08:00–08:55» en las otras tres; cada una con
+  un aviso «Revisa el nombre» antes y después de contestar.
+- **Pruebas** (`test-decisiones-importacion.mjs`, sección 2 bis, 88 en total): OPT4 con sus textos reales (una
+  pregunta; INFORMÁTICA elegida vale para las cuatro y cada una conserva su texto, su aviso y «por revisar»; FRANCÉS,
+  con las notas de cada una; su profesor una vez; «Quitar»); aparte, otra letra («INFORMATIKA»), una de menos, otra
+  asignatura, una palabra de más, un profesor con otro acento (dentro del paréntesis), una fila sin la marca del motor y
+  una con la marca de OTRA palabra. Se da la vuelta a «un acento distinto es otra pregunta» (ahora: la misma, si el
+  motor lo marcó). Mutaciones: sin agrupar acentos (13 fallos), sin exigir la marca (2), propagar sin las formas (8),
+  el profesor sin ellas (4), perder las formas al preparar (13): detectadas. Comparar sin acentos también dentro de
+  los paréntesis no cambia nada (equivalente: la firma guarda además cada paréntesis exacto).
+

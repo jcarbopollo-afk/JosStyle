@@ -22654,6 +22654,106 @@ for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) del
 for (const [k, v] of Object.entries(deAntes_mh18)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 await page.reload({ waitUntil: 'networkidle' });
 
+/* ── Horarios · C-101: en la revisión de una importación, una pregunta por decisión (2026-12-10) ─────────────────────
+   El vídeo de Josué: la misma optativa y el mismo profesor se preguntaban en cada sesión de la semana. Ahora, en un
+   iPhone (390 px): la optativa de cuatro sesiones se elige UNA vez (en una fila; las otras tres lo dicen y no repiten
+   los botones) y vale para las cuatro; el profesor de ANGLÉS con GRACIELA se confirma una vez para sus tres sesiones; el
+   de ANGLÉS con ROSER, que es otra decisión, se pregunta aparte. Cada sesión sigue siendo su fila, con su día y su hora,
+   y nada se escribe. Sufijo `_mh19`. Deja `almacen` como estaba. */
+console.log('\n── Horarios · C-101: una pregunta por decisión al importar ──');
+const deAntes_mh19 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh19 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh19-i', 'Instituto MH19')],
+  actividades: [], bloques: [], excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const GREC_mh19 = 'GREC (KARINA) / ECONOMIA (LOLES)';
+/* Las preguntas que se ven: por fila, sus botones y sus avisos de «se pregunta en…». */
+const preguntas_mh19 = () => page.evaluate(() => [...document.querySelectorAll('[data-importar-fila]')].map((e) => ({
+  nombre: e.querySelector('p').innerText.trim(),
+  elegir: e.querySelectorAll('[data-importar-elegir]').length,
+  si: e.querySelectorAll('[data-importar-profesor="si"]').length,
+  aqui: [...e.querySelectorAll('[data-importar-pregunta]')].map((x) => `${x.getAttribute('data-importar-pregunta')}:${x.getAttribute('data-importar-pregunta-aqui')}:${x.getAttribute('data-importar-pregunta-cuantas')}`),
+  texto: e.innerText,
+})));
+/* Pulsa `sel` en la fila donde se hace la pregunta `tipo` del grupo cuyo nombre cumple `re` (o en la única, si es suya). */
+const responder_mh19 = (re, tipo, sel) => page.evaluate(([r, t, s]) => {
+  const f = [...document.querySelectorAll('[data-importar-fila]')].find((e) => new RegExp(r).test(e.querySelector('p').innerText.trim())
+    && (e.querySelector(`[data-importar-pregunta="${t}"][data-importar-pregunta-aqui="si"]`) || (!e.querySelector(`[data-importar-pregunta="${t}"]`) && e.querySelector(s))));
+  const b = f && f.querySelector(s); if (!b) return false; b.click(); return true;
+}, [re, tipo, sel]);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1200);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(1\)/i)), 'MH19 — Mis horarios');
+const guardado_mh19 = JSON.stringify(almacen.horarioTop);
+const intentos0_mh19 = intentosProtegidos.length;
+ok(await pulsar('Importar un horario'), 'MH19 — «Importar un horario»');
+await esperarTexto(/En qué horario|Importar un horario/);
+if (await page.$('[data-mis-horarios-destino-opcion="mh19-i"]')) await page.click('[data-mis-horarios-destino-opcion="mh19-i"]');
+await esperarTexto(/Pegar una tabla o un texto/);
+ok(await pulsar('Pegar una tabla o un texto'), 'MH19 — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', [
+  'Hora\tLunes\tMartes\tMiércoles\tJueves',
+  `8:00-9:00\t${GREC_mh19}\tANGLÉS (GRACIELA)\t${GREC_mh19}\tANGLÉS (ROSER)`,
+  `9:00-10:00\tANGLÉS (GRACIELA)\t${GREC_mh19}\tANGLÉS (GRACIELA)\t${GREC_mh19}`,
+].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH19 — «Leer el texto»');
+await esperarTexto(/Por revisar|Listas para añadir/);
+await page.waitForTimeout(400);
+{
+  const f = await preguntas_mh19();
+  const grec = f.filter((x) => x.nombre === GREC_mh19);
+  const gra = f.filter((x) => x.nombre === 'ANGLÉS (GRACIELA)');
+  const ros = f.filter((x) => x.nombre === 'ANGLÉS (ROSER)');
+  ok(f.length === 8 && grec.length === 4 && gra.length === 3 && ros.length === 1, `🚨 MH19 — las 8 sesiones, cada una su fila (${JSON.stringify(f.map((x) => x.nombre))})`);
+  ok(grec.filter((x) => x.elegir > 0).length === 1, `🚨 MH19 — la optativa de 4 sesiones: sus botones «Es la mía» salen en UNA fila (${grec.map((x) => x.elegir)})`);
+  ok(grec.every((x) => x.aqui.includes('opciones:si:4') || x.aqui.includes('opciones:no:4')) && grec.filter((x) => x.aqui.includes('opciones:no:4')).length === 3,
+    `MH19 — …las otras tres dicen que se elige una sola vez y dónde (${JSON.stringify(grec.map((x) => x.aqui))})`);
+  ok(grec.filter((x) => x.aqui.includes('opciones:no:4')).every((x) => /Se elige una sola vez para sus 4 clases: se pregunta en la del lunes 08:00–09:00/.test(x.texto)),
+    `MH19 — …con el día y la hora de la fila donde se pregunta (${JSON.stringify(grec.map((x) => x.texto.split('\n').filter((l) => /una sola vez|Vale para/.test(l))))})`);
+  ok(gra.filter((x) => x.si > 0).length === 1 && ros[0] && ros[0].si === 1, `🚨 MH19 — profesor: una pregunta para las 3 de GRACIELA y otra, aparte, para ROSER (${JSON.stringify([gra.map((x) => x.si), ros.map((x) => x.si)])})`);
+}
+ok(await responder_mh19('^GREC \\(KARINA\\) / ', 'opciones', '[data-importar-elegir="0"]'), 'MH19 — «Es la mía» (GREC), una vez');
+await page.waitForTimeout(400);
+{
+  const f = await preguntas_mh19();
+  const grec = f.filter((x) => x.nombre === 'GREC (KARINA)');
+  ok(grec.length === 4 && !f.some((x) => x.nombre === GREC_mh19), `🚨 MH19 — …las cuatro sesiones quedan con GREC (${JSON.stringify(f.map((x) => x.nombre))})`);
+  ok(grec.every((x) => /Notas: Otras opciones en esta franja: ECONOMIA \(LOLES\)/.test(x.texto)), 'MH19 — …cada una con la otra opción en sus notas');
+  ok(grec.filter((x) => x.elegir > 0).length === 1 && grec.filter((x) => x.aqui.includes('opciones:no:4')).every((x) => /Elegida una sola vez para sus 4 clases: se cambia en la del lunes 08:00–09:00/.test(x.texto)),
+    `🚨 MH19 — …no se vuelve a preguntar: cambiarla, si hace falta, también en una sola fila (${JSON.stringify(grec.map((x) => [x.elegir, x.aqui]))})`);
+  ok(grec.filter((x) => x.si > 0).length === 1, `MH19 — …y su profesora (KARINA) se pregunta una vez (${grec.map((x) => x.si)})`);
+}
+ok(await responder_mh19('^ANGLÉS \\(GRACIELA\\)$', 'profesor', '[data-importar-profesor="si"]'), 'MH19 — «Sí, guardarlo como profesor/a» (GRACIELA), una vez');
+await page.waitForTimeout(400);
+{
+  const f = await preguntas_mh19();
+  const ang = f.filter((x) => x.nombre === 'ANGLÉS');
+  ok(ang.length === 3 && ang.every((x) => /Profesor\/a: GRACIELA/.test(x.texto) && x.si === 0), `🚨 MH19 — …las tres de ANGLÉS con GRACIELA, confirmadas (${JSON.stringify(f.map((x) => x.nombre))})`);
+  const quitar = await page.evaluate(() => [...document.querySelectorAll('[data-importar-fila]')].filter((e) => e.querySelector('p').innerText.trim() === 'ANGLÉS').map((e) => e.querySelectorAll('[data-importar-profesor="quitar"]').length));
+  ok(JSON.stringify(quitar.slice().sort()) === '[0,0,1]', `MH19 — …y «Quitar» sale en una sola de las tres (${JSON.stringify(quitar)})`);
+  const ros = f.find((x) => x.nombre === 'ANGLÉS (ROSER)');
+  ok(ros && ros.si === 1 && !/Profesor\/a: ROSER/.test(ros.texto), '🚨 MH19 — …y la de ROSER sigue con su pregunta (otra profesora, otra decisión)');
+}
+ok(await responder_mh19('^GREC \\(KARINA\\)$', 'profesor', '[data-importar-profesor="si"]') && await responder_mh19('^ANGLÉS \\(ROSER\\)$', 'profesor', '[data-importar-profesor="si"]'), 'MH19 — KARINA y ROSER, confirmadas con un toque cada una');
+await page.waitForTimeout(400);
+{
+  const f = await preguntas_mh19();
+  ok(f.length === 8 && f.every((x) => x.si === 0 && !/se pregunta en la del/.test(x.texto)) && f.filter((x) => x.elegir > 0).length === 1,
+    `🚨 MH19 — con 4 respuestas (no 12) no queda ninguna pregunta, y siguen las 8 sesiones (${JSON.stringify(f.map((x) => [x.nombre, x.elegir, x.si, x.aqui]))})`);
+  ok((await botonAnadir_mh15())?.texto === 'Añadir 8 al borrador', `🚨 MH19 — «Añadir 8 al borrador»: ninguna sesión se junta ni se pierde (${JSON.stringify(await botonAnadir_mh15())})`);
+}
+ok(JSON.stringify(almacen.horarioTop) === guardado_mh19 && intentosProtegidos.length === intentos0_mh19, '🚨 MH19 — revisar no ha escrito nada');
+const nuevos_mh19 = errores.slice(erroresAntes_mh19).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh19.length === 0, `MH19 — ni un error en la consola${nuevos_mh19.length ? `: ${nuevos_mh19.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh19);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh19)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
 /* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────
    Diagnóstico de `docs/21` §11 (el vídeo del iPhone): con una cuenta SIN las funciones protegidas, la app ofrecía
    «Editar horario», el primer guardado fallaba y bloqueaba, y al recargar volvía a ofrecerlo. Desde C-1 el escritor

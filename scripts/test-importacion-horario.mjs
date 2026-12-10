@@ -813,11 +813,15 @@ console.log('\n14 · El horario real 1HCS (2026-12-07): dos versiones, celdas va
   const idLun = prep.filas.find((f) => f.dia === 1 && f.inicio === '13:15').id;
   const elegida = elegirOpcion(prep, idLun, 1);
   const inc = incorporarImportacion(e, b, elegida, opc);
-  ok(!inc.error && inc.incorporadas.length === 22, '22 filas al borrador (21 listas + la optativa elegida)', String(inc.incorporadas.length));
+  /* 🔄 C-101 (2026-12-10) — elegir la optativa en una sesión la elige en las cuatro de GREC / ECONOMIA (la misma
+     pregunta): antes entraba solo esa (22 = 21 + 1); ahora entran las cuatro (25 = 21 + 4), cada una su clase. */
+  ok(!inc.error && inc.incorporadas.length === 25, '25 filas al borrador (21 listas + las cuatro sesiones de la optativa elegida una vez)', String(inc.incorporadas.length));
   const est = inc.borrador.estado;
   const nuevos = est.bloques.filter((x) => !b.estado.bloques.some((y) => y.id === x.id));
-  ok(nuevos.length === 22, 'un bloque por fila: nada duplicado', String(nuevos.length));
-  const eco = nuevos.find((x) => est.actividades.find((a) => a.id === x.actividadId)?.nombre === 'ECONOMIA (LOLES)');
+  ok(nuevos.length === 25, 'un bloque por fila: nada duplicado', String(nuevos.length));
+  const ecos = nuevos.filter((x) => est.actividades.find((a) => a.id === x.actividadId)?.nombre === 'ECONOMIA (LOLES)');
+  ok(ecos.length === 4 && new Set(ecos.map((x) => `${x.columnaId}-${x.inicio}`)).size === 4, '…las cuatro sesiones de ECONOMIA, cada una en su día y su hora (ninguna fusionada)', JSON.stringify(ecos.map((x) => [x.columnaId, x.inicio])));
+  const eco = ecos.find((x) => x.inicio === '13:15');
   /* D-I9 (aprobado): la hora de septiembre y junio va a la clase, no a las notas (antes iba a las notas: se da la vuelta). */
   ok(eco && eco.inicio === '13:15' && eco.fin === '14:10' && eco.notas === 'Otras opciones en esta franja: GREC (KARINA)'
     && JSON.stringify(eco.horasTemporada) === '{"sep_jun":{"inicio":"12:15","fin":"13:00"}}', 'la optativa elegida, a su hora de octubre a mayo, con la de septiembre y junio EN LA CLASE y la alternativa en sus notas', eco ? JSON.stringify(eco) : 'sin bloque');
