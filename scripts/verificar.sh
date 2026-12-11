@@ -1973,6 +1973,13 @@ else
   fallo "Falla editar un examen de Estudios"; grep '✗' /tmp/jc_editar_examenes.log
 fi
 
+# 2026-12-09 — Estudios: rediseño de Exámenes (la tarjeta que se abre en su sitio y «Ver más» sin tope).
+if node --import ./scripts/resolver-vite.mjs scripts/test-examenes-tarjeta.mjs >/tmp/jc_examenes_tarjeta.log 2>&1; then
+  ok "Estudios: la tarjeta de examen y «Ver más» — $(grep -c '✓' /tmp/jc_examenes_tarjeta.log) comprobaciones"
+else
+  fallo "Falla la tarjeta de examen de Estudios"; grep '✗' /tmp/jc_examenes_tarjeta.log
+fi
+
 # 2026-10-18 — Mente: Cumpleaños, la cuarta sección.
 if node --import ./scripts/resolver-vite.mjs scripts/test-cumpleanos.mjs >/tmp/jc_cumpleanos.log 2>&1; then
   ok "Mente: Cumpleaños — $(grep -c '✓' /tmp/jc_cumpleanos.log) comprobaciones"

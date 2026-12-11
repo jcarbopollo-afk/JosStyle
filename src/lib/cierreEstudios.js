@@ -10,27 +10,36 @@
 // de aquí **lee** de `fechasAcademicas()` (ES F4), que ya es la única fuente. Esta fase reparte,
 // ordena y enseña; no guarda ni una cifra.
 
-import { todayISO } from './helpers';
+import { todayISO, fechaValida } from './helpers';
 import {
   fechasAcademicas, proximasFechas, pasadas, cuentaAtras, diasHastaLocal,
-  TIPOS_FECHA, tipoDeFecha, condicionES4,
+  TIPOS_FECHA, tipoDeFecha, condicionES4, estadoExamen,
 } from './fechasAcademicas';
 import { condicionES1, condicionES2, appsVisibles } from './estudiosApps';
 import { condicionES3, usaPrograma, programaDeAsignatura } from './asignaturas';
 import { condicionES5 } from './appsAprendizaje';
+import { fechaLarga } from './fechasFitness';
 
 // ── Hoy va primero (apartado 4) ──────────────────────────────────────────────────────────────────
 // *"Si existe un evento para hoy, debe tener prioridad… No esconder un evento importante debajo de
 // eventos futuros."* Así que el Home reparte en dos, no ordena distinto: **son la misma lista**.
 export const MAX_EN_HOME = 5;
 
+/* 🐛 Rediseño de Exámenes (2026-12-09) — aquí había un tope escondido de 50: el examen 51 no salía ni
+   pidiendo más. Ahora la lista entera se calcula y el `limite` solo dice cuántas se ENSEÑAN; el Home
+   pide más de `PASO_VER_MAS` en `PASO_VER_MAS` con «Ver más», y `quedan` dice cuántas faltan. */
+export const PASO_VER_MAS = MAX_EN_HOME;
+
 export function panelDelHome(estudios, hoy = todayISO(), { limite = MAX_EN_HOME } = {}) {
-  const todas = proximasFechas(estudios, hoy, { limite: 50, dias: 3650 });
+  const todas = proximasFechas(estudios, hoy, { limite: Infinity, dias: 3650 });
   const deHoy = todas.filter((f) => f.fecha === hoy);
-  const despues = todas.filter((f) => f.fecha !== hoy).slice(0, limite);
+  const despuesTodas = todas.filter((f) => f.fecha !== hoy);
+  const despues = despuesTodas.slice(0, Math.max(0, limite));
   return {
     hoy: deHoy,
     proximas: despues,
+    // Cuántas de las que vienen no se enseñan todavía: lo que trae «Ver más».
+    quedan: despuesTodas.length - despues.length,
     // ⚠️ *"Ver todos"* solo aparece si hay algo más que ver: un enlace que lleva a la misma lista
     // que ya estás viendo es un botón que no hace nada (regla 8).
     hayMas: todas.length > deHoy.length + despues.length || pasadas(estudios, hoy).length > 0,
@@ -253,3 +262,48 @@ export function condicionES6(estudios, objetivos, hoy = todayISO()) {
     { id: 'deuda', ok: DEUDA_TECNICA.every((d) => d.decide) && FUTURO_RECOMENDADO.every((f) => f.porque), texto: 'La deuda técnica y lo futuro se declaran, no se implementan' },
   ];
 }
+
+// ── La tarjeta de un examen (rediseño de Exámenes, 2026-12-09) ───────────────────────────────────
+// Cerrada dice tres cosas: nombre, fecha y cuántos días faltan (a la derecha). Lo demás aparece al
+// abrirla, en su sitio, sin navegar. Las dos lecturas viven aquí para que el Home, la asignatura, el
+// área y la vista completa digan lo mismo del mismo examen (apartado 19 de la ES F4).
+
+/** Lo de la derecha. Se cuenta en LOCAL contra `hoy` (E3 F41): `diasHasta` de `helpers` salta al año
+ *  siguiente con una fecha pasada, que es para cumpleaños, no para exámenes. */
+export function cuentaDeExamen(fecha, hoy = todayISO()) {
+  const dias = fechaValida(fecha) ? diasHastaLocal(hoy, fecha) : null;
+  if (dias === null) return { dias: null, cifra: null, texto: 'Sin fecha' };
+  if (dias === 0) return { dias, cifra: null, texto: 'Hoy' };
+  if (dias === 1) return { dias, cifra: null, texto: 'Mañana' };
+  if (dias > 1) return { dias, cifra: String(dias), texto: 'días' };
+  return { dias, cifra: null, texto: 'Pasado' };
+}
+
+/** La fecha de la tarjeta: «12 diciembre 2026» (la fecha larga de la F8), o «Sin fecha». */
+export const fechaDeExamen = (fecha) => fechaLarga(fecha) || 'Sin fecha';
+
+/* 🚨 «QUE NO SE PIERDA NI SE OCULTE INFORMACIÓN.» Todo lo que un examen puede guardar está aquí
+   (`tokens.js` y `normalizarExamen`): `tema`, `asignaturaId` —de ahí su asignatura y sus áreas—,
+   `fecha`, `hora`, `estado`, `notaObjetivo`, `notaObtenida`, `notas` y `planRepaso`. El plan de repaso
+   lo pinta `PlanRepaso` (tiene sus casillas) y las notas van en su párrafo; lo demás, en filas. Un
+   campo vacío no tiene fila: un «—» no dice nada (apartado 4). */
+export const CAMPOS_DE_EXAMEN = ['tema', 'asignaturaId', 'fecha', 'hora', 'estado', 'notaObjetivo', 'notaObtenida', 'notas', 'planRepaso'];
+
+const lleno = (v) => (v === null || v === undefined ? '' : String(v).trim());
+
+export function detallesDeExamen(examen, { asignaturas = [], programas = [], conTema = true } = {}) {
+  const e = examen || {};
+  const asig = (asignaturas || []).find((a) => a && a.id === e.asignaturaId) || null;
+  const areas = asig ? (programas || []).filter((p) => p && usaPrograma(asig, p.id)).map((p) => p.nombre).filter(Boolean) : [];
+  const filas = [];
+  if (areas.length) filas.push({ id: 'categoria', etiqueta: areas.length > 1 ? 'Áreas' : 'Área', valor: areas.join(' · ') });
+  if (asig?.nombre) filas.push({ id: 'asignatura', etiqueta: 'Asignatura', valor: asig.nombre });
+  if (conTema && lleno(e.tema)) filas.push({ id: 'tema', etiqueta: 'Tema', valor: lleno(e.tema) });
+  if (lleno(e.fecha)) filas.push({ id: 'fecha', etiqueta: 'Fecha', valor: fechaDeExamen(e.fecha) });
+  if (lleno(e.hora)) filas.push({ id: 'hora', etiqueta: 'Hora', valor: lleno(e.hora) });
+  filas.push({ id: 'estado', etiqueta: 'Estado', valor: estadoExamen(e.estado).nombre });
+  if (lleno(e.notaObjetivo)) filas.push({ id: 'notaObjetivo', etiqueta: 'Nota objetivo', valor: lleno(e.notaObjetivo) });
+  if (lleno(e.notaObtenida)) filas.push({ id: 'notaObtenida', etiqueta: 'Nota obtenida', valor: lleno(e.notaObtenida) });
+  return { filas, notas: lleno(e.notas) || null };
+}
+

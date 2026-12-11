@@ -1,5 +1,38 @@
 # CHANGELOG.md
 
+## [3.168.0] — Estudios: Exámenes v1, el rediseño de Exámenes (la tarjeta que se abre en su sitio y «Ver más» sin tope), integrado en `main` desde `claude/estudios-examenes-redisenio` (2026-12-10)
+
+> Encargo de Josué, sobre `main` (`dcb649e`, v3.162.0), en un clon aparte; probado por Josué en su iPhone con la demo y
+> **integrado en `main` con su autorización expresa** (commit, push, PR y merge; 2026-12-10), independiente de Horarios.
+> **Versión 3.168.0:** de la 3.163 a la 3.167 son de las ramas de Horarios (sin integrar), y no se pisan. Al integrar Horarios
+> en `main`, su entrada y la versión se colocan encima de esta (las dos aportaciones se conservan). Sin SQL ni cambios en Supabase.
+
+### ✨ Qué entra
+- **La tarjeta de examen (`ExamenItem`)** — cerrada dice solo el nombre (su tema; sin tema, «Examen de {asignatura}»), la fecha debajo y los días que faltan a la derecha
+  («Hoy», «Mañana», «N días», «Pasado» o «Sin fecha»). Al tocarla se abre **en su sitio**: crece hacia abajo (`Plegable`) y gana
+  medio rem a cada lado (con `transicion(…, 'medium')`, sin pasar del margen de la pantalla). Dentro: área o áreas, asignatura,
+  tema, fecha, hora, estado (con sus botones), nota objetivo, nota obtenida, notas, plan de repaso, «Editar» y «Borrar examen».
+  Lo vacío no deja fila. Es la misma tarjeta en el Home de Estudios, en «Ver todos», en la asignatura y en el área.
+- **El Home de Estudios (PRÓXIMAMENTE)** — sin el tope escondido de 50: empieza por los cinco próximos y «Ver más» trae los cinco
+  siguientes, en orden de fecha, de todas las áreas y sin repetir, hasta el último; sin nada más, el botón desaparece.
+  Un examen ya **no navega** a Área › Asignaturas › Asignatura › Exámenes: se consulta en el sitio. Las entregas y los eventos
+  siguen con su fila y su navegación.
+- **Lecturas nuevas en `cierreEstudios.js`**: `PASO_VER_MAS`, `cuentaDeExamen`, `fechaDeExamen`, `CAMPOS_DE_EXAMEN`,
+  `detallesDeExamen`; `panelDelHome` devuelve `quedan`.
+- **Ni un dato cambia**: el modelo de `estudios.examenes`, sus ids y sus relaciones con asignaturas y áreas siguen igual.
+
+### 🧪 Pruebas
+- Nueva `scripts/test-examenes-tarjeta.mjs` (43), registrada en `verificar.sh`. `test-editar-examenes` ampliada (59).
+- `test-app-real.mjs`: la comprobación de que pulsar «Examen de Biología» llevaba a sus migas **se ha dado la vuelta** (ahora se
+  abre en su sitio y las migas no cambian); la nota objetivo se busca en la tarjeta abierta; nuevas comprobaciones de tamaño
+  (más alta y más ancha, en escritorio y a 390 px), datos, estado desde la tarjeta y «Ver más» con 55 exámenes de dos áreas (más
+  que el tope escondido de 50), y borrar un examen desde la tarjeta del Home (sale de la pantalla y de la cuenta).
+  Al terminar devuelve `estudios` como estaba (E3 F6): sin eso, sus 54 exámenes futuros llegaban a las secciones de
+  Horario de más abajo y las ponían rojas (GE F2 y Entrega A) en la pasada entera.
+- Comparada con la demo aprobada por Josué en su iPhone (`josstyle-examenes-demo-v3.html`): mismas capturas en iPhone 13 y
+  en escritorio (Estudios, tarjeta abierta y tras «Ver más»), 0,00 % de píxeles distintos. La demo solo cambiaba el entorno
+  (Supabase simulado, tres bibliotecas sustituidas, fuentes dentro del archivo); la aplicación usa los de verdad.
+
 ## Sin versión — Imagen personal: el ciclo posterior a la F65 (Fases A y B, la portada de seis tarjetas) en la rama `claude/imagen-personal-integracion` (2026-11-01)
 
 > Ciclo nuevo abierto por Josué después de la EH F65, que **sigue congelada** (`docs/09` y `cierre.js` sin tocar). La Fase A

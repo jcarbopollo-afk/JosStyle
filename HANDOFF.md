@@ -2,6 +2,13 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-10 — Estudios: Exámenes v1, el rediseño de Exámenes, integrado en `main` como v3.168.0 desde `claude/estudios-examenes-redisenio`, con autorización expresa de Josué; independiente de Horarios, sin SQL):**
+> La tarjeta de examen, cerrada, dice solo nombre, fecha y días que faltan; al tocarla se abre en su sitio (más alta y más ancha)
+> con todos sus datos, su estado, el plan de repaso, «Editar» y «Borrar». El Home de Estudios ya no navega a la asignatura al
+> tocar un examen, no tiene el tope escondido de 50 y trae los siguientes con «Ver más». Detalle: la entrada del `CHANGELOG.md`.
+> Josué lo probó en su iPhone (demo) y autorizó commit, push, PR y merge. Las versiones 3.163–3.167 siguen siendo de Horarios:
+> al integrar Horarios, su versión pasa por encima de la 3.168.0 y su entrada del CHANGELOG va encima de esta.
+>
 > **📅 ACTUALIZACIÓN (2026-11-01 — Imagen personal: el ciclo posterior a la F65, Fases A y B, en la rama `claude/imagen-personal-integracion`, basada en `main` y sin la PR #2; versión 3.161.3, sin subir; sin `main` y sin despliegue a producción):**
 > Josué abrió un ciclo nuevo tras la EH F65 (que **sigue congelada**: `docs/09` y `cierre.js` no se tocan) para reorganizar la
 > navegación. **La portada de Imagen personal son ahora seis tarjetas** —Ropa (abre el Armario y lleva el enlace a 👤 Mi

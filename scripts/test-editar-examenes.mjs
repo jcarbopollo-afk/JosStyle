@@ -111,8 +111,12 @@ ok(/<FormFecha[\s\S]*?tipo="examen"[\s\S]*?inicial=\{\{ id: examen\.id, \.\.\.fo
 ok(/onGuardado=\{\(\) => setEditando\(false\)\}/.test(item) && /onCerrar=\{\(\) => setEditando\(false\)\}/.test(item), 'se cierra al guardar bien o al cancelar');
 ok(/\{onEditar && \(/.test(item), 'sin quien lo escuche, no se pinta (regla 8)');
 const usos = VISTA.match(/<ExamenItem[\s\S]*?\/>/g) || [];
-ok(usos.length === 2, 'las dos pantallas que pintan exámenes (asignatura y área)');
-ok(usos.every((u) => /onEditar=\{accionesFecha\.examen\.editar\}/.test(u)), '🚨 LAS DOS le pasan la edición');
+/* 🔄 Rediseño de Exámenes (2026-12-09): eran DOS (asignatura y área). Ahora el Home y la vista completa
+   pintan cada examen con su tarjeta, a través de UNA tercera puerta (`tarjetaExamen`). */
+ok(usos.length === 3, 'las tres puertas que pintan exámenes (asignatura, área y la tarjeta del Home y de la vista completa)');
+ok(/const tarjetaExamen = \(fila\) =>/.test(VISTA) && (VISTA.match(/pintarExamen=\{tarjetaExamen\}/g) || []).length === 2,
+  'la tercera la usan el Home y la vista completa');
+ok(usos.every((u) => /onEditar=\{accionesFecha\.examen\.editar\}/.test(u)), '🚨 TODAS le pasan la edición');
 ok(usos.every((u) => /onDelete=\{onDeleteExamen\}/.test(u)), 'y borrar sigue igual');
 const form = VISTA.slice(VISTA.indexOf('function FormFecha('), VISTA.indexOf('function DetalleFecha('));
 ok(/const turno = turnos\.nuevo\(\)/.test(form) && /if \(!turno\.vigente\(\)\) return;/.test(form), '🚨 una respuesta vieja no pinta nada (turnos)');
