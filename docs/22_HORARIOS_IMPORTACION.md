@@ -1587,3 +1587,178 @@ local = remota al empezar, sin trabajo concurrente.
   el profesor sin ellas (4), perder las formas al preparar (13): detectadas. Comparar sin acentos también dentro de
   los paréntesis no cambia nada (equivalente: la firma guarda además cada paréntesis exacto).
 
+
+## 18. Asignaturas y profesores agrupados en la revisión de la importación (C-102, 2026-12-10, sin commit)
+
+Encargo de Josué del 2026-12-10 («Rediseño de la importación de horarios — agrupación automática de asignaturas y
+profesores»): que la importación deje de hacer preguntas repetitivas porque reconoce las asignaturas, agrupa sus
+sesiones y sus profesores y solo pregunta lo que no puede resolver con seguridad. Sin commit, push, PR, merge,
+despliegue, Vercel, Supabase, SQL ni producción. Lecturas tomadas, en `docs/03` C-102.
+
+### 18.0 Entorno
+
+«Entorno 1»: `/home/user/JosStyle`, rama `claude/horarios-fase4-constructor` sobre `46a2d8f` (C-101, 3.167.0), árbol
+limpio y local = remota al empezar.
+
+### 18.1 El problema y sus causas (auditoría con el horario real 1HCS, la pantalla real en Chromium a 390 px)
+
+Toques necesarios para dejar las 33 sesiones listas, contando todo:
+
+| | contexto | versiones | optativas | profesor | «Está bien» | total |
+|---|---|---|---|---|---|---|
+| `e5b4c49` (el del vídeo) | 1 | 1 | 12 | 33 | 4 | **51** |
+| `46a2d8f` (C-101) | 1 | 1 | 3 | 11 | 4 | **20** |
+
+Causas, en el código:
+1. **No existía la asignatura en la revisión.** Toda decisión colgaba de las filas (sesiones). C-101 juntó las filas con
+   una celda IDÉNTICA, pero «ANGLÉS (GRACIELA)» y «HISTÒRIA (BORJA)» seguían siendo una pregunta de profesor cada una
+   (11 en el 1HCS): una por asignatura, sin necesidad.
+2. **La duda de los acentos no se volvía a calcular.** El OPT4 trae «INFORMÀTICA» e «INFORMÁTICA»; elegida FRANCÉS, las 4
+   sesiones seguían con «Revisa el nombre» aunque su nombre ya no tenía esa palabra: 4 «Está bien» espurios.
+3. **Un segundo profesor se perdía sin avisar.** `conExtrasDeFila` solo ponía el profesor si la actividad no tenía; dos
+   sesiones de ANGLÉS con GRACIELA y ROSER iban a la misma actividad y ROSER desaparecía.
+4. **Una variante de acentos creaba dos actividades** (`buscarActividad` distingue acentos): INFORMÀTICA ×2 e
+   INFORMÁTICA ×2 → dos asignaturas.
+5. **Ninguna abreviatura se reconocía** («MATEMAT.» y «MATEMÀTIQUES»: dos asignaturas).
+
+### 18.2 El modelo: sesión y asignatura, sin una segunda fuente de verdad
+
+- **Sesión** = cada fila de la importación (lo de siempre: día, horas, franja, texto leído en `celda.original`, notas,
+  sus dudas). No se fusiona ni se borra ninguna.
+- **Asignatura** = el grupo DERIVADO de las sesiones que nombran lo mismo (`asignaturasDeImportacion`). No se guarda:
+  se calcula. Identidad estable dentro de la importación: `asig:<clave>`, la clave de comparación de su nombre SIN el
+  profesor (espacios normalizados, minúsculas, y sin acentos solo en las palabras que el motor marcó como escritas de
+  varias formas, C-101 opción A). En el horario guardado la asignatura ya es la actividad (y Estudios se enlaza por
+  `asignaturaId`): nada nuevo se guarda.
+- **Lo que se decide** vive en las sesiones (`persona`, `personaPropia`, `sinProfesor`, `ortografia`, `nombreRevisado`)
+  y, para la agrupación, en la importación (`separadas`, `nombres`). Todo en memoria (D-I3, C-84).
+- **Texto original y texto de comparación** separados: `comparable`/`claveDeTexto` solo comparan; lo que se ve y se
+  importa es el texto de la sesión, que solo cambia por una decisión de Josué.
+
+### 18.3 Agrupar asignaturas: criterios y confianza
+
+| Señal | Se agrupa | Por qué |
+|---|---|---|
+| Mismo nombre, otras mayúsculas o espacios | sí | no cambia el significado |
+| Variante de acentos que el motor marcó (`formas`) | sí, y se pregunta su ortografía UNA vez | C-101 opción A; no se elige por mayoría |
+| Abreviatura clara: palabra con punto, ≥ 4 letras, que empieza como la de UNA sola asignatura, resto igual | sí, se enseña y se puede «Separar» | MATEMAT. → MATEMÀTIQUES |
+| Abreviatura con dos candidatas, o de menos de 4 letras | no | no se adivina |
+| Otro grupo entre paréntesis («MATES (G1)» / «(G2)») | no | un grupo no es la asignatura, pero no se sabe si es la misma clase |
+| Nombres parecidos («BIOLOGIA» / «BIOLOGIA I») | no | puede ser otra asignatura |
+| Mismo profesor | nunca | el profesor solo es una señal de la tarjeta |
+| Optativa sin elegir | todavía no es ninguna asignatura | se elige antes |
+
+### 18.4 Profesores
+
+- **Una sola confirmación para todo el documento** («Guardar como profesor/a», `guardarProfesores`): en cada asignatura
+  con UN profesor reconocido, sus sesiones lo guardan. D-I8 b se respeta: nada se guarda sin su toque, y no guardarlo
+  no bloquea (la sesión conserva su paréntesis).
+- **El profesor que solo aparece en una sesión** es el de la asignatura (la actividad tiene un `persona`): no se
+  pregunta por sesión.
+- **Contradicción** (DAVID ×3, CARLOS ×1): UNA incidencia por asignatura, con «X en todas» o «Cada clase con el suyo»
+  (`resolverProfesores`). Con «cada», el de la mayoría es el de la asignatura y los demás son excepciones de su sesión.
+- **Excepciones**: van a las notas de ESA clase al importar («Profesor/a: CARLOS»). Antes se perdían (causa 3).
+- **Editar después**: el profesor de la asignatura (`cambiarProfesorDeAsignatura`: todas sus sesiones MENOS las
+  excepciones, y avisa de cuáles conserva), el de una sesión (`cambiarProfesorDeSesion`, en «Corregir»), «Quitar» (la
+  sesión vuelve a su texto con el paréntesis y no se vuelve a proponer).
+
+### 18.5 Optativas y ortografía
+
+Las optativas siguen como en C-101 (una tarjeta por grupo de celdas iguales, «Es la mía», las demás a las notas). La
+duda de los acentos se recalcula (`dudasDeFila`): vale solo mientras la palabra marcada siga en el nombre y su
+ortografía no esté elegida. Si queda, es UNA pregunta por palabra (`ortografiasPendientes`, `elegirOrtografia`), que vale
+para todas sus sesiones (también las de una optativa aún sin elegir) y se reaplica al cambiar de opción. Lo leído se
+conserva en el texto original. «Revisa el nombre» sigue saliendo mientras haga falta.
+
+### 18.6 Preguntas: las que se quitan y las que quedan
+
+| Se quita | Por qué |
+|---|---|
+| Confirmar el profesor por asignatura (11 en el 1HCS) | una confirmación para todo el documento |
+| «Está bien» de la duda de acentos que ya no vale (4) | la duda se recalcula |
+| «Es la mía» y el profesor en cada fila | las decisiones salen arriba, una tarjeta por asunto |
+| Confirmar asignaturas repetidas | se agrupan solas |
+
+| Queda | Por qué |
+|---|---|
+| Qué horario es y qué significa la otra hora | cambian la interpretación de todo |
+| Cada optativa (una por grupo) | solo Josué sabe cuál cursa |
+| La ortografía de una palabra con dos formas (una por palabra) | el OCR no sabe cuál es la buena; no se elige por mayoría |
+| Guardar los profesores (una) | D-I8 b |
+| Profesores contradictorios (una por asignatura) | no se elige por él |
+| Lo dudoso de verdad (hora, día, texto poco seguro, coincidencias) | sin cambios |
+
+### 18.7 La pantalla
+
+Elegir el destino → foto → lectura → **resumen** («33 clases · 11 asignaturas · 9 profesores», y listas / por revisar /
+sin poder añadir) → lo del documento (sin cambios) → **Por decidir** (solo tarjetas de asunto; «Nada por decidir» si no
+queda nada) → **Asignaturas** (cada una con sus clases por día, su profesor, sus excepciones, lo agrupado con
+«Separar», «Ya está en Estudios», «Cambiar nombre», «Cambiar profesor/a», «Quitar profesor/a») → **Clases** (los grupos
+de siempre: lo leído en el documento, su asignatura, su profesor, sus dudas, «Corregir» con el profesor de esa clase,
+«Está bien», «No importar») → «Añadir N al borrador» → el borrador → «Revisar y guardar» (escritor protegido, sin
+cambios).
+
+### 18.8 Resultado con el horario real 1HCS
+
+Misma foto, misma pantalla real, en Chromium a 390 px (programa fuera del repositorio, en el scratchpad de la sesión;
+la foto y la verdad de referencia no entran en el repositorio):
+
+| | contexto | versiones | optativas | ortografía | profesores | contradicciones | «Está bien» | total |
+|---|---|---|---|---|---|---|---|---|
+| `e5b4c49` | 1 | 1 | 12 | – | 33 | – | 4 | **51** |
+| `46a2d8f` (C-101) | 1 | 1 | 3 | – | 11 | – | 4 | **20** |
+| C-102, eligiendo FRANCÉS | 1 | 1 | 3 | 0 | 1 | 0 | 0 | **6** |
+| C-102, eligiendo INFORMÁTICA | 1 | 1 | 3 | 1 | 1 | 0 | 0 | **7** |
+
+- 33 sesiones detectadas, 33 listas, «Añadir 33 al borrador»; al añadir, 33 clases y 11 actividades en el borrador.
+- 11 asignaturas, 9 profesores. Comparadas con la verdad de referencia celda a celda (asignatura, día, horas y
+  profesor): **33 de 33**. Sesiones perdidas, duplicadas o mal agrupadas: 0.
+- Las 12 sesiones de optativa llevan las otras opciones en sus notas, tal como venían.
+- Ni un error en la consola; la única petición fuera es la de las fuentes de la hoja de estilos (el programa de prueba
+  la corta); el OCR, local.
+
+### 18.9 Pruebas
+
+- `scripts/test-asignaturas-importacion.mjs` (nueva, 97, en `verificar.sh`): casos A (asignatura repetida: 1, 4
+  sesiones, 0 preguntas), B (profesor repetido y profesor en una sola sesión: 1 decisión), C (corregir el de la
+  asignatura conserva y avisa la excepción; la excepción va a las notas), D (contradicción: 1 incidencia; «cada» y
+  «X en todas»), E (variantes de acentos, solo mayúsculas, abreviatura y «Separar»), F (optativas, OPT4 real con la duda
+  que desaparece y la ortografía que se conserva al cambiar), G (lo distinto no se junta: mismo profesor, parecidos,
+  grupos, abreviaturas ambiguas o cortas), H (renombrar), I (importación completa: en memoria, un paso, sin pérdidas,
+  sin duplicados, D-I5 sin cambios), antes y después, y casos raros.
+- Mutaciones del motor nuevo (10): dudas sin recalcular, clave sin las formas, abreviatura de 3 letras, guardar con
+  contradicción, sin nota de excepción, pisar excepciones, abreviatura ambigua, agrupar por profesor, sin profesor de la
+  asignatura, ortografía no reaplicada: **todas detectadas**.
+- Regresión: C-101 (`test-decisiones-importacion`, 88/88, sin cambios) y D-I1…D-I11 (`test-importacion-horario`,
+  542/542, sin cambios).
+- Recorrido en Chromium (`test-app-real`, MH19 dado la vuelta): ninguna fila pregunta por su cuenta; «Por decidir (2)»
+  (la optativa y la incidencia de ANGLÉS); 3 toques para dejarlo todo (12 antes de C-101, 4 con C-101); «Añadir 8»;
+  cambiar el profesor de la asignatura conserva y avisa la excepción; renombrar; nada escrito; ni un error.
+- MH15 (foto catalana y documento) dado la vuelta: «Es la mía» en la tarjeta de la optativa, el profesor propuesto en
+  «Por decidir» y guardado con «Guardar como profesor/a», «Quitar» y volver a ponerlo desde la tarjeta de la asignatura,
+  y «Responsable reconocido» en un trabajo (333/333 en la pasada parcial).
+
+### 18.10 Limitaciones
+
+- La agrupación es por texto: dos asignaturas distintas con el MISMO nombre en el documento serían una (no hay otra
+  señal fiable); se separan corrigiendo el nombre de una sesión.
+- Grupos entre paréntesis («(G1)»): no se agrupan; el nombre de la actividad conserva el grupo.
+- Abreviaturas: solo las de una palabra con punto; «TECNO.INDUSTR» (dos palabras pegadas) no se reconoce.
+- Una asignatura con varios profesores guarda uno en la actividad (el modelo tiene un `persona`); los demás, en las
+  notas de su clase.
+- Cambiar la relación sesión↔asignatura es «Corregir» el nombre de la sesión (o «Separar» una abreviatura): no hay
+  arrastrar una sesión a otra asignatura.
+- Sin probar en el iPhone ni en una Preview; el aspecto se ha comprobado en Chromium a 390 px.
+
+### 18.11 Compatibilidad
+
+Nada cambia en el modelo guardado (`VERSION_HORARIO` en 1, sin campos nuevos en actividades ni bloques): los campos
+nuevos son de la importación en memoria. La exportación y la vista del horario no se tocan. Las funciones de C-101
+(`confirmarProfesor`, `quitarProfesor`, `preguntasCompartidas`…) siguen y sus pruebas, intactas.
+
+### 18.12 Estudios (pendiente, no implementado)
+
+Cada asignatura tiene una identidad propia (`asig:<clave>`) separada de sus sesiones, y la tarjeta dice si ya existe en
+Estudios con ese nombre (`enEstudios`, `buscarAsignaturaDelCatalogo`): al importar, el editor ya la enlaza por
+`asignaturaId` y no la duplica. Queda para cuando Josué lo pida: enlazar con una asignatura de Estudios de OTRO nombre,
+elegir el enlace desde la tarjeta, y cambiarlo después.

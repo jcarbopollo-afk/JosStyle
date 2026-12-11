@@ -2657,6 +2657,28 @@ acciones y sus permisos (`ACCIONES_DISPONIBLES`, `aplicarAccionDeGestion`), N-1,
 el parche I-6a sin aplicar.
 
 
+### C-102 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: asignaturas y profesores agrupados al importar
+
+**Encargo de Josué (2026-12-10):** que la importación reconozca las asignaturas (el grupo de sesiones que nombran lo
+mismo) y sus profesores, y pregunte solo lo que no puede decidir con seguridad. Detalle en `docs/22` §18.
+
+**Lecturas tomadas (regla 49):**
+- **«La asignatura con identidad estable» contra «sin una segunda fuente de verdad»:** la asignatura de la importación es
+  un grupo DERIVADO de sus sesiones (`asig:<clave>`), no se guarda; en el horario guardado ya es la actividad, y Estudios
+  se enlaza por `asignaturaId`.
+- **«No preguntar por el profesor de cada clase» contra D-I8 b («solo si Josué lo confirma»):** UNA confirmación para
+  todo el documento, que enseña la lista de asignaturas y profesores. No confirmarla no bloquea (la sesión conserva su
+  paréntesis, como antes).
+- **«Agrupar variantes de escritura» contra «no normalizar el texto OCR» (C-101 opción A):** se agrupan las variantes de
+  acentos que el motor marca, pero su ortografía se pregunta UNA vez por palabra; nada se elige por mayoría.
+- **«Abreviaturas reconocibles» contra «no juntar lo distinto»:** solo la palabra con punto, de 4 letras o más, que
+  completa UNA sola asignatura; se enseña y se puede separar.
+- **«Varios profesores por asignatura» contra un solo `persona` en la actividad:** el de la mayoría va a la actividad y
+  cada excepción, a las notas de su clase (antes se perdía).
+
+**Lo que no cambia:** D-I1…D-I11, C-101, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, el escritor protegido y el parche
+I-6a sin aplicar.
+
 ### C-101 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: una pregunta por decisión al revisar una importación
 
 **Encargo de Josué (2026-12-10, con vídeo):** en la revisión de una importación, una decisión que plantean varias

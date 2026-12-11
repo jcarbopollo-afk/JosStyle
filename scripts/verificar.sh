@@ -2303,6 +2303,16 @@ else
   fallo "Falla la pregunta compartida de la importación (C-101)"; grep '✗' /tmp/jc_decisiones_importacion.log
 fi
 
+# Horarios · asignaturas y profesores agrupados en la importación (C-102, `docs/22` §18): cada asignatura reúne sus
+# sesiones (sin fusionarlas ni perder ninguna), su profesor se guarda con UNA confirmación, una contradicción es una sola
+# incidencia, las variantes de acentos marcadas y las abreviaturas claras se agrupan, lo distinto no se junta, y solo se
+# pregunta lo que el motor no puede decidir. Casos A–I del encargo.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asignaturas-importacion.mjs >/tmp/jc_asignaturas_importacion.log 2>&1; then
+  ok "Asignaturas y profesores agrupados en la importación (C-102) — $(grep -c '✓' /tmp/jc_asignaturas_importacion.log) comprobaciones"
+else
+  fallo "Falla la agrupación de asignaturas y profesores de la importación (C-102)"; grep '✗' /tmp/jc_asignaturas_importacion.log
+fi
+
 # Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
 # de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
 if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then

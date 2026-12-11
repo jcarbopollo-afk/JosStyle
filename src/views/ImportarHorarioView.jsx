@@ -29,7 +29,9 @@ import { DIAS_SEMANA } from '../lib/horario';
 import { textoDias } from '../lib/temporadasHorario';
 import {
   TEXTOS_IMPORTACION, tablaDeTexto, interpretarCeldas, cajasATabla, prepararImportacion, corregirFila, marcarFila,
-  revisarImportacion, incorporarImportacion, elegirOpcion, profesorPropuesto, confirmarProfesor, quitarProfesor, preguntasCompartidas,
+  revisarImportacion, incorporarImportacion, elegirOpcion, profesorPropuesto, preguntasCompartidas,
+  asignaturasDeImportacion, opcionesDeAsignaturas, ortografiasPendientes, dudasDeFila, guardarProfesores, resolverProfesores,
+  cambiarProfesorDeAsignatura, cambiarProfesorDeSesion, elegirOrtografia, separarAsignatura, renombrarAsignatura,
   CONTEXTOS_HORARIO, contextoHorario, VERSIONES_HORARIAS, confirmarContexto, decidirVersiones, descansosDeImportacion,
   elegirDescanso, nombrarHorario, destinoEsNuevo, elegirTemaDeImportacion,
 } from '../lib/importacionHorario';
@@ -49,19 +51,6 @@ const nombreDia = (d) => (DIAS_SEMANA.find((x) => x.dia === d) || {}).label || '
 const textoFila = (f) => `${f.nombre || 'Sin nombre'} · ${f.dia ? nombreDia(f.dia).toLowerCase() : 'sin día'}${f.inicio && f.fin ? ` · ${f.inicio}–${f.fin}` : ''}`;
 /* C-101 — cuándo es una sesión, para decir a qué clases vale una respuesta («lunes 08:00–08:55»). */
 const cuandoFila = (f) => (f ? `${f.dia ? nombreDia(f.dia).toLowerCase() : 'sin día'}${f.inicio && f.fin ? ` ${f.inicio}–${f.fin}` : ''}` : '');
-
-/* C-101 — la línea que acompaña a una pregunta compartida: dónde se contesta (si no es aquí) o a qué clases vale. */
-function NotaCompartida({ grupo, fila, porId, que }) {
-  if (!grupo || grupo.ids.length < 2) return null;
-  const aqui = grupo.principal === fila.id;
-  const texto = aqui
-    ? `Vale para sus ${grupo.ids.length} clases: ${grupo.ids.map((id) => cuandoFila(porId.get(id))).join(', ')}.`
-    : `${que} una sola vez para sus ${grupo.ids.length} clases: se ${grupo.resuelta ? 'cambia' : 'pregunta'} en la del ${cuandoFila(porId.get(grupo.principal))}.`;
-  return (
-    <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-pregunta={grupo.tipo}
-      data-importar-pregunta-aqui={aqui ? 'si' : 'no'} data-importar-pregunta-cuantas={grupo.ids.length}>{texto}</p>
-  );
-}
 
 /* Las filas leídas de una o varias páginas o del texto pegado → `{ filas, error }`. */
 export function filasDeLectura({ texto = null, paginas = null } = {}) {
@@ -99,19 +88,175 @@ function Boton({ children, onClick, tono, disabled, ...resto }) {
   );
 }
 
+const enLaSemana = (porId) => (x, y) => { const a = porId.get(x) || {}; const b = porId.get(y) || {}; return (a.dia || 9) - (b.dia || 9) || String(a.inicio || '').localeCompare(String(b.inicio || '')); };
+const listaDeClases = (ids, porId) => [...ids].sort(enLaSemana(porId)).map((id) => cuandoFila(porId.get(id))).join(', ');
+const enClases = (n) => `${n} ${n === 1 ? 'clase' : 'clases'}`;
+const mayus = (t) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+
+function Tarjeta({ children, tono, ...resto }) {
+  return (
+    <div className="rounded-xl px-3 py-2" {...resto}
+      style={{ background: COLORS.surface, border: `1px solid ${hexToRgba(tono || COLORS.border, tono ? 0.45 : 1)}` }}>
+      {children}
+    </div>
+  );
+}
+
+/* C-102 — una optativa: una tarjeta para todas sus clases (C-101), con «Es la mía» en cada opción. */
+function TarjetaOptativa({ grupo, porId, onElegir }) {
+  const f = porId.get(grupo.principal);
+  if (!f || !f.celda) return null;
+  return (
+    <Tarjeta tono={grupo.resuelta ? null : COLORS.warning} data-importar-optativa={grupo.resuelta ? 'elegida' : 'pregunta'} data-importar-pregunta="opciones"
+      data-importar-pregunta-cuantas={grupo.ids.length}>
+      <p className="text-xs" style={{ color: COLORS.text }}>
+        {grupo.resuelta ? 'Puedes cambiarla:' : `En esta franja hay ${f.celda.opciones.length} opciones (optativas o grupos). ¿Cuál es la tuya? Las demás no se importan como actividades: se guardan en sus notas.`}
+      </p>
+      {f.celda.opciones.map((o, k) => (
+        <div key={k} className="flex flex-wrap items-center gap-2 mt-1" data-importar-opcion={k}>
+          <span className="text-xs" style={{ color: COLORS.text }}>
+            {o.asignatura || o.texto}
+            {o.parentesis.map((x) => ` · ${TEXTOS_PARENTESIS[x.tipo]}: ${x.texto}`).join('')}
+          </span>
+          {f.opcion === k ? (
+            <span className="text-xs font-semibold flex items-center gap-1" style={{ color: COLORS.positive }} data-importar-elegida={k}>
+              <Check size={12} aria-hidden="true" /> La tuya
+            </span>
+          ) : (
+            <Boton onClick={() => onElegir(f.id, k)} data-importar-elegir={k}>Es la mía</Boton>
+          )}
+        </div>
+      ))}
+      <p className="text-xs mt-1" style={{ color: COLORS.textMuted }}>{`Vale para ${grupo.ids.length === 1 ? 'su clase' : `sus ${grupo.ids.length} clases`}: ${listaDeClases(grupo.ids, porId)}.`}</p>
+    </Tarjeta>
+  );
+}
+
+/* C-102 — lo que de verdad queda por decidir: una tarjeta por asunto, nunca una por clase. */
+function PorDecidir({ filas, porId, asigs, persona, onElegir, onOrtografia, onGuardarProfesores, onResolver }) {
+  const grupos = new Map();
+  for (const gs of preguntasCompartidas(filas).values()) for (const g of gs) if (g.tipo === 'opciones') grupos.set(`${g.resuelta}|${g.clave}`, g);
+  const abiertas = [...grupos.values()].filter((g) => !g.resuelta);
+  const elegidas = [...grupos.values()].filter((g) => g.resuelta);
+  const ortos = ortografiasPendientes(filas);
+  const profes = asigs.filter((a) => a.profesores.length === 1 && a.pendientes.length);
+  const contra = asigs.filter((a) => a.contradiccion);
+  const total = abiertas.length + ortos.length + (profes.length ? 1 : 0) + contra.length;
+  return (
+    <div className="space-y-2" data-importar-decidir={total}>
+      <p className="text-sm font-semibold px-1" style={{ color: COLORS.text }}>{total ? `Por decidir (${total})` : 'Nada por decidir'}</p>
+      {!total && <p className="text-xs px-1" style={{ color: COLORS.textMuted }}>Las asignaturas y sus clases se han reconocido sin dudas que tengas que contestar.</p>}
+      {abiertas.map((g) => <TarjetaOptativa key={g.clave} grupo={g} porId={porId} onElegir={onElegir} />)}
+      {ortos.map((o) => (
+        <Tarjeta key={o.clave} tono={COLORS.warning} data-importar-ortografia-pregunta={o.clave}>
+          <p className="text-xs" style={{ color: COLORS.text }}>
+            {`Esta palabra aparece escrita de ${o.formas.length} formas en el documento. ¿Cuál es la buena? Vale para ${enClases(o.sesiones.length)}; lo leído se conserva.`}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-1">
+            {o.formas.map((w) => <Boton key={w} onClick={() => onOrtografia(o.clave, w)} data-importar-ortografia={w}>{w}</Boton>)}
+          </div>
+        </Tarjeta>
+      ))}
+      {profes.length > 0 && (
+        <Tarjeta tono={COLORS.warning} data-importar-profesores-pregunta={profes.length}>
+          <p className="text-xs" style={{ color: COLORS.text }}>{`Se ha reconocido el ${persona} de ${profes.length === 1 ? 'esta asignatura' : `estas ${profes.length} asignaturas`} (el paréntesis del documento):`}</p>
+          <ul className="mt-1">
+            {profes.map((a) => (
+              <li key={a.id} className="text-xs" style={{ color: COLORS.text }} data-importar-profesor-de={a.id}>{`${a.nombre}: ${a.profesor} · ${enClases(a.sesiones.length)}`}</li>
+            ))}
+          </ul>
+          <p className="text-xs mt-1" style={{ color: COLORS.textMuted }}>{`Si lo guardas, va aparte, como ${persona}, y la actividad se llama sin el paréntesis. Luego puedes cambiarlo en cada asignatura.`}</p>
+          <div className="mt-1"><Boton onClick={onGuardarProfesores} data-importar-profesores="guardar">{`Guardar como ${persona}`}</Boton></div>
+        </Tarjeta>
+      )}
+      {contra.map((a) => (
+        <Tarjeta key={a.id} tono={COLORS.warning} data-importar-contradiccion={a.id}>
+          <p className="text-xs" style={{ color: COLORS.text }}>{`${a.nombre} trae ${a.profesores.length} ${persona === 'profesor/a' ? 'profesores' : 'personas'} distintos:`}</p>
+          <ul className="mt-1">
+            {a.profesores.map((t) => <li key={t.texto} className="text-xs" style={{ color: COLORS.text }}>{`${t.texto}: ${listaDeClases(t.sesiones, porId)}`}</li>)}
+          </ul>
+          <div className="flex flex-wrap gap-2 mt-1">
+            {a.profesores.map((t) => <Boton key={t.texto} onClick={() => onResolver(a.id, { todas: t.texto })} data-importar-resolver={t.texto}>{`${t.texto} en todas`}</Boton>)}
+            <Boton onClick={() => onResolver(a.id, 'cada')} data-importar-resolver="cada">Cada clase con el suyo</Boton>
+          </div>
+        </Tarjeta>
+      ))}
+      {elegidas.length > 0 && <p className="text-xs font-semibold px-1 pt-1" style={{ color: COLORS.textMuted }}>{elegidas.length === 1 ? 'Optativa elegida' : `Optativas elegidas (${elegidas.length})`}</p>}
+      {elegidas.map((g) => <TarjetaOptativa key={g.clave} grupo={g} porId={porId} onElegir={onElegir} />)}
+    </div>
+  );
+}
+
+/* C-102 — una asignatura: sus clases, su profesor (y las excepciones), su nombre, y lo agrupado. */
+function TarjetaAsignatura({ a, porId, persona, separada, onRenombrar, onProfesor, onSeparar }) {
+  const [editar, setEditar] = useState(null); // null | 'nombre' | 'profesor'
+  const [valor, setValor] = useState('');
+  const [nota, setNota] = useState('');
+  const Persona = mayus(persona);
+  const guardado = a.profesor && a.pendientes.length === 0;
+  const aplicar = () => {
+    if (editar === 'nombre') onRenombrar(a.id, valor);
+    else {
+      const r = onProfesor(a.id, valor);
+      setNota(r && r.length ? `Se mantiene ${r.length === 1 ? 'la clase' : `las ${r.length} clases`} con su propio ${persona}: ${listaDeClases(r, porId)}.` : '');
+    }
+    setEditar(null);
+  };
+  return (
+    <Tarjeta data-importar-asignatura={a.id} data-importar-asignatura-clases={a.sesiones.length}>
+      <p className="text-sm font-semibold" style={{ color: COLORS.text }} data-importar-asignatura-nombre="">{a.nombre}</p>
+      {a.renombrada && <p className="text-xs" style={{ color: COLORS.textMuted }}>{`Leído: «${a.leido}»`}</p>}
+      <p className="text-xs" style={{ color: COLORS.textMuted }}>{`${mayus(enClases(a.sesiones.length))}: ${listaDeClases(a.sesiones, porId)}`}</p>
+      <p className="text-xs mt-0.5" style={{ color: COLORS.text }} data-importar-asignatura-profesor={a.profesor || ''}>
+        {a.profesor ? `${Persona}: ${a.profesor}${guardado ? '' : ' (por guardar)'}` : `Sin ${persona}`}
+      </p>
+      {a.excepciones.length > 0 && (
+        <p className="text-xs" style={{ color: COLORS.textMuted }} data-importar-excepciones={a.excepciones.length}>
+          {`Con otro ${persona}: ${a.excepciones.map((id) => `${cuandoFila(porId.get(id))} (${(porId.get(id) || {}).persona || ''})`).join(', ')}`}
+        </p>
+      )}
+      {a.abreviaturas.map((x) => (
+        <div key={x.id} className="flex flex-wrap items-center gap-2 mt-0.5" data-importar-abreviatura={x.id}>
+          <span className="text-xs" style={{ color: COLORS.textMuted }}>{`Agrupada también: «${x.texto}» (${enClases(x.sesiones.length)}), parece una abreviatura`}</span>
+          <Boton onClick={() => onSeparar(x.id, true)} data-importar-separar={x.id}>Separar</Boton>
+        </div>
+      ))}
+      {separada && <div className="mt-0.5"><Boton onClick={() => onSeparar(a.id, false)} data-importar-agrupar={a.id}>Volver a agrupar</Boton></div>}
+      {a.enEstudios && <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-estudios={a.enEstudios.id}>{`Ya está en Estudios como «${a.enEstudios.nombre}»: se enlaza con ella.`}</p>}
+      {nota && <p role="status" className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-nota-asignatura="">{nota}</p>}
+      {editar ? (
+        <div className="mt-2 rounded-lg p-2" style={{ background: COLORS.surface2 }}>
+          <Field label={editar === 'nombre' ? 'Nombre de la asignatura (todas sus clases)' : `${Persona} de la asignatura (todas sus clases)`}>
+            <TextInput value={valor} onChange={(e) => setValor(e.target.value)} data-importar-campo={`asignatura-${editar}`} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Boton onClick={aplicar} data-importar-asignatura-aplicar="">Aplicar</Boton>
+            <Boton onClick={() => setEditar(null)}>Cancelar</Boton>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2 mt-2">
+          <Boton onClick={() => { setValor(a.nombre); setEditar('nombre'); setNota(''); }} data-importar-asignatura-renombrar="">Cambiar nombre</Boton>
+          <Boton onClick={() => { setValor(a.profesor || ''); setEditar('profesor'); setNota(''); }} data-importar-asignatura-cambiar-profesor="">{`Cambiar ${persona}`}</Boton>
+          {guardado && <Boton onClick={() => { const r = onProfesor(a.id, ''); setNota(r && r.length ? `Se mantiene ${r.length === 1 ? 'la clase' : `las ${r.length} clases`} con su propio ${persona}.` : ''); }} data-importar-asignatura-quitar-profesor="">{`Quitar ${persona}`}</Boton>}
+        </div>
+      )}
+    </Tarjeta>
+  );
+}
+
 /* Una fila de la revisión: lo leído, por qué no está lista (en palabras), y corregirla, darla por buena o no importarla. */
-function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', preguntas = [], onCorregir, onMarcar, onElegir, onProfesor }) {
+function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', asignatura = null, onCorregir, onMarcar, onProfesorDeSesion }) {
   const [editando, setEditando] = useState(false);
-  const [campos, setCampos] = useState({ dia: f.dia || '', inicio: f.inicio, fin: f.fin, nombre: f.nombre });
+  const [campos, setCampos] = useState({ dia: f.dia || '', inicio: f.inicio, fin: f.fin, nombre: f.nombre, persona: f.persona || '' });
   const color = f.estado === 'lista' ? COLORS.positive : f.estado === 'descartada' ? COLORS.textMuted : COLORS.warning;
   const otra = (id) => (porId.get(id) ? textoFila(porId.get(id)) : '');
-  const profesor = f.estado !== 'descartada' ? profesorPropuesto(f) : null;
-  /* C-101 — si la misma pregunta la plantean otras sesiones, se contesta una vez, en la primera: aquí solo se dice. */
-  const pOpciones = preguntas.find((g) => g.tipo === 'opciones') || null;
-  const pProfesor = preguntas.find((g) => g.tipo === 'profesor' && !g.resuelta) || null;
-  const pProfesorHecho = preguntas.find((g) => g.tipo === 'profesor' && g.resuelta) || null;
-  const opcionesEnOtra = !!pOpciones && pOpciones.principal !== f.id;
-  const profesorEnOtra = !!pProfesor && pProfesor.principal !== f.id;
+  const Persona = `${persona.charAt(0).toUpperCase()}${persona.slice(1)}`;
+  /* C-102 — las decisiones son de la asignatura y del documento (arriba, «Por decidir»): aquí solo se dicen. */
+  const sinElegir = !!(f.celda && f.celda.alternativas && f.opcion == null);
+  const propuesto = f.estado !== 'descartada' && !f.persona && !f.sinProfesor ? profesorPropuesto(f) : null;
+  const dudas = dudasDeFila(f).filter((m) => !(sinElegir && ['alternativas', 'varias', 'partida'].includes(m)));
+  const original = f.celda && f.celda.original ? String(f.celda.original).replace(/\s+/g, ' ').trim() : '';
   return (
     <div className="rounded-xl px-3 py-2" data-importar-fila={f.id} data-importar-estado={f.estado} data-importar-motivo={f.motivo || ''}
       style={{ background: COLORS.surface, border: `1px solid ${hexToRgba(color, 0.45)}` }}>
@@ -128,61 +273,31 @@ function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', pregunt
             : `En el documento: ${f.franja.texto.replace(/\s+/g, ' ')}. La hora entre paréntesis no se ha podido leer bien: si hace falta, corrígela con «Corregir».`}
         </p>
       ))}
-      {f.celda && f.celda.opciones && (f.celda.alternativas || f.celda.opciones.some((o) => o.parentesis.length)) && f.estado !== 'descartada' && (
-        <div className="mt-1" data-importar-opciones="">
-          {f.celda.alternativas && (
-            <p className="text-xs" style={{ color: COLORS.textMuted }}>
-              {`En esta franja hay ${f.celda.opciones.length} opciones (optativas o grupos). Elige la tuya: las demás no se importan como actividades; se guardan en sus notas.`}
-            </p>
-          )}
-          {f.celda.opciones.map((o, k) => (
-            <div key={k} className="flex flex-wrap items-center gap-2 mt-1" data-importar-opcion={k}>
-              <span className="text-xs" style={{ color: COLORS.text }}>
-                {o.asignatura || o.texto}
-                {o.parentesis.map((p) => ` · ${TEXTOS_PARENTESIS[p.tipo]}: ${p.texto}`).join('')}
-              </span>
-              {f.celda.alternativas && (f.opcion === k ? (
-                <span className="text-xs font-semibold flex items-center gap-1" style={{ color: COLORS.positive }} data-importar-elegida={k}>
-                  <Check size={12} aria-hidden="true" /> La tuya
-                </span>
-              ) : !opcionesEnOtra && (
-                <Boton onClick={() => onElegir(f.id, k)} data-importar-elegir={k}>Es la mía</Boton>
-              ))}
-            </div>
-          ))}
-          <NotaCompartida grupo={pOpciones} fila={f} porId={porId} que={pOpciones && pOpciones.resuelta ? 'Elegida' : 'Se elige'} />
-        </div>
+      {original && original !== String(f.nombre || '').trim() && (
+        <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-original="">{`Leído en el documento: «${original}»`}</p>
+      )}
+      {sinElegir && f.estado !== 'descartada' && (
+        <p className="text-xs mt-0.5" style={{ color: COLORS.text }} data-importar-sin-elegir="">Optativa: elige la tuya arriba, en «Por decidir».</p>
+      )}
+      {asignatura && f.estado !== 'descartada' && (
+        <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-de-asignatura={asignatura.id}>
+          {`Asignatura: ${asignatura.nombre}${asignatura.sesiones.length > 1 ? ` (${asignatura.sesiones.length} clases)` : ''}`}
+        </p>
       )}
       {f.notas && f.estado !== 'descartada' && (
         <p className="text-xs mt-1" style={{ color: COLORS.textMuted }} data-importar-notas="">{`Notas: ${f.notas}`}</p>
       )}
-      {profesor && !profesor.confirmado && (profesorEnOtra ? (
-        <NotaCompartida grupo={pProfesor} fila={f} porId={porId} que={`Su ${persona} se confirma`} />
-      ) : (
-        <div className="mt-1" data-importar-profesor-propuesta="">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs" style={{ color: COLORS.text }}>
-              {`¿«${profesor.texto}» es tu ${persona}? Si lo confirmas, se guarda aparte, como ${persona}, y la actividad se llama «${profesor.nombre}».`}
-            </span>
-            <Boton onClick={() => onProfesor(f.id, true)} data-importar-profesor="si">{`Sí, guardarlo como ${persona}`}</Boton>
-          </div>
-          <NotaCompartida grupo={pProfesor} fila={f} porId={porId} que={`Su ${persona} se confirma`} />
-        </div>
-      ))}
       {f.persona && f.estado !== 'descartada' && (
-        <div className="mt-1" data-importar-profesor-confirmado="">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs" style={{ color: COLORS.text }}>{`${persona.charAt(0).toUpperCase()}${persona.slice(1)}: ${f.persona}`}</span>
-            {!(pProfesorHecho && pProfesorHecho.principal !== f.id) && (
-              <Boton onClick={() => onProfesor(f.id, false)} data-importar-profesor="quitar">Quitar</Boton>
-            )}
-          </div>
-          <NotaCompartida grupo={pProfesorHecho} fila={f} porId={porId} que="Confirmado" />
-        </div>
+        <p className="text-xs mt-0.5" style={{ color: COLORS.text }} data-importar-profesor-confirmado={f.personaPropia ? 'propio' : 'si'}>
+          {`${Persona}: ${f.persona}${f.personaPropia ? ' (solo esta clase)' : ''}`}
+        </p>
       )}
-      {f.estado !== 'descartada' && f.dudosos.length > 0 && !f.revisada && (
+      {propuesto && !propuesto.confirmado && (
+        <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }} data-importar-profesor-propuesta="">{`${Persona} reconocido: ${propuesto.texto} (se guarda arriba, en «Por decidir»)`}</p>
+      )}
+      {f.estado !== 'descartada' && dudas.length > 0 && !f.revisada && (
         <ul className="mt-1" data-importar-dudosos="">
-          {f.dudosos.map((m) => (
+          {dudas.map((m) => (
             <li key={m} className="text-xs flex items-center gap-1" style={{ color: COLORS.warning }}>
               <AlertTriangle size={12} aria-hidden="true" /> {TEXTOS_IMPORTACION.dudoso[m] || 'Revisa este dato'}
             </li>
@@ -219,17 +334,28 @@ function FilaImportada({ fila: f, porId, accent, persona = 'profesor/a', pregunt
             <Field label="Empieza"><TextInput type="time" value={campos.inicio} onChange={(e) => setCampos({ ...campos, inicio: e.target.value })} data-importar-campo="inicio" /></Field>
             <Field label="Termina"><TextInput type="time" value={campos.fin} onChange={(e) => setCampos({ ...campos, fin: e.target.value })} data-importar-campo="fin" /></Field>
           </div>
+          {/* C-102 — el profesor de ESTA clase: una excepción a su asignatura (vacío, vuelve a seguirla). */}
+          <Field label={`${Persona} de esta clase`}>
+            <TextInput value={campos.persona} onChange={(e) => setCampos({ ...campos, persona: e.target.value })} placeholder={asignatura && asignatura.profesor ? asignatura.profesor : ''} data-importar-campo="persona" />
+          </Field>
           <div className="flex flex-wrap gap-2">
-            <Boton onClick={() => { onCorregir(f.id, { ...campos, dia: campos.dia ? Number(campos.dia) : null }); setEditando(false); }} data-importar-aplicar="">Aplicar</Boton>
+            <Boton onClick={() => {
+              const { persona: p, ...resto } = campos;
+              const cambia = ['dia', 'inicio', 'fin', 'nombre'].some((k) => String(resto[k] ?? '') !== String(f[k] ?? ''));
+              if (cambia) onCorregir(f.id, { ...resto, dia: resto.dia ? Number(resto.dia) : null });
+              if (String(p).trim() !== String(f.persona || '').trim()) onProfesorDeSesion(f.id, p);
+              if (!cambia && String(p).trim() === String(f.persona || '').trim()) onCorregir(f.id, { ...resto, dia: resto.dia ? Number(resto.dia) : null });
+              setEditando(false);
+            }} data-importar-aplicar="">Aplicar</Boton>
             <Boton onClick={() => setEditando(false)}>Cancelar</Boton>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2 mt-2">
           {f.estado !== 'descartada' && (
-            <Boton onClick={() => { setCampos({ dia: f.dia || '', inicio: f.inicio, fin: f.fin, nombre: f.nombre }); setEditando(true); }} data-importar-corregir="">Corregir</Boton>
+            <Boton onClick={() => { setCampos({ dia: f.dia || '', inicio: f.inicio, fin: f.fin, nombre: f.nombre, persona: f.persona || '' }); setEditando(true); }} data-importar-corregir="">Corregir</Boton>
           )}
-          {f.estado !== 'descartada' && f.dudosos.length > 0 && !f.revisada && (
+          {f.estado !== 'descartada' && dudas.length > 0 && !f.revisada && (
             <Boton onClick={() => onMarcar(f.id, { revisada: true })} data-importar-bien="">Está bien</Boton>
           )}
           {f.estado === 'descartada' ? (
@@ -476,8 +602,15 @@ export default function ImportarHorarioView({
 
   if (paso === 'revision' && revision) {
     const c = revision.cuenta;
-    /* C-101 — una pregunta por decisión: el grupo de cada fila, en el orden en que se ven (la primera pregunta). */
-    const preguntas = preguntasCompartidas(GRUPOS.flatMap((g) => revision.filas.filter(g.es)));
+    /* C-102 — las asignaturas, derivadas de las clases (en el orden en que se ven), y la persona de este contexto. */
+    const enOrden = GRUPOS.flatMap((g) => revision.filas.filter(g.es));
+    const asigs = asignaturasDeImportacion(enOrden, { ...opcionesDeAsignaturas(preparada), asignaturas });
+    const asigDe = new Map(asigs.flatMap((a) => a.sesiones.map((id) => [id, a])));
+    const separadas = new Set(opcionesDeAsignaturas(preparada).separadas);
+    const persona = (contextoHorario(preparada.documento && preparada.documento.contexto) || {}).persona || 'profesor/a';
+    const cambiar = (fn) => { setAviso(''); setPreparada(fn); };
+    const sesiones = c.lista + c.por_revisar + c.rechazada;
+    const profesores = new Set(asigs.flatMap((a) => a.profesores.map((t) => t.texto.toUpperCase()))).size;
     const incorporar = () => {
       const r = incorporarImportacion(leerEstado().estado, borrador, preparada, { hoy, asignaturas });
       if (r.error) { setAviso(r.error); return; }
@@ -491,9 +624,17 @@ export default function ImportarHorarioView({
           <Card><p className="text-sm" style={{ color: COLORS.warning }}>{revision.error}</p></Card>
         ) : (
           <>
-            <p className="text-xs px-1" style={{ color: COLORS.textMuted }} data-importar-cuenta={`${c.lista}/${c.por_revisar}/${c.rechazada}/${c.descartada}`}>
-              {`${c.lista} ${c.lista === 1 ? 'lista' : 'listas'} · ${c.por_revisar} por revisar · ${c.rechazada} sin poder añadir · ${c.descartada} sin importar`}
-            </p>
+            {/* C-102 — el resumen: qué se ha reconocido y qué queda. */}
+            <Card>
+              <div data-importar-resumen="" data-importar-sesiones={sesiones} data-importar-asignaturas-n={asigs.length} data-importar-profesores-n={profesores}>
+                <p className="text-sm font-semibold" style={{ color: COLORS.text }}>
+                  {`${sesiones} ${sesiones === 1 ? 'clase' : 'clases'} · ${asigs.length} ${asigs.length === 1 ? 'asignatura' : 'asignaturas'} · ${profesores} ${persona === 'profesor/a' ? (profesores === 1 ? 'profesor/a' : 'profesores') : persona}`}
+                </p>
+                <p className="text-xs" style={{ color: COLORS.textMuted }} data-importar-cuenta={`${c.lista}/${c.por_revisar}/${c.rechazada}/${c.descartada}`}>
+                  {`${c.lista} ${c.lista === 1 ? 'lista' : 'listas'} · ${c.por_revisar} por revisar · ${c.rechazada} sin poder añadir · ${c.descartada} sin importar`}
+                </p>
+              </div>
+            </Card>
             <DocumentoImportado preparada={preparada} accent={accent} nuevo={destinoEsNuevo(borrador)} destino={destino}
               onDescanso={(id, si) => { setAviso(''); setPreparada((p) => elegirDescanso(p, id, si)); }}
               onNombre={(t) => { setAviso(''); setPreparada((p) => nombrarHorario(p, t)); }}
@@ -501,6 +642,28 @@ export default function ImportarHorarioView({
               onTema={(t) => { setAviso(''); setPreparada((p) => elegirTemaDeImportacion(p, t)); }}
               onContexto={(id) => { setAviso(''); setPreparada((p) => confirmarContexto(p, id)); }}
               onVersiones={(v) => { setAviso(''); setPreparada((p) => decidirVersiones(p, v)); }} />
+            <PorDecidir filas={enOrden} porId={porId} asigs={asigs} persona={persona}
+              onElegir={(id, k) => cambiar((p) => elegirOpcion(p, id, k))}
+              onOrtografia={(clave, w) => cambiar((p) => elegirOrtografia(p, clave, w))}
+              onGuardarProfesores={() => cambiar((p) => guardarProfesores(p))}
+              onResolver={(id, d) => cambiar((p) => resolverProfesores(p, id, d))} />
+            {asigs.length > 0 && (
+              <div className="space-y-2" data-importar-asignaturas={asigs.length}>
+                <p className="text-sm font-semibold px-1" style={{ color: COLORS.text }}>{`Asignaturas (${asigs.length})`}</p>
+                <p className="text-xs px-1" style={{ color: COLORS.textMuted }}>Cada asignatura reúne sus clases. Lo que cambies aquí vale para todas ellas.</p>
+                {asigs.map((a) => (
+                  <TarjetaAsignatura key={a.id} a={a} porId={porId} persona={persona} separada={separadas.has(a.id)}
+                    onRenombrar={(id, t) => cambiar((p) => renombrarAsignatura(p, id, t))}
+                    onSeparar={(id, si) => cambiar((p) => separarAsignatura(p, id, si))}
+                    onProfesor={(id, t) => {
+                      const r = cambiarProfesorDeAsignatura(preparada, id, t);
+                      cambiar(() => r.preparada);
+                      return r.conservadas;
+                    }} />
+                ))}
+              </div>
+            )}
+            <p className="text-sm font-semibold px-1 pt-1" style={{ color: COLORS.text }}>Clases</p>
             {GRUPOS.map((g) => {
               const filas = revision.filas.filter(g.es);
               if (!filas.length) return null;
@@ -509,13 +672,11 @@ export default function ImportarHorarioView({
                   <p className="text-sm font-semibold px-1" style={{ color: COLORS.text }}>{`${g.titulo} (${filas.length})`}</p>
                   {g.ayuda && <p className="text-xs px-1" style={{ color: COLORS.textMuted }}>{g.ayuda}</p>}
                   {filas.map((f) => (
-                    <FilaImportada key={`${f.id}-${f.dia}-${f.inicio}-${f.fin}-${f.nombre}`} fila={f} porId={porId} accent={accent}
-                      persona={(contextoHorario(preparada.documento && preparada.documento.contexto) || {}).persona || 'profesor/a'}
-                      preguntas={preguntas.get(f.id) || []}
-                      onCorregir={(id, campos) => { setAviso(''); setPreparada((p) => corregirFila(p, id, campos)); }}
-                      onMarcar={(id, m) => { setAviso(''); setPreparada((p) => marcarFila(p, id, m)); }}
-                      onElegir={(id, k) => { setAviso(''); setPreparada((p) => elegirOpcion(p, id, k)); }}
-                      onProfesor={(id, si) => { setAviso(''); setPreparada((p) => (si ? confirmarProfesor(p, id) : quitarProfesor(p, id))); }} />
+                    <FilaImportada key={`${f.id}-${f.dia}-${f.inicio}-${f.fin}-${f.nombre}-${f.persona || ''}`} fila={f} porId={porId} accent={accent}
+                      persona={persona} asignatura={asigDe.get(f.id) || null}
+                      onCorregir={(id, campos) => cambiar((p) => corregirFila(p, id, campos))}
+                      onMarcar={(id, m) => cambiar((p) => marcarFila(p, id, m))}
+                      onProfesorDeSesion={(id, t) => cambiar((p) => cambiarProfesorDeSesion(p, id, t))} />
                   ))}
                 </div>
               );

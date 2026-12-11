@@ -22040,10 +22040,12 @@ page.off('request', oirFuera_mh15);
   /* El OCR puede estropear alguna línea de las optativas (depende mucho de la escala, con cualquier idioma: `docs/22`
      §10): lo que se exige es la estructura. Las letras catalanas se comprueban aparte, con la foto siguiente. */
   const lunes = f.find((x) => /MATES/.test(x.nombre));
-  ok(lunes && lunes.estado === 'por_revisar' && /opciones/.test(lunes.texto) && /En el documento: 20:00-20:55 \(20:00-20:45\)/.test(lunes.texto),
+  ok(lunes && lunes.estado === 'por_revisar' && /Optativa: elige la tuya arriba/.test(lunes.texto) && /En el documento: 20:00-20:55 \(20:00-20:45\)/.test(lunes.texto),
     `🚨 MH15 · catalán — el lunes a primera hora: UNA fila con las optativas, por revisar, con la franja doble a la vista (${resumen})`);
   ok(f.filter((x) => /MATES|LLAT|RACINDO/.test(x.nombre)).length === 1, 'MH15 · catalán — …las optativas no se parten en varias actividades (ni la primera se va a otra fila)');
-  ok(lunes && (lunes.texto.match(/profesor\/a, probablemente/g) || []).length >= 2, 'MH15 · catalán — …y de cada una se dice qué parece el paréntesis (profesor/a, probablemente), sin decidirlo');
+  /* C-102 — la optativa se elige en su tarjeta de «Por decidir» (una por grupo de celdas), no en la fila. */
+  const tarjeta = await page.evaluate(() => [...document.querySelectorAll('[data-importar-optativa="pregunta"]')].map((e) => e.innerText).find((t) => /MATES/.test(t)) || '');
+  ok((tarjeta.match(/profesor\/a, probablemente/g) || []).length >= 2, 'MH15 · catalán — …y en su tarjeta se dice qué parece cada paréntesis (profesor/a, probablemente), sin decidirlo');
   const listas = f.filter((x) => x.estado === 'lista').map((x) => x.nombre);
   ok(listas.length >= 3 && listas.every((n) => /LITERAT|Educaci|Matem|Lengua/.test(n)),
     `🚨 MH15 · catalán — listas solo celdas claras de la franja clara: nada de la franja doble, de las optativas ni de los recreos (${JSON.stringify(listas)})`);
@@ -22054,19 +22056,26 @@ page.off('request', oirFuera_mh15);
   ok(f.length >= 12 && f.length <= 13, `MH15 · catalán — una fila por celda con texto (${f.length})`);
   /* D-I7 b (Josué, 2026-12-06): «Es la mía» → la fila es esa optativa; las demás, a sus notas (no son actividades). Elegir
      NO da por buena la franja doble: la fila sigue por revisar hasta mirarla. */
-  ok(await enFila_mh15(lunes ? lunes.nombre : '', '[data-importar-elegir="0"]'), 'MH15 · catalán — «Es la mía» en la primera opción');
+  ok(await page.evaluate(() => { const t = [...document.querySelectorAll('[data-importar-optativa="pregunta"]')].find((e) => /MATES/.test(e.innerText)); const b = t && t.querySelector('[data-importar-elegir="0"]'); if (!b) return false; b.click(); return true; }), 'MH15 · catalán — «Es la mía» en la primera opción (en su tarjeta)');
+  await page.waitForTimeout(300);
   const despues = await filas_mh15();
   const elegida = despues.find((x) => /^MATES CCSS/.test(x.nombre) && !/\//.test(x.nombre));
-  ok(elegida && elegida.nombre === 'MATES CCSS (PAULA)' && /La tuya/.test(elegida.texto) && /Notas: Otras opciones en esta franja: /.test(elegida.texto),
+  ok(elegida && elegida.nombre === 'MATES CCSS (PAULA)' && /Notas: Otras opciones en esta franja: /.test(elegida.texto)
+    && await page.evaluate(() => [...document.querySelectorAll('[data-importar-optativa="elegida"]')].some((e) => /MATES CCSS[^\n]*\n?[^\n]*La tuya/.test(e.innerText))),
     `🚨 MH15 · catalán — …la fila pasa a ser esa opción y las demás van a sus notas (${elegida ? JSON.stringify(elegida.texto) : JSON.stringify(despues.map((x) => x.nombre))})`);
   ok(elegida && elegida.estado === 'por_revisar' && /Revisa la hora/.test(elegida.texto), '🚨 MH15 · catalán — …y sigue por revisar por la franja doble (elegir no la da por buena)');
   /* D-I8 b: el profesor se PROPONE; solo con «Sí» va aparte. */
-  ok(elegida && /¿«PAULA» es tu profesor\/a\?/.test(elegida.texto) && !/Profesor\/a: PAULA/.test(elegida.texto), 'MH15 · catalán — se propone «PAULA» como profesor/a, sin guardarlo');
-  ok(await enFila_mh15('MATES CCSS (PAULA)', '[data-importar-profesor="si"]'), 'MH15 · catalán — «Sí, guardarlo como profesor/a»');
+  ok(elegida && /Profesor\/a reconocido: PAULA/.test(elegida.texto) && !/Profesor\/a: PAULA/.test(elegida.texto)
+    && await page.evaluate(() => /MATES CCSS: PAULA/.test(document.querySelector('[data-importar-profesores-pregunta]')?.innerText || '')), 'MH15 · catalán — se propone «PAULA» como profesor/a (en «Por decidir»), sin guardarlo');
+  ok(await page.evaluate(() => { const b = document.querySelector('[data-importar-profesores="guardar"]'); if (!b) return false; b.click(); return true; }), 'MH15 · catalán — «Guardar como profesor/a» (una vez, para todo el documento)');
+  await page.waitForTimeout(300);
   const conProfe = await fila_mh15('MATES CCSS');
-  ok(conProfe && /Profesor\/a: PAULA/.test(conProfe.texto) && !/es tu profesor/.test(conProfe.texto), `🚨 MH15 · catalán — …la actividad se llama «MATES CCSS» y el profesor va aparte (${JSON.stringify((await filas_mh15()).map((x) => x.nombre))})`);
-  ok(await enFila_mh15('MATES CCSS', '[data-importar-profesor="quitar"]') && !!(await fila_mh15('MATES CCSS (PAULA)')), 'MH15 · catalán — «Quitar» lo deja como venía');
-  ok(await enFila_mh15('MATES CCSS (PAULA)', '[data-importar-profesor="si"]'), 'MH15 · catalán — se vuelve a confirmar');
+  ok(conProfe && /Profesor\/a: PAULA/.test(conProfe.texto) && !/reconocido/.test(conProfe.texto), `🚨 MH15 · catalán — …la actividad se llama «MATES CCSS» y el profesor va aparte (${JSON.stringify((await filas_mh15()).map((x) => x.nombre))})`);
+  const enAsignatura = (sel) => page.evaluate((q) => { const t = [...document.querySelectorAll('[data-importar-asignatura]')].find((e) => e.querySelector('[data-importar-asignatura-nombre]').innerText.trim() === 'MATES CCSS'); const b = t && t.querySelector(q); if (!b) return false; b.click(); return true; }, sel);
+  ok(await enAsignatura('[data-importar-asignatura-quitar-profesor]') && (await page.waitForTimeout(300), !!(await fila_mh15('MATES CCSS (PAULA)'))), 'MH15 · catalán — «Quitar profesor/a» (en la asignatura) lo deja como venía');
+  ok(await enAsignatura('[data-importar-asignatura-cambiar-profesor]'), 'MH15 · catalán — se vuelve a poner desde la asignatura');
+  await page.fill('[data-importar-asignatura] [data-importar-campo="asignatura-profesor"]', 'PAULA');
+  ok(await enAsignatura('[data-importar-asignatura-aplicar]') && (await page.waitForTimeout(300), /Profesor\/a: PAULA/.test((await fila_mh15('MATES CCSS'))?.texto || '')), 'MH15 · catalán — …PAULA otra vez');
   ok(await enFila_mh15('MATES CCSS', '[data-importar-bien]') && (await fila_mh15('MATES CCSS'))?.estado === 'lista', 'MH15 · catalán — mirada la franja («Está bien»), queda lista');
 }
 ok(fuera_mh15.length === 0, '🚨 MH15 · catalán — leída sin ninguna petición fuera de la app');
@@ -22162,9 +22171,9 @@ ok(await pulsarDoc_mh15('[data-importar-version="sep_jun"]'), 'MH15 · documento
   ok(angles && angles.estado === 'lista' && /Septiembre y junio: 04:00–04:45/.test(angles.texto) && !/Revisa la hora/.test(angles.texto), `🚨 MH15 · documento — cada fila conserva su otra hora y queda lista, sin elegir fila a fila (${angles && JSON.stringify(angles.texto)})`);
   ok(f.filter((x) => x.estado === 'lista').length === 7 && (f.find((x) => /GREC/.test(x.nombre)) || {}).estado === 'por_revisar', `MH15 · documento — 7 listas; la de optativas sigue por revisar (${JSON.stringify(f.map((x) => [x.nombre, x.estado]))})`);
   ok(f.length === 8, 'MH15 · documento — ninguna clase duplicada');
-  ok(/Sí, guardarlo como profesor\/a/.test(angles ? angles.texto : ''), 'MH15 · documento — en un colegio, el paréntesis es el profesor/a');
+  ok(/Profesor\/a reconocido: GRACIELA/.test(angles ? angles.texto : '') && await page.evaluate(() => /Guardar como profesor\/a/.test(document.querySelector('[data-importar-profesores-pregunta]')?.innerText || '')), 'MH15 · documento — en un colegio, el paréntesis es el profesor/a');
   const filo = f.find((x) => /FILOSOFIA/.test(x.nombre));
-  ok(filo && /¿«JOSE T» es tu profesor\/a\?/.test(filo.texto), 'MH15 · documento — «JOSE T» se propone como profesor/a (sin guardarlo)');
+  ok(filo && /Profesor\/a reconocido: JOSE T/.test(filo.texto) && !/Profesor\/a: JOSE T/.test(filo.texto), 'MH15 · documento — «JOSE T» se propone como profesor/a (sin guardarlo)');
 }
 ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="trabajo"]'), 'MH15 · documento — se cambia a «Trabajo»');
 {
@@ -22172,7 +22181,7 @@ ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="trabajo"]'), 'MH15 · d
   const f = await filas_mh15();
   ok(d && d.versiones === 'pregunta' && !/septiembre y junio/i.test(d.texto.split('¿Qué significa?')[1] || ''), 'MH15 · documento — en un trabajo no se ofrece «septiembre y junio» y la decisión se vuelve a preguntar');
   ok(d && d.descansos.every((x) => x[1] === 'revisar'), 'MH15 · documento — …y no se aplican las reglas del colegio a los huecos');
-  ok(/es tu responsable\?/.test((f.find((x) => x.nombre === 'ANGLÉS (GRACIELA)') || {}).texto || ''), 'MH15 · documento — …y la persona del paréntesis es «responsable»');
+  ok(/Responsable reconocido: GRACIELA/.test((f.find((x) => x.nombre === 'ANGLÉS (GRACIELA)') || {}).texto || ''), 'MH15 · documento — …y la persona del paréntesis es «responsable»');
 }
 ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="colegio"]') && await pulsarDoc_mh15('[data-importar-version="sep_jun"]'), 'MH15 · documento — de vuelta: colegio y septiembre y junio');
 ok(((await filas_mh15()).filter((x) => x.estado === 'lista').length === 7), 'MH15 · documento — otra vez 7 listas');
@@ -22660,7 +22669,7 @@ await page.reload({ waitUntil: 'networkidle' });
    los botones) y vale para las cuatro; el profesor de ANGLÉS con GRACIELA se confirma una vez para sus tres sesiones; el
    de ANGLÉS con ROSER, que es otra decisión, se pregunta aparte. Cada sesión sigue siendo su fila, con su día y su hora,
    y nada se escribe. Sufijo `_mh19`. Deja `almacen` como estaba. */
-console.log('\n── Horarios · C-101: una pregunta por decisión al importar ──');
+console.log('\n── Horarios · C-101 y C-102: una decisión por asunto al importar (asignaturas y profesores agrupados) ──');
 const deAntes_mh19 = { horarioTop: almacen.horarioTop };
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 const erroresAntes_mh19 = errores.length;
@@ -22670,20 +22679,29 @@ almacen.horarioTop = {
   ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
 };
 const GREC_mh19 = 'GREC (KARINA) / ECONOMIA (LOLES)';
-/* Las preguntas que se ven: por fila, sus botones y sus avisos de «se pregunta en…». */
+/* C-102 — las clases (filas) que se ven, y lo que queda por decidir arriba. Ninguna fila pregunta: las decisiones son
+   de la asignatura o del documento, una tarjeta por asunto. */
 const preguntas_mh19 = () => page.evaluate(() => [...document.querySelectorAll('[data-importar-fila]')].map((e) => ({
   nombre: e.querySelector('p').innerText.trim(),
   elegir: e.querySelectorAll('[data-importar-elegir]').length,
-  si: e.querySelectorAll('[data-importar-profesor="si"]').length,
-  aqui: [...e.querySelectorAll('[data-importar-pregunta]')].map((x) => `${x.getAttribute('data-importar-pregunta')}:${x.getAttribute('data-importar-pregunta-aqui')}:${x.getAttribute('data-importar-pregunta-cuantas')}`),
+  si: e.querySelectorAll('[data-importar-profesor], [data-importar-profesores]').length,
+  bien: e.querySelectorAll('[data-importar-bien]').length,
   texto: e.innerText,
 })));
-/* Pulsa `sel` en la fila donde se hace la pregunta `tipo` del grupo cuyo nombre cumple `re` (o en la única, si es suya). */
-const responder_mh19 = (re, tipo, sel) => page.evaluate(([r, t, s]) => {
-  const f = [...document.querySelectorAll('[data-importar-fila]')].find((e) => new RegExp(r).test(e.querySelector('p').innerText.trim())
-    && (e.querySelector(`[data-importar-pregunta="${t}"][data-importar-pregunta-aqui="si"]`) || (!e.querySelector(`[data-importar-pregunta="${t}"]`) && e.querySelector(s))));
-  const b = f && f.querySelector(s); if (!b) return false; b.click(); return true;
-}, [re, tipo, sel]);
+const decidir_mh19 = () => page.evaluate(() => ({
+  total: Number(document.querySelector('[data-importar-decidir]')?.getAttribute('data-importar-decidir')),
+  optativas: [...document.querySelectorAll('[data-importar-optativa="pregunta"]')].map((e) => [Number(e.getAttribute('data-importar-pregunta-cuantas')), e.querySelectorAll('[data-importar-elegir]').length]),
+  profesores: !!document.querySelector('[data-importar-profesores="guardar"]'),
+  contradicciones: [...document.querySelectorAll('[data-importar-contradiccion]')].map((e) => e.getAttribute('data-importar-contradiccion')),
+  asignaturas: [...document.querySelectorAll('[data-importar-asignatura]')].map((e) => ({
+    nombre: e.querySelector('[data-importar-asignatura-nombre]').innerText.trim(), clases: Number(e.getAttribute('data-importar-asignatura-clases')),
+    profesor: e.querySelector('[data-importar-asignatura-profesor]').getAttribute('data-importar-asignatura-profesor'),
+    excepciones: Number(e.querySelector('[data-importar-excepciones]')?.getAttribute('data-importar-excepciones') || 0), texto: e.innerText,
+  })),
+}));
+let toques_mh19 = 0;
+const tocar_mh19 = async (sel) => { const b = await page.$(sel); if (!b) return false; await b.click(); toques_mh19 += 1; await page.waitForTimeout(350); return true; };
+const asignatura_mh19 = (re) => page.evaluate((r) => [...document.querySelectorAll('[data-importar-asignatura]')].find((e) => new RegExp(r).test(e.querySelector('[data-importar-asignatura-nombre]').innerText.trim()))?.getAttribute('data-importar-asignatura'), re);
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(1200);
@@ -22709,42 +22727,61 @@ await page.waitForTimeout(400);
   const gra = f.filter((x) => x.nombre === 'ANGLÉS (GRACIELA)');
   const ros = f.filter((x) => x.nombre === 'ANGLÉS (ROSER)');
   ok(f.length === 8 && grec.length === 4 && gra.length === 3 && ros.length === 1, `🚨 MH19 — las 8 sesiones, cada una su fila (${JSON.stringify(f.map((x) => x.nombre))})`);
-  ok(grec.filter((x) => x.elegir > 0).length === 1, `🚨 MH19 — la optativa de 4 sesiones: sus botones «Es la mía» salen en UNA fila (${grec.map((x) => x.elegir)})`);
-  ok(grec.every((x) => x.aqui.includes('opciones:si:4') || x.aqui.includes('opciones:no:4')) && grec.filter((x) => x.aqui.includes('opciones:no:4')).length === 3,
-    `MH19 — …las otras tres dicen que se elige una sola vez y dónde (${JSON.stringify(grec.map((x) => x.aqui))})`);
-  ok(grec.filter((x) => x.aqui.includes('opciones:no:4')).every((x) => /Se elige una sola vez para sus 4 clases: se pregunta en la del lunes 08:00–09:00/.test(x.texto)),
-    `MH19 — …con el día y la hora de la fila donde se pregunta (${JSON.stringify(grec.map((x) => x.texto.split('\n').filter((l) => /una sola vez|Vale para/.test(l))))})`);
-  ok(gra.filter((x) => x.si > 0).length === 1 && ros[0] && ros[0].si === 1, `🚨 MH19 — profesor: una pregunta para las 3 de GRACIELA y otra, aparte, para ROSER (${JSON.stringify([gra.map((x) => x.si), ros.map((x) => x.si)])})`);
+  ok(f.every((x) => x.elegir === 0 && x.si === 0 && x.bien === 0), `🚨 MH19 — ninguna clase pregunta nada por su cuenta: ni «Es la mía», ni el profesor, ni «Está bien» (${JSON.stringify(f.map((x) => [x.elegir, x.si, x.bien]))})`);
+  ok(grec.every((x) => /Optativa: elige la tuya arriba/.test(x.texto)), 'MH19 — …las de la optativa dicen dónde se elige');
+  const d = await decidir_mh19();
+  ok(d.total === 2 && JSON.stringify(d.optativas) === '[[4,2]]' && !d.profesores && d.contradicciones.length === 1,
+    `🚨 MH19 — «Por decidir (2)»: la optativa de sus 4 clases (una tarjeta) y la incidencia de ANGLÉS (GRACIELA y ROSER) (${JSON.stringify(d)})`);
+  const ang = d.asignaturas.find((x) => x.nombre === 'ANGLÉS');
+  ok(d.asignaturas.length === 1 && ang && ang.clases === 4 && ang.profesor === 'GRACIELA', `🚨 MH19 — ANGLÉS: UNA asignatura con sus 4 clases, de GRACIELA (la de la mayoría) (${JSON.stringify(d.asignaturas.map((x) => [x.nombre, x.clases, x.profesor]))})`);
+  ok(await page.evaluate(() => /8 clases · 1 asignatura · 2 profesores/.test(document.querySelector('[data-importar-resumen]')?.innerText || '')), 'MH19 — el resumen: «8 clases · 1 asignatura · 2 profesores»');
 }
-ok(await responder_mh19('^GREC \\(KARINA\\) / ', 'opciones', '[data-importar-elegir="0"]'), 'MH19 — «Es la mía» (GREC), una vez');
-await page.waitForTimeout(400);
+ok(await tocar_mh19('[data-importar-optativa="pregunta"] [data-importar-elegir="0"]'), 'MH19 — «Es la mía» (GREC), una vez');
 {
   const f = await preguntas_mh19();
   const grec = f.filter((x) => x.nombre === 'GREC (KARINA)');
   ok(grec.length === 4 && !f.some((x) => x.nombre === GREC_mh19), `🚨 MH19 — …las cuatro sesiones quedan con GREC (${JSON.stringify(f.map((x) => x.nombre))})`);
   ok(grec.every((x) => /Notas: Otras opciones en esta franja: ECONOMIA \(LOLES\)/.test(x.texto)), 'MH19 — …cada una con la otra opción en sus notas');
-  ok(grec.filter((x) => x.elegir > 0).length === 1 && grec.filter((x) => x.aqui.includes('opciones:no:4')).every((x) => /Elegida una sola vez para sus 4 clases: se cambia en la del lunes 08:00–09:00/.test(x.texto)),
-    `🚨 MH19 — …no se vuelve a preguntar: cambiarla, si hace falta, también en una sola fila (${JSON.stringify(grec.map((x) => [x.elegir, x.aqui]))})`);
-  ok(grec.filter((x) => x.si > 0).length === 1, `MH19 — …y su profesora (KARINA) se pregunta una vez (${grec.map((x) => x.si)})`);
+  ok(grec.every((x) => /Leído en el documento: «GREC \(KARINA\) \/ ECONOMIA \(LOLES\)»/.test(x.texto)), 'MH19 — …y con lo leído en el documento');
+  const d = await decidir_mh19();
+  ok(d.total === 2 && d.optativas.length === 0 && d.profesores && d.contradicciones.length === 1, `🚨 MH19 — queda: guardar los profesores (KARINA, una vez para sus 4 clases) y ANGLÉS (${JSON.stringify(d)})`);
+  ok(await page.evaluate(() => document.querySelectorAll('[data-importar-optativa="elegida"] [data-importar-elegir]').length === 1), 'MH19 — la optativa elegida se puede cambiar, en una sola tarjeta');
 }
-ok(await responder_mh19('^ANGLÉS \\(GRACIELA\\)$', 'profesor', '[data-importar-profesor="si"]'), 'MH19 — «Sí, guardarlo como profesor/a» (GRACIELA), una vez');
-await page.waitForTimeout(400);
+ok(await tocar_mh19('[data-importar-profesores="guardar"]'), 'MH19 — «Guardar como profesor/a», una vez');
 {
   const f = await preguntas_mh19();
-  const ang = f.filter((x) => x.nombre === 'ANGLÉS');
-  ok(ang.length === 3 && ang.every((x) => /Profesor\/a: GRACIELA/.test(x.texto) && x.si === 0), `🚨 MH19 — …las tres de ANGLÉS con GRACIELA, confirmadas (${JSON.stringify(f.map((x) => x.nombre))})`);
-  const quitar = await page.evaluate(() => [...document.querySelectorAll('[data-importar-fila]')].filter((e) => e.querySelector('p').innerText.trim() === 'ANGLÉS').map((e) => e.querySelectorAll('[data-importar-profesor="quitar"]').length));
-  ok(JSON.stringify(quitar.slice().sort()) === '[0,0,1]', `MH19 — …y «Quitar» sale en una sola de las tres (${JSON.stringify(quitar)})`);
-  const ros = f.find((x) => x.nombre === 'ANGLÉS (ROSER)');
-  ok(ros && ros.si === 1 && !/Profesor\/a: ROSER/.test(ros.texto), '🚨 MH19 — …y la de ROSER sigue con su pregunta (otra profesora, otra decisión)');
+  const grec = f.filter((x) => x.nombre === 'GREC');
+  ok(grec.length === 4 && grec.every((x) => /Profesor\/a: KARINA/.test(x.texto)), `🚨 MH19 — …las 4 de GREC con KARINA guardada (${JSON.stringify(f.map((x) => x.nombre))})`);
+  ok(f.filter((x) => /ANGLÉS/.test(x.nombre)).every((x) => !/Profesor\/a: /.test(x.texto)), 'MH19 — …y ANGLÉS no se ha decidido por él (sigue su incidencia)');
 }
-ok(await responder_mh19('^GREC \\(KARINA\\)$', 'profesor', '[data-importar-profesor="si"]') && await responder_mh19('^ANGLÉS \\(ROSER\\)$', 'profesor', '[data-importar-profesor="si"]'), 'MH19 — KARINA y ROSER, confirmadas con un toque cada una');
-await page.waitForTimeout(400);
+ok(await tocar_mh19('[data-importar-contradiccion] [data-importar-resolver="cada"]'), 'MH19 — ANGLÉS: «Cada clase con el suyo»');
 {
+  const d = await decidir_mh19();
+  const ang = d.asignaturas.find((x) => x.nombre === 'ANGLÉS');
+  ok(d.total === 0 && ang && ang.profesor === 'GRACIELA' && ang.excepciones === 1, `🚨 MH19 — «Nada por decidir»: ANGLÉS de GRACIELA, con la clase de ROSER como excepción (${JSON.stringify(d)})`);
   const f = await preguntas_mh19();
-  ok(f.length === 8 && f.every((x) => x.si === 0 && !/se pregunta en la del/.test(x.texto)) && f.filter((x) => x.elegir > 0).length === 1,
-    `🚨 MH19 — con 4 respuestas (no 12) no queda ninguna pregunta, y siguen las 8 sesiones (${JSON.stringify(f.map((x) => [x.nombre, x.elegir, x.si, x.aqui]))})`);
+  ok(f.length === 8 && f.filter((x) => /ROSER \(solo esta clase\)/.test(x.texto)).length === 1, 'MH19 — la clase de ROSER lo dice («solo esta clase»)');
+  ok(toques_mh19 === 3, `🚨 MH19 — 3 toques en total (antes de C-101: 12; con C-101: 4) (${toques_mh19})`);
   ok((await botonAnadir_mh15())?.texto === 'Añadir 8 al borrador', `🚨 MH19 — «Añadir 8 al borrador»: ninguna sesión se junta ni se pierde (${JSON.stringify(await botonAnadir_mh15())})`);
+}
+/* Editar después: el profesor de la asignatura (la excepción se conserva y se avisa) y su nombre. */
+{
+  const id = await asignatura_mh19('^ANGLÉS$');
+  ok(await tocar_mh19(`[data-importar-asignatura="${id}"] [data-importar-asignatura-cambiar-profesor]`), 'MH19 — ANGLÉS: «Cambiar profesor/a»');
+  await page.fill(`[data-importar-asignatura="${id}"] [data-importar-campo="asignatura-profesor"]`, 'PEP');
+  ok(await tocar_mh19(`[data-importar-asignatura="${id}"] [data-importar-asignatura-aplicar]`), 'MH19 — …PEP, «Aplicar»');
+  const d = await decidir_mh19();
+  const ang = d.asignaturas.find((x) => x.nombre === 'ANGLÉS');
+  ok(ang && ang.profesor === 'PEP' && ang.excepciones === 1 && /Se mantiene la clase con su propio profesor\/a: jueves 08:00–09:00/.test(ang.texto),
+    `🚨 MH19 — …las clases de la asignatura pasan a PEP; la de ROSER se conserva, y se avisa (${JSON.stringify(ang)})`);
+  const gid = await asignatura_mh19('^GREC$');
+  ok(await tocar_mh19(`[data-importar-asignatura="${gid}"] [data-importar-asignatura-renombrar]`), 'MH19 — GREC: «Cambiar nombre»');
+  await page.fill(`[data-importar-asignatura="${gid}"] [data-importar-campo="asignatura-nombre"]`, 'Griego');
+  ok(await tocar_mh19(`[data-importar-asignatura="${gid}"] [data-importar-asignatura-aplicar]`), 'MH19 — …«Griego», «Aplicar»');
+  const d2 = await decidir_mh19();
+  const gr = d2.asignaturas.find((x) => x.nombre === 'Griego');
+  ok(gr && gr.clases === 4 && /Leído: «GREC»/.test(gr.texto), `MH19 — …sus 4 clases se llaman Griego, y dice lo leído (${JSON.stringify(d2.asignaturas.map((x) => [x.nombre, x.clases]))})`);
+  ok((await botonAnadir_mh15())?.texto === 'Añadir 8 al borrador', 'MH19 — …y siguen las 8 listas');
 }
 ok(JSON.stringify(almacen.horarioTop) === guardado_mh19 && intentosProtegidos.length === intentos0_mh19, '🚨 MH19 — revisar no ha escrito nada');
 const nuevos_mh19 = errores.slice(erroresAntes_mh19).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));

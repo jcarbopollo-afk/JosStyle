@@ -19,6 +19,7 @@ import { DIAS_SEMANA, duracionMinutos, normalizarHora, normalizarActividad, norm
 import { conTemporadas, idDeTemporadaDePlantilla, temporadaPrincipal } from './temporadasHorario';
 import { aplicarEnBorrador, anadirActividadEnDias, componerBorrador, asignaturasDelBorrador, semanaDelBorrador, LIMITE_PASOS_BORRADOR } from './borradorHorario';
 import { comprobarCambio } from './activarHorario';
+import { buscarAsignaturaDelCatalogo } from './horarioEditor';
 import { fechaValida as diaQueExiste } from './helpers';
 
 const esObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -716,21 +717,28 @@ function actividadesDelDestino(borrador, asignaturas) {
      profesor es de la actividad en todos sus días y horarios, y cambiarlo es cosa de la hoja de la actividad. */
 function conExtrasDeFila(r, fila) {
   if (!r || r.error || !esObjeto(r.estado) || !esObjeto(fila)) return r;
-  const persona = String(fila.persona ?? '').trim();
+  const propia = String(fila.persona ?? '').trim();
+  /* C-102 — el profesor de la ASIGNATURA (el de la mayoría de sus clases) es el de la actividad; el de una clase que
+     tiene otro (una excepción que Josué ha mantenido) va a las notas de ESA clase: nunca se pierde ni pisa a nadie. */
+  const persona = String(fila.personaAsignatura ?? '').trim() || propia;
   /* D-I9 — con la temporada guardada en el horario, la otra hora va a la clase (`horasTemporada`) y no a las notas. */
   const horasTemporada = esObjeto(fila.horasTemporada) ? fila.horasTemporada : null;
-  const notas = [horasTemporada ? '' : fila.notasVersion, fila.notas].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n');
-  if (!persona && !notas && !horasTemporada) return r;
   const ids = new Set(lista(r.bloques).map((b) => b.id));
   const actividadIds = new Set(lista(r.bloques).map((b) => b.actividadId));
   const e = r.estado;
+  const actividades = persona
+    ? lista(e.actividades).map((a) => (actividadIds.has(a.id) && !String(a.persona ?? '').trim() ? normalizarActividad({ ...a, persona }) : a))
+    : e.actividades;
+  const deLaActividad = lista(actividades).filter((a) => actividadIds.has(a.id)).map((a) => String(a.persona ?? '').trim());
+  const excepcion = propia && deLaActividad.some((x) => x && x !== propia)
+    ? `${String(fila.etiquetaPersona || 'Profesor/a')}: ${propia}` : '';
+  const notas = [horasTemporada ? '' : fila.notasVersion, fila.notas, excepcion].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n');
+  if (!persona && !notas && !horasTemporada) return r;
   return {
     ...r,
     estado: {
       ...e,
-      actividades: persona
-        ? lista(e.actividades).map((a) => (actividadIds.has(a.id) && !String(a.persona ?? '').trim() ? normalizarActividad({ ...a, persona }) : a))
-        : e.actividades,
+      actividades,
       bloques: notas || horasTemporada
         ? lista(e.bloques).map((b) => (ids.has(b.id) ? normalizarBloque({
           ...b,
@@ -943,11 +951,11 @@ const nombreDeLaCelda = (f) => lista(f && f.celda && f.celda.opciones).map((o) =
 export function sigueLaCelda(f) {
   if (!esObjeto(f) || !esObjeto(f.celda)) return false;
   const ops = lista(f.celda.opciones);
-  const nombre = textoNormal(f.nombre);
-  if (!Number.isInteger(f.opcion)) return f.opcion == null && nombre === textoNormal(nombreDeLaCelda(f));
+  const nombre = comparable(f.nombre, f.formas);
+  if (!Number.isInteger(f.opcion)) return f.opcion == null && nombre === comparable(nombreDeLaCelda(f), f.formas);
   const o = ops[f.opcion];
   if (!o) return false;
-  if (nombre === textoNormal(o.texto)) return true;
+  if (nombre === comparable(o.texto, f.formas)) return true;
   const p = profesorPropuesto(f);
   return !!(p && p.confirmado);
 }
@@ -972,15 +980,17 @@ export function claveDeProfesor(f) {
 function conOpcion(f, k) {
   const ops = lista(f.celda && f.celda.opciones);
   const dudosos = f.dudosos.filter((m) => !DUDAS_DE_OPCIONES.has(m));
-  return {
+  const sig = {
     ...f,
     opcion: k,
-    nombre: String(ops[k].texto ?? '').trim(),
+    nombre: aplicarOrtografia(String(ops[k].texto ?? '').trim(), f.ortografia, f.formas),
     notas: notasDeAlternativas(f.celda, k),
     persona: '',
+    personaPropia: false,
     dudosos,
-    revisada: f.revisada || dudosos.length === 0,
   };
+  /* C-102 — con las dudas que siguen valiendo: la de los acentos, solo si el nombre elegido tiene esa palabra. */
+  return { ...sig, revisada: f.revisada || dudasDeFila(sig).length === 0 };
 }
 
 /**
@@ -1019,10 +1029,14 @@ export function profesorPropuesto(f) {
   const personas = lista(o.parentesis).filter((p) => p.tipo === 'persona');
   if (personas.length !== 1) return null;
   const texto = personas[0].texto;
-  const nombre = String(o.texto ?? '').replace(/\(([^)]*)\)?/g, (m, d) => (d.trim() === texto ? ' ' : m)).replace(/\s+/g, ' ').trim();
+  const sinProfesor = (t) => String(t ?? '').replace(/\(([^)]*)\)?/g, (m, d) => (d.trim() === texto ? ' ' : m)).replace(/\s+/g, ' ').trim();
+  const nombre = sinProfesor(o.texto);
   if (!nombre) return null;
-  if (f.persona === texto && f.nombre === nombre) return { texto, nombre, confirmado: true };
-  if (!f.persona && f.nombre === String(o.texto ?? '').trim()) return { texto, nombre, confirmado: false };
+  /* C-102 — «igual» admite la ortografía que Josué eligió para una palabra marcada (`elegirOrtografia`): el nombre de
+     la actividad es el de la fila (con esa ortografía), no el de la celda. */
+  const igual = (a, b) => comparable(a, f.formas) === comparable(b, f.formas);
+  if (f.persona === texto && igual(f.nombre, nombre)) return { texto, nombre: String(f.nombre ?? '').trim(), confirmado: true };
+  if (!f.persona && igual(f.nombre, o.texto)) return { texto, nombre: sinProfesor(f.nombre), confirmado: false };
   return null;
 }
 
@@ -1054,7 +1068,7 @@ export function quitarProfesor(preparada, id) {
       if ((f.id !== id && (!clave || claveDeProfesor(f) !== clave)) || !f.persona) return f;
       const p = profesorPropuesto(f);
       const o = opcionDeFila(f);
-      return { ...f, persona: '', nombre: p && p.confirmado && o ? String(o.texto ?? '').trim() : f.nombre };
+      return { ...f, persona: '', personaPropia: false, nombre: p && p.confirmado && o ? aplicarOrtografia(String(o.texto ?? '').trim(), f.ortografia, f.formas) : f.nombre };
     }),
   };
 }
@@ -1088,6 +1102,418 @@ export function preguntasCompartidas(filas = []) {
   return porFila;
 }
 
+/* ── C-102 · Asignaturas y profesores agrupados (Josué, 2026-12-10) ───────────────────────────────────────────────
+
+   Antes, cada decisión colgaba de las filas (sesiones): la misma asignatura con su profesor se confirmaba una vez por
+   grupo de celdas idénticas (11 veces en el horario real 1HCS), una palabra con dos acentos pedía «Está bien» en cada
+   sesión aunque ya no estuviera en su nombre, y una asignatura con dos profesores perdía al segundo sin avisar.
+
+   Ahora hay dos niveles, sin una segunda fuente de verdad:
+   · SESIÓN = cada fila de la importación (día, horas, franja, texto leído, notas, sus dudas). No se fusiona ni se borra.
+   · ASIGNATURA = el grupo DERIVADO de las sesiones que nombran lo mismo (`asignaturasDeImportacion`). No se guarda: se
+     calcula cada vez. En el horario guardado, la asignatura es la actividad (y Estudios se enlaza por `asignaturaId`).
+   Su identidad estable dentro de la importación es `asig:<clave>`, la clave de comparación de su nombre sin el profesor:
+   espacios normalizados, sin mayúsculas, y SIN acentos solo en las palabras que el propio motor marcó como escritas de
+   varias formas en el documento (C-101, opción A). Otra letra, otra palabra o un grupo distinto son otra asignatura.
+   Una abreviatura reconocible (una palabra que acaba en punto, de 4 letras o más, que empieza como la palabra completa
+   de UNA sola asignatura con todo lo demás igual: «MATEMAT.» y «MATEMÀTIQUES») se agrupa y se enseña, y se puede
+   separar. El profesor nunca agrupa: solo es una señal de la tarjeta.
+
+   Decisiones que quedan (una por asunto, nunca una por sesión): la optativa de cada grupo de celdas (C-101), la
+   ortografía de una palabra escrita de varias formas (una vez por palabra), guardar los profesores reconocidos (una vez
+   para todo el documento, D-I8 b) y, si una asignatura tiene profesores distintos, una incidencia por asignatura. */
+
+/* Lo que una sesión nombra, sin el profesor propuesto o confirmado: el nombre de su asignatura. */
+function baseDeFila(f) {
+  const p = profesorPropuesto(f);
+  return textoNormal(p ? p.nombre : f && f.nombre);
+}
+
+const claveDeTexto = (t, formas) => comparable(t, formas).toLowerCase();
+const clavePersona = (t) => textoNormal(t).toUpperCase();
+
+/* Las palabras marcadas (duda `acentos`) por su forma sin acentos: `INFORMATICA` → las formas del documento. */
+function variantesDeFila(f) {
+  const m = new Map();
+  for (const w of lista(f && f.formas)) {
+    const k = sinAcentos(w).toUpperCase();
+    if (!m.has(k)) m.set(k, new Set());
+    m.get(k).add(String(w).toUpperCase());
+  }
+  return m;
+}
+
+/* La forma elegida con la caja de la palabra leída («Informàtica» + «INFORMÁTICA» → «Informática»). */
+function conCajaDe(leida, elegida) {
+  if (leida === leida.toUpperCase()) return elegida.toUpperCase();
+  const a = [...leida];
+  const b = [...elegida];
+  if (a.length !== b.length) return elegida;
+  return b.map((c, i) => (a[i] === a[i].toLowerCase() ? c.toLowerCase() : c.toUpperCase())).join('');
+}
+
+/** C-102 — el texto con la ortografía que Josué eligió para cada palabra marcada (`{ INFORMATICA: 'INFORMÁTICA' }`).
+ *  Solo fuera de los paréntesis y solo las palabras que el motor marcó: nada más se toca. Sin elección, igual. */
+export function aplicarOrtografia(texto, ortografia, formas) {
+  const t = String(texto ?? '');
+  if (!esObjeto(ortografia) || !Object.keys(ortografia).length) return t;
+  const marcadas = new Set(lista(formas).map((w) => String(w).toUpperCase()));
+  return t.split(/(\([^)]*\)?)/).map((trozo, i) => (i % 2 === 1 ? trozo
+    : trozo.replace(/[\p{L}·]+/gu, (w) => {
+      const k = sinAcentos(w).toUpperCase();
+      return marcadas.has(w.toUpperCase()) && typeof ortografia[k] === 'string' ? conCajaDe(w, ortografia[k]) : w;
+    }))).join('');
+}
+
+/* Las palabras marcadas que siguen en el nombre de la sesión: `{ fuera: [claves sin elegir], dentro: bool }`. */
+function variantesEnElNombre(f) {
+  const v = variantesDeFila(f);
+  const fuera = new Set();
+  let dentro = false;
+  if (!v.size) return { fuera: [], dentro };
+  String(f.nombre ?? '').split(/(\([^)]*\)?)/).forEach((trozo, i) => {
+    for (const w of trozo.match(/[\p{L}·]+/gu) || []) {
+      const k = sinAcentos(w).toUpperCase();
+      if (!v.has(k)) continue;
+      if (i % 2 === 1) dentro = true;
+      else if (!(esObjeto(f.ortografia) && typeof f.ortografia[k] === 'string')) fuera.add(k);
+    }
+  });
+  return { fuera: [...fuera], dentro };
+}
+
+/**
+ * C-102 — las dudas que SIGUEN valiendo en la sesión. Todas las leídas, salvo la de los acentos cuando la palabra
+ * escrita de varias formas ya no está en su nombre (se eligió otra optativa) o Josué ya eligió su ortografía. Antes
+ * esa duda no se recalculaba y pedía «Está bien» en sesiones que ya no la tenían (4 en el horario real 1HCS).
+ */
+export function dudasDeFila(f) {
+  const leidas = lista(f && f.dudosos);
+  /* Josué ha puesto el nombre de su asignatura (`renombrarAsignatura`): las dudas del nombre están contestadas. */
+  const d = f && f.nombreRevisado ? leidas.filter((m) => !DUDAS_DEL_NOMBRE.has(m)) : leidas;
+  if (!d.includes('acentos')) return d;
+  const { fuera, dentro } = variantesEnElNombre(f);
+  return fuera.length || dentro ? d : d.filter((m) => m !== 'acentos');
+}
+
+const DUDAS_DEL_NOMBRE = new Set(['nombre', 'acentos', 'confianza']);
+
+/* Pendiente de elegir su optativa: todavía no es ninguna asignatura. */
+const sinOptativa = (f) => !!(f && f.celda && f.celda.alternativas && f.opcion == null);
+const cuenta = (f) => esObjeto(f) && !f.descartada && f.estado !== 'descartada';
+
+/* El profesor de una sesión: el guardado (`persona`) o el propuesto por su paréntesis. */
+function profesorDeFila(f) {
+  if (String(f.persona ?? '').trim()) return { texto: textoNormal(f.persona), confirmado: true };
+  if (f.sinProfesor) return null;
+  const p = profesorPropuesto(f);
+  return p ? { texto: textoNormal(p.texto), confirmado: false } : null;
+}
+
+const palabras = (t) => textoNormal(t).split(' ').filter(Boolean);
+const llano = (w) => sinAcentos(w).toUpperCase().replace(/\.$/, '');
+
+/* ¿`corta` es la abreviatura de `larga`? Mismo número de palabras; cada una igual (sin acentos ni mayúsculas) o
+   abreviada (acaba en punto, 4 letras o más, y la larga empieza por ella). Al menos una abreviada. */
+function esAbreviaturaDe(corta, larga) {
+  const a = palabras(corta);
+  const b = palabras(larga);
+  if (!a.length || a.length !== b.length) return false;
+  let alguna = false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (llano(a[i]) === llano(b[i]) && !/\.$/.test(b[i])) continue;
+    const abreviada = /\.$/.test(a[i]) && llano(a[i]).replace(/[^\p{L}]/gu, '').length >= 4 && !/\.$/.test(b[i]);
+    if (!abreviada || !llano(b[i]).startsWith(llano(a[i])) || llano(b[i]) === llano(a[i])) return false;
+    alguna = true;
+  }
+  return alguna;
+}
+
+const mayoritario = (valores) => {
+  const n = new Map();
+  for (const v of valores) n.set(v, (n.get(v) || 0) + 1);
+  let mejor = null;
+  for (const [v, c] of n) if (mejor === null || c > n.get(mejor)) mejor = v;
+  return mejor;
+};
+
+/**
+ * C-102 — las asignaturas de la importación, derivadas de sus sesiones (no se guardan):
+ *
+ *   asignaturasDeImportacion(filas, { separadas, asignaturas, etiqueta })
+ *   → [{ id: 'asig:<clave>', nombre, variantes: [textos], sesiones: [ids], abreviaturas: [{ texto, sesiones }],
+ *        profesores: [{ texto, sesiones, confirmado }], profesor, excepciones: [ids], contradiccion, pendientes: [ids],
+ *        enEstudios: { id, nombre } | null }]
+ *
+ * · Sesiones descartadas o con la optativa sin elegir no entran (todavía no son ninguna asignatura).
+ * · `profesor`: el de la mayoría de las sesiones que lo tienen; `excepciones`, las que tienen OTRO guardado.
+ * · `contradiccion`: hay más de un profesor y alguna sesión sin guardar (una sola incidencia por asignatura).
+ * · `pendientes`: sesiones con el profesor reconocido sin guardar.
+ * · `separadas`: ids de asignaturas abreviadas que Josué separó («Separar»): esas no se agrupan.
+ * · `enEstudios`: la asignatura de Estudios con ese nombre, si existe (para no duplicarla).
+ */
+export function asignaturasDeImportacion(filas = [], { separadas = [], asignaturas = [], nombres = {} } = {}) {
+  const grupos = new Map();
+  for (const f of lista(filas)) {
+    if (!cuenta(f) || sinOptativa(f)) continue;
+    const base = baseDeFila(f);
+    if (!base) continue;
+    const id = `asig:${claveDeTexto(base, f.formas)}`;
+    if (!grupos.has(id)) grupos.set(id, { id, filas: [] });
+    grupos.get(id).filas.push({ f, base });
+  }
+  /* Las abreviaturas: a la ÚNICA asignatura cuyo nombre completan, si Josué no las separó. */
+  const separar = new Set(lista(separadas));
+  const destinoDe = new Map();
+  for (const g of grupos.values()) {
+    if (separar.has(g.id)) continue;
+    const base = g.filas[0].base;
+    const posibles = [...grupos.values()].filter((o) => o !== g && o.filas.some((x) => esAbreviaturaDe(base, x.base)));
+    if (posibles.length === 1) destinoDe.set(g.id, posibles[0].id);
+  }
+  const unidas = new Map();
+  for (const g of grupos.values()) {
+    let d = g.id;
+    if (destinoDe.has(d) && !destinoDe.has(destinoDe.get(d))) d = destinoDe.get(d);
+    if (!unidas.has(d)) unidas.set(d, { id: d, filas: [], abreviadas: [] });
+    const u = unidas.get(d);
+    if (d === g.id) u.filas.unshift(...g.filas.map((x) => ({ ...x, abreviada: false })));
+    else {
+      u.filas.push(...g.filas.map((x) => ({ ...x, abreviada: true })));
+      u.abreviadas.push({ id: g.id, texto: g.filas[0].base, sesiones: g.filas.map((x) => x.f.id) });
+    }
+  }
+  return [...unidas.values()].map((u) => {
+    const completas = u.filas.filter((x) => !x.abreviada);
+    const leido = mayoritario((completas.length ? completas : u.filas).map((x) => x.base));
+    const puesto = esObjeto(nombres) && typeof nombres[u.id] === 'string' ? textoNormal(nombres[u.id]) : '';
+    const nombre = puesto || leido;
+    const profes = new Map();
+    for (const { f } of u.filas) {
+      const p = profesorDeFila(f);
+      if (!p) continue;
+      const k = clavePersona(p.texto);
+      if (!profes.has(k)) profes.set(k, { texto: p.texto, sesiones: [], confirmado: true });
+      const e = profes.get(k);
+      e.sesiones.push(f.id);
+      if (!p.confirmado) e.confirmado = false;
+    }
+    const profesores = [...profes.values()].sort((a, b) => b.sesiones.length - a.sesiones.length);
+    const guardados = u.filas.filter((x) => String(x.f.persona ?? '').trim() && !x.f.personaPropia).map((x) => clavePersona(x.f.persona));
+    const kPrincipal = mayoritario(guardados.length ? guardados : profesores.map((p) => clavePersona(p.texto)));
+    const principal = profesores.find((p) => clavePersona(p.texto) === kPrincipal) || null;
+    const pendientes = u.filas.filter((x) => { const p = profesorDeFila(x.f); return p && !p.confirmado; }).map((x) => x.f.id);
+    return {
+      id: u.id,
+      nombre,
+      leido,
+      renombrada: !!puesto && puesto !== leido,
+      variantes: [...new Set(u.filas.map((x) => x.base))],
+      sesiones: u.filas.map((x) => x.f.id),
+      abreviaturas: u.abreviadas,
+      profesores,
+      profesor: principal ? principal.texto : '',
+      excepciones: principal ? u.filas.filter((x) => String(x.f.persona ?? '').trim() && clavePersona(x.f.persona) !== clavePersona(principal.texto)).map((x) => x.f.id) : [],
+      contradiccion: profesores.length > 1 && pendientes.length > 0,
+      pendientes,
+      enEstudios: buscarAsignaturaDelCatalogo(nombre, asignaturas) ? (({ id, nombre: n }) => ({ id, nombre: n }))(buscarAsignaturaDelCatalogo(nombre, asignaturas)) : null,
+    };
+  });
+}
+
+/** C-102 — las opciones de agrupación que Josué ha tocado en esta importación (abreviaturas separadas, nombres puestos). */
+export const opcionesDeAsignaturas = (preparada) => ({
+  separadas: lista(preparada && preparada.separadas),
+  nombres: esObjeto(preparada && preparada.nombres) ? preparada.nombres : {},
+});
+
+const asignaturaDe = (preparada, asigId) => asignaturasDeImportacion(lista(preparada && preparada.filas), opcionesDeAsignaturas(preparada))
+  .find((a) => a.id === asigId) || null;
+
+/* La sesión con el profesor `texto` guardado (su nombre, el de la asignatura sin el paréntesis del profesor). */
+function conProfesor(f, texto, propia = false) {
+  const t = textoNormal(texto);
+  if (!t) return sinProfesorEn(f);
+  return { ...f, nombre: baseDeFila(f), persona: t, personaPropia: !!propia, sinProfesor: false };
+}
+
+/* La sesión sin profesor guardado: si su nombre es el del documento sin el paréntesis, vuelve al del documento
+   (el paréntesis no se pierde), y no se vuelve a proponer. */
+function sinProfesorEn(f) {
+  const o = opcionDeFila(f);
+  const doc = o ? aplicarOrtografia(String(o.texto ?? '').trim(), f.ortografia, f.formas) : '';
+  const libre = { ...f, persona: '', personaPropia: false };
+  const p = o ? profesorPropuesto({ ...libre, nombre: doc }) : null;
+  const vuelve = p && claveDeTexto(p.nombre, f.formas) === claveDeTexto(baseDeFila(f), f.formas);
+  return { ...libre, nombre: vuelve ? doc : f.nombre, sinProfesor: !!vuelve };
+}
+
+const conFilas = (preparada, fn) => ({ ...preparada, filas: lista(preparada && preparada.filas).map(fn) });
+
+/**
+ * C-102 — «Guardar los profesores» (D-I8 b, UNA confirmación para todo el documento): en cada asignatura con UN solo
+ * profesor reconocido, sus sesiones lo guardan. Las asignaturas con profesores distintos no se tocan: son su incidencia.
+ */
+export function guardarProfesores(preparada) {
+  const asigs = asignaturasDeImportacion(lista(preparada && preparada.filas), opcionesDeAsignaturas(preparada));
+  const de = new Map();
+  for (const a of asigs) if (a.profesores.length === 1 && a.pendientes.length) for (const id of a.sesiones) de.set(id, a.profesores[0].texto);
+  return conFilas(preparada, (f) => {
+    if (!de.has(f.id) || String(f.persona ?? '').trim()) return f;
+    const p = profesorDeFila(f);
+    return p && !p.confirmado ? conProfesor(f, p.texto) : f;
+  });
+}
+
+/**
+ * C-102 — la incidencia de una asignatura con profesores distintos (David en tres sesiones, Carlos en una):
+ * · `{ todas: 'DAVID' }`: todas sus sesiones con ese profesor (lo leído sigue en el texto original);
+ * · `'cada'`: cada sesión con el suyo; el de la mayoría es el de la asignatura y los demás quedan como excepción de su
+ *   sesión (en sus notas al importar, nunca se pierden).
+ */
+export function resolverProfesores(preparada, asigId, decision) {
+  const a = asignaturaDe(preparada, asigId);
+  if (!a) return preparada;
+  const ids = new Set(a.sesiones);
+  if (decision === 'cada') {
+    const principal = clavePersona(a.profesor);
+    return conFilas(preparada, (f) => {
+      if (!ids.has(f.id)) return f;
+      const p = profesorDeFila(f);
+      return p ? conProfesor(f, p.texto, clavePersona(p.texto) !== principal) : f;
+    });
+  }
+  const texto = esObjeto(decision) ? textoNormal(decision.todas) : '';
+  if (!texto) return preparada;
+  return conFilas(preparada, (f) => (ids.has(f.id) ? conProfesor(f, texto) : f));
+}
+
+/**
+ * C-102 — cambiar el profesor desde la tarjeta de la asignatura: todas sus sesiones, MENOS las que tienen un profesor
+ * propio (excepciones), que se conservan; `texto` vacío lo quita. Devuelve la importación y cuántas excepciones quedan.
+ */
+export function cambiarProfesorDeAsignatura(preparada, asigId, texto) {
+  const a = asignaturaDe(preparada, asigId);
+  if (!a) return { preparada, conservadas: [] };
+  const ids = new Set(a.sesiones);
+  const conservadas = lista(preparada.filas).filter((f) => ids.has(f.id) && f.personaPropia).map((f) => f.id);
+  return {
+    preparada: conFilas(preparada, (f) => (!ids.has(f.id) || f.personaPropia ? f : conProfesor(f, texto))),
+    conservadas,
+  };
+}
+
+/** C-102 — el profesor de UNA sesión (una excepción a la asignatura); `texto` vacío vuelve a seguir a la asignatura. */
+export function cambiarProfesorDeSesion(preparada, id, texto) {
+  return conFilas(preparada, (f) => {
+    if (f.id !== id) return f;
+    if (textoNormal(texto)) return conProfesor(f, texto, true);
+    return { ...sinProfesorEn(f), sinProfesor: false };
+  });
+}
+
+/** C-102 — las palabras escritas de varias formas que siguen pendientes, una pregunta por palabra:
+ *  `[{ clave, formas: [...], sesiones: [ids] }]`. Solo las de sesiones que ya son una asignatura. */
+export function ortografiasPendientes(filas = []) {
+  const m = new Map();
+  for (const f of lista(filas)) {
+    if (!cuenta(f) || sinOptativa(f) || f.revisada || f.nombreRevisado) continue;
+    const v = variantesDeFila(f);
+    for (const k of variantesEnElNombre(f).fuera) {
+      if (!m.has(k)) m.set(k, { clave: k, formas: new Set(), sesiones: [] });
+      for (const w of v.get(k)) m.get(k).formas.add(w);
+      m.get(k).sesiones.push(f.id);
+    }
+  }
+  return [...m.values()].map((x) => ({ ...x, formas: [...x.formas].sort() }));
+}
+
+/** C-102 — Josué elige cómo se escribe una palabra marcada: en TODAS las sesiones que la tienen (también las de una
+ *  optativa aún sin elegir, para cuando la elija). Lo leído sigue en el texto original de cada sesión. */
+export function elegirOrtografia(preparada, clave, forma) {
+  const k = String(clave ?? '').toUpperCase();
+  const w = String(forma ?? '').toUpperCase();
+  if (!k || sinAcentos(w).toUpperCase() !== k) return preparada;
+  return conFilas(preparada, (f) => {
+    const v = variantesDeFila(f);
+    if (!v.has(k) || !v.get(k).has(w)) return f;
+    const ortografia = { ...(esObjeto(f.ortografia) ? f.ortografia : {}), [k]: w };
+    return { ...f, ortografia, nombre: aplicarOrtografia(f.nombre, ortografia, f.formas) };
+  });
+}
+
+/**
+ * C-102 — poner nombre a una asignatura: vale para TODAS sus sesiones (cada una conserva su texto original y su
+ * profesor) y contesta las dudas de su nombre. Vacío vuelve al nombre leído.
+ */
+export function renombrarAsignatura(preparada, asigId, nombre) {
+  const a = asignaturaDe(preparada, asigId);
+  if (!a) return preparada;
+  const t = textoNormal(nombre);
+  const nombres = { ...opcionesDeAsignaturas(preparada).nombres };
+  if (t) nombres[asigId] = t; else delete nombres[asigId];
+  const ids = new Set(a.sesiones);
+  return { ...conFilas(preparada, (f) => (ids.has(f.id) ? { ...f, nombreRevisado: !!t } : f)), nombres };
+}
+
+/** C-102 — «Separar» una abreviatura de la asignatura a la que se agrupó (o volver a agruparla). */
+export function separarAsignatura(preparada, asigId, separar = true) {
+  const s = new Set(lista(preparada && preparada.separadas));
+  if (separar) s.add(asigId); else s.delete(asigId);
+  return { ...preparada, separadas: [...s] };
+}
+
+/**
+ * C-102 — lo que cada sesión lleva al borrador por su asignatura: el nombre de la asignatura (la abreviatura agrupada
+ * pasa a llamarse como ella; una sesión sin profesor guardado conserva el suyo), el profesor de la asignatura
+ * (`personaAsignatura`) y cómo se llama esa persona en este horario (`etiquetaPersona`, para la nota de una excepción).
+ */
+export function paraImportar(preparada, { asignaturas = [] } = {}) {
+  const asigs = asignaturasDeImportacion(lista(preparada && preparada.filas), { ...opcionesDeAsignaturas(preparada), asignaturas });
+  const de = new Map();
+  for (const a of asigs) for (const id of a.sesiones) de.set(id, a);
+  const d = preparada && preparada.documento;
+  const c = d ? contextoHorario(d.contexto) : null;
+  const etiqueta = c ? c.persona.charAt(0).toUpperCase() + c.persona.slice(1) : 'Profesor/a';
+  return (f) => {
+    const a = de.get(f.id);
+    if (!a) return f;
+    const p = profesorDeFila(f);
+    const suNombre = !p || p.confirmado;
+    const principal = lista(preparada.filas).some((x) => a.sesiones.includes(x.id) && String(x.persona ?? '').trim() && clavePersona(x.persona) === clavePersona(a.profesor));
+    /* Sin el profesor guardado, la sesión conserva su paréntesis (D-I8 b), también con el nombre que puso Josué. */
+    const propio = !suNombre && a.renombrada ? `${a.nombre} (${p.texto})` : f.nombre;
+    return {
+      ...f,
+      nombre: suNombre ? a.nombre : propio,
+      personaAsignatura: principal ? a.profesor : '',
+      etiquetaPersona: etiqueta,
+    };
+  };
+}
+
+/**
+ * C-102 — lo que de verdad queda por decidir, para el resumen (una entrada por asunto, nunca por sesión):
+ *   { optativas, ortografia, profesores: { asignaturas, sesiones }, contradicciones, total }
+ * `filas` son las de la revisión (con `estado`) o las de la importación.
+ */
+export function decisionesPendientes(filas = [], { separadas = [], nombres = {} } = {}) {
+  const fs = lista(filas).filter(cuenta);
+  const optativas = new Set();
+  for (const f of fs) if (sinOptativa(f)) optativas.add(claveDeOpciones(f) || `sola:${f.id}`);
+  const asigs = asignaturasDeImportacion(fs, { separadas, nombres });
+  const profes = asigs.filter((a) => a.profesores.length === 1 && a.pendientes.length);
+  const contradicciones = asigs.filter((a) => a.contradiccion);
+  const ortografia = ortografiasPendientes(fs);
+  return {
+    optativas: optativas.size,
+    ortografia: ortografia.length,
+    profesores: { asignaturas: profes.length, sesiones: profes.reduce((n, a) => n + a.pendientes.length, 0) },
+    contradicciones: contradicciones.length,
+    total: optativas.size + ortografia.length + (profes.length ? 1 : 0) + contradicciones.length,
+  };
+}
+
 /** «Está bien» (revisada), «No importar» (descartada) o «Volver a incluir». */
 export function marcarFila(preparada, id, { revisada, descartada } = {}) {
   return {
@@ -1102,7 +1528,7 @@ export function marcarFila(preparada, id, { revisada, descartada } = {}) {
 
 /** Por revisar: tiene dudosos y Josué no los ha tocado ni dado por buenos (`docs/20` §8.4: «hay que tocar o descartar
     cada dudoso antes de seguir»). */
-const porRevisar = (f) => f.dudosos.length > 0 && !f.revisada;
+const porRevisar = (f) => dudasDeFila(f).length > 0 && !f.revisada;
 
 /**
  * El estado de cada fila, tal como quedaría si se añadiera ahora (no cambia nada):
@@ -1121,7 +1547,8 @@ export function revisarImportacion(estadoAhora, borrador, preparada, { hoy, asig
   /* D-I9, D-I10, D-I11 — se comprueba (N-1 incluido) sobre el horario tal como quedaría: con sus temporadas, sus
      descansos y las horas de septiembre y junio de cada clase. */
   const destino = destinoDeImportacion(borrador, preparada);
-  const r = importarFilasEnBorrador(estadoAhora, destino.borrador, activas.map(destino.fila), { hoy, asignaturas });
+  const extra = paraImportar(preparada, { asignaturas });
+  const r = importarFilasEnBorrador(estadoAhora, destino.borrador, activas.map((f) => destino.fila(extra(f))), { hoy, asignaturas });
   const cuenta = { lista: 0, por_revisar: 0, rechazada: 0, descartada: 0 };
   if (r.error) return { filas: [], cuenta, error: r.error };
   const idDe = (i) => (activas[i] ? activas[i].id : null);
@@ -1161,7 +1588,8 @@ export function incorporarImportacion(estadoAhora, borrador, preparada, { hoy, a
   const listas = rev.filas.filter((f) => f.estado === 'lista');
   if (!listas.length) return { borrador, incorporadas: [], preparada, error: null };
   const destino = destinoDeImportacion(borrador, preparada);
-  const r = importarFilasEnBorrador(estadoAhora, destino.borrador, listas.map(destino.fila), { hoy, asignaturas });
+  const extra = paraImportar(preparada, { asignaturas });
+  const r = importarFilasEnBorrador(estadoAhora, destino.borrador, listas.map((f) => destino.fila(extra(f))), { hoy, asignaturas });
   if (r.error) return { borrador, incorporadas: [], preparada, error: r.error };
   if (!r.aceptadas.length) return { borrador, incorporadas: [], preparada, error: null };
   const ids = new Set(r.aceptadas.map((a) => listas[a.indice].id));
