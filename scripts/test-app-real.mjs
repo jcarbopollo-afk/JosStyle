@@ -5035,7 +5035,7 @@ ok(/Bachillerato/i.test(homeEs) && /Música/i.test(homeEs),
   '🚨 LAS ÁREAS DE ANTES DE LA FASE SIGUEN EN EL HOME: un `programa` es una "app" (apartado 16)');
 ok(/Añadir/i.test(homeEs), '⚠️ con el ＋ Añadir del apartado 3');
 ok(/PRÓXIMAMENTE/i.test(homeEs), '⚠️ y la zona de PRÓXIMAMENTE del apartado 10 (la ES F6 le cambió el rótulo)');
-ok(/Examen de Matemáticas/i.test(homeEs),
+ok(/Derivadas/i.test(homeEs) /* rediseño de Exámenes: la tarjeta lleva su nombre (antes «Examen de Matemáticas») */,
   '🚨 que enseña el examen de VERDAD que ya estaba guardado, no una maqueta');
 
 /* Apartados 7 y 8 — los textos largos y el panel de IA no están en el Home. */
@@ -5251,7 +5251,9 @@ await page.fill('#examen-eex1 input[placeholder="Ej: 8"]', '8,5');
 await page.click('#examen-eex1 button:has-text("Guardar")');
 const tras_guardar_exa = await esperarTexto(/Derivadas e integrales/);
 ok(/Derivadas e integrales/.test(tras_guardar_exa) && !(await page.$('#examen-eex1 input[type="date"]')), '🚨 EXÁMENES — se guarda, se cierra y la tarjeta dice el nombre nuevo');
-ok(/objetivo: 8,5/.test(tras_guardar_exa), '…y la nota objetivo nueva');
+/* Rediseño de Exámenes (2026-12-09): la nota objetivo ya no va en la línea de la tarjeta cerrada
+   (que dice solo nombre, fecha y días); sale al abrirla, con su etiqueta. Tras guardar sigue abierta. */
+ok(/Nota objetivo\s*8,5/.test(tras_guardar_exa), '…y la nota objetivo nueva, en la tarjeta abierta');
 const ex_exa = exGuardado().filter((e) => e.id === 'eex1');
 ok(ex_exa.length === 1 && exGuardado().length === examenesAntes_exa, `🚨 EXÁMENES — sigue siendo UN examen, con su id (${exGuardado().length} de ${examenesAntes_exa})`);
 ok(ex_exa[0] && ex_exa[0].tema === 'Derivadas e integrales' && ex_exa[0].fecha === DN(-10) && ex_exa[0].hora === '10:30'
@@ -5264,7 +5266,7 @@ await esperarTexto(/Hoy|Buenos|Buenas/);
 ok(await pulsar('Vida'), 'EXÁMENES — tras recargar, a Vida');
 ok(await pulsar('Estudios'), '…a Estudios');
 const homeRec_exa = await esperarTexto(/Bachillerato/i);
-ok(/Examen de Matemáticas/.test(homeRec_exa), `⚠️ EXÁMENES — el Home de Estudios lo enseña en PRÓXIMAMENTE: ahora es dentro de 10 días (${homeRec_exa.slice(0, 400).replace(/\n/g, ' | ')})`);
+ok(/Derivadas e integrales/.test(homeRec_exa), `⚠️ EXÁMENES — el Home de Estudios lo enseña en PRÓXIMAMENTE, con su nombre (rediseño: antes «Examen de Matemáticas»): ahora es dentro de 10 días (${homeRec_exa.slice(0, 400).replace(/\n/g, ' | ')})`);
 ok(await pulsar('Bachillerato'), '…Bachillerato');
 await esperarTexto(/Asignaturas/i);
 ok(await pulsar('Asignaturas'), '…sus asignaturas');
@@ -5272,8 +5274,14 @@ await esperarTexto(/Matemáticas/i);
 ok(await pulsar('Matemáticas'), '…Matemáticas');
 await esperarTexto(/Contenido/i);
 ok(await pulsar('Exámenes'), '…sus exámenes');
-const rec_exa = await esperarTexto(/Derivadas e integrales/);
-ok(/Derivadas e integrales/.test(rec_exa) && /objetivo: 8,5/.test(rec_exa), '🚨 EXÁMENES — Y SIGUE EDITADO DESPUÉS DE RECARGAR');
+const rec_exa_cerrada = await esperarTexto(/Derivadas e integrales/);
+ok(/Derivadas e integrales/.test(rec_exa_cerrada) && !/Nota objetivo|objetivo: 8,5/.test(rec_exa_cerrada),
+  '🚨 EXÁMENES (rediseño) — cerrada, la tarjeta dice solo el nombre, la fecha y los días: la nota objetivo espera dentro');
+ok(await pulsar('Derivadas e integrales'), 'EXÁMENES — se abre la tarjeta');
+const rec_exa = await esperarTexto(/Nota objetivo/);
+ok(/Derivadas e integrales/.test(rec_exa) && /Nota objetivo\s*8,5/.test(rec_exa), '🚨 EXÁMENES — Y SIGUE EDITADO DESPUÉS DE RECARGAR');
+ok(await pulsar('Derivadas e integrales'), 'EXÁMENES — y se vuelve a cerrar');
+await esperarTexto(/Derivadas e integrales/);
 
 /* Un guardado que no llega a la cuenta: se dice, y el formulario no se cierra. */
 ok(await pulsar('Derivadas e integrales'), 'EXÁMENES — se abre otra vez');
@@ -5379,7 +5387,7 @@ ok(await pulsar('Volver atrás'), 'y al Home de Estudios');
 const homeConEntrega = await esperarTexto(/PRÓXIMAMENTE/i);
 ok(/Trabajo de Historia/i.test(homeConEntrega),
   '🚨 LA ENTREGA SALE EN EL HOME SIN QUE NADIE LA COPIE: un solo registro visto desde dos sitios (apartados 8 y 19)');
-ok(/Examen de Matemáticas/i.test(homeConEntrega), '⚠️ junto al examen, las dos en la misma lista');
+ok(/Derivadas/i.test(homeConEntrega), '⚠️ junto al examen, las dos en la misma lista');
 
 /* Y persiste con todo lo demás (apartado 17). */
 const guardadoEs4 = guardado.filter((g) => g && g.key === 'estudios').at(-1)?.value;
@@ -5499,7 +5507,7 @@ ok(await pulsar('Estudios'), 'y en Estudios');
 
 const homeFinal = await esperarTexto(/PRÓXIMAMENTE/i);
 ok(/HOY/.test(homeFinal), '🚨 LO DE HOY TIENE SU PROPIO BLOQUE, arriba (apartado 4)');
-ok(/Examen de Biología/i.test(homeFinal), 'con el examen de hoy');
+ok(/Genética/i.test(homeFinal), 'con el examen de hoy, por su nombre (rediseño: antes «Examen de Biología»)');
 ok(/Trabajo de Biología/i.test(homeFinal), '⚠️ y debajo lo que viene, exámenes y entregas juntos');
 ok(!/El que ya pasó/i.test(homeFinal), '🚨 y lo que ya pasó NO sale (apartado 5)');
 ok(/Ver todos/i.test(homeFinal), '⚠️ con el acceso a la vista completa (apartado 3)');
@@ -5516,17 +5524,70 @@ ok(!/Genética/i.test(soloEntregas), '🚨 y el filtro deja SOLO las entregas (a
 ok(await pulsar('Todos'), 'se vuelve a todos');
 await esperarTexto(/Genética/i);
 
-/* 🚨 Apartado 7 y auditoría del 20 — pulsar un evento aterriza en su detalle. */
+/* 🚨 Apartado 7 y auditoría del 20 — pulsar un evento aterriza en su detalle.
+   🔄 REDISEÑO DE EXÁMENES (2026-12-09), comprobación dada la vuelta: Josué pidió que consultar un
+   examen sea UNA interacción. Antes pulsar «Examen de Biología» llevaba a Bachillerato › Asignaturas ›
+   Biología › Exámenes; ahora la tarjeta se abre EN SU SITIO, con todo lo que guarda, y las migas no se
+   mueven. Las entregas y los eventos siguen aterrizando en su sitio (no se ha tocado). */
 ok(await pulsar('Volver atrás'), 'se vuelve al Home');
 await esperarTexto(/PRÓXIMAMENTE/i);
-ok(await pulsar('Examen de Biología'), 'se pulsa el examen de hoy');
-const enDetalle = await esperarTexto(/Genética/i);
-ok(/Genética/i.test(enDetalle), '🚨 Y SE ATERRIZA EN SU EXAMEN, cuatro niveles más abajo (apartado 7)');
-ok(/Estudios › Bachillerato › Asignaturas › Biología › Exámenes/i.test(enDetalle),
-  '🚨 con las migas enteras: la navegación no deja estados incorrectos (apartado 20)');
+const tarjetaE1 = () => page.$eval('#examen-e1', (e) => ({ abierta: e.dataset.abierta, ancho: e.getBoundingClientRect().width, alto: e.getBoundingClientRect().height }));
+const cerradaE1 = await tarjetaE1();
+const cerradaTexto = await page.$eval('#examen-e1', (e) => e.innerText);
+ok(cerradaE1.abierta === 'no' && /Genética/.test(cerradaTexto) && /Hoy/.test(cerradaTexto) && !/Biología|09:00|Borrar examen/.test(cerradaTexto),
+  `🚨 EXÁMENES — cerrada, la tarjeta dice solo el nombre, la fecha y los días (${cerradaTexto.replace(/\n/g, ' | ')})`);
+ok(await pulsar('Genética'), 'se pulsa el examen de hoy');
+const enDetalle = await esperarTexto(/Asignatura\s*Biología/i);
+await page.waitForTimeout(700); // que termine de crecer (los tokens de duración de MS §8 no pasan de ~400 ms)
+const abiertaE1 = await tarjetaE1();
+ok(/Asignatura\s*Biología/i.test(enDetalle), '🚨 Y EL EXAMEN SE ABRE EN SU SITIO, con su asignatura (apartado 7, rediseño)');
+ok(!/Estudios › Bachillerato › Asignaturas › Biología › Exámenes/i.test(enDetalle) && /PRÓXIMAMENTE/i.test(enDetalle),
+  '🔄 …SIN NAVEGAR: se sigue en el Home de Estudios, ni migas nuevas ni pantalla nueva (antes llevaba cuatro niveles abajo)');
+ok(abiertaE1.abierta === 'si' && abiertaE1.alto > cerradaE1.alto + 40 && abiertaE1.ancho > cerradaE1.ancho + 10,
+  `🚨 …y crece: más alta y más ancha (${Math.round(cerradaE1.ancho)}×${Math.round(cerradaE1.alto)} → ${Math.round(abiertaE1.ancho)}×${Math.round(abiertaE1.alto)})`);
+const abiertaTexto = await page.$eval('#examen-e1', (e) => e.innerText);
+ok(/Área\s*Bachillerato/.test(abiertaTexto) && /Asignatura\s*Biología/.test(abiertaTexto)
+  && /Hora\s*09:00/.test(abiertaTexto) && /Estado\s*Próximo/.test(abiertaTexto),
+  `🚨 …CON TODOS SUS DATOS: área, asignatura, hora y estado (${abiertaTexto.replace(/\n/g, ' | ')})`);
+ok(!/Nota objetivo|Nota obtenida|Notas/.test(abiertaTexto), '⚠️ …y sin filas huecas: lo que no tiene no sale');
+ok(/Plan de repaso|repaso/i.test(abiertaTexto) && /Editar/.test(abiertaTexto) && /Borrar examen/.test(abiertaTexto), '…con su plan de repaso, «Editar» y «Borrar examen»');
+ok(await page.$eval('body', (b) => b.scrollWidth <= window.innerWidth), '⚠️ crecer a lo ancho no crea scroll horizontal');
 
-/* Apartado 10 — y la asignatura enseña lo suyo, del mismo sistema. */
-ok(await pulsar('Volver atrás'), 'se sube a la asignatura');
+/* El estado, ahora dentro de la tarjeta: un toque, y se guarda en el MISMO examen. */
+const escrEstado = guardado.filter((g) => g && g.key === 'estudios').length;
+await page.click('#examen-e1 button[aria-pressed]:has-text("Realizado")');
+await esperarTexto(/Estado\s*Realizado/);
+const e1Guardado = ((almacen.estudios || {}).examenes || []).filter((e) => e.id === 'e1');
+ok(e1Guardado.length === 1 && e1Guardado[0].estado === 'realizado' && guardado.filter((g) => g && g.key === 'estudios').length > escrEstado,
+  '🚨 EXÁMENES — su estado cambia desde la tarjeta abierta y se guarda en el mismo examen');
+await page.click('#examen-e1 button[aria-pressed]:has-text("Próximo")');
+await esperarTexto(/Estado\s*Próximo/);
+
+/* Móvil: lo mismo en un iPhone (390 de ancho), sin salirse de la pantalla. */
+ok(await pulsar('Genética'), 'se cierra');
+await page.waitForTimeout(700);
+ok((await tarjetaE1()).abierta === 'no', '🚨 …y se CIERRA con otro toque, en su sitio');
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(300);
+const movilCerrada = await tarjetaE1();
+ok(await pulsar('Genética'), 'MÓVIL — se abre');
+await page.waitForTimeout(700);
+const movilAbierta = await tarjetaE1();
+const movilCaja = await page.$eval('#examen-e1', (e) => { const r = e.getBoundingClientRect(); return { izq: r.left, der: r.right }; });
+ok(movilAbierta.abierta === 'si' && movilAbierta.ancho > movilCerrada.ancho + 10 && movilAbierta.alto > movilCerrada.alto + 40
+  && movilCaja.izq >= 0 && movilCaja.der <= 390 && await page.$eval('body', (b) => b.scrollWidth <= window.innerWidth),
+  `🚨 MÓVIL — crece a lo alto y a lo ancho sin tocar el borde (${Math.round(movilCaja.izq)}–${Math.round(movilCaja.der)} de 390)`);
+ok(await pulsar('Genética'), 'MÓVIL — se cierra');
+await page.waitForTimeout(700);
+await page.setViewportSize({ width: 1280, height: 720 });
+
+/* Apartado 10 — y la asignatura enseña lo suyo, del mismo sistema. Ya no se llega bajando desde el
+   examen: se entra por el área, como siempre. */
+ok(await pulsar('Bachillerato'), 'se entra en el área');
+await esperarTexto(/Asignaturas/i);
+ok(await pulsar('Asignaturas'), 'en sus asignaturas');
+await esperarTexto(/Biología/i);
+ok(await pulsar('Biología'), 'y en Biología');
 const asigFinal = await esperarTexto(/PRÓXIMAMENTE/i);
 ok(/PRÓXIMAMENTE/i.test(asigFinal), '🚨 LA ASIGNATURA ENSEÑA LO SUYO (apartado 10)');
 ok(/Genética/i.test(asigFinal) && /Trabajo de Biología/i.test(asigFinal), 'con su examen y su entrega');
@@ -5547,6 +5608,76 @@ await pulsar('Ver todos →');
 await esperarTexto(/PASADOS/i);
 ok(guardado.filter((g) => g && g.key === 'estudios').length === escriturasF6,
   '🚨 Y RECORRER PRÓXIMAMENTE NO GUARDA NADA: es una vista sobre lo que ya existe');
+
+/* ── ESTUDIOS · REDISEÑO DE EXÁMENES: «VER MÁS» (2026-12-09) ─────────────────
+   🚨 Josué: el Home solo enseñaba los cinco primeros (y escondía todo lo que pasara de 50). Ahora
+   empieza por los cinco próximos y «Ver más» trae los siguientes, en orden, hasta el último, de
+   TODAS las áreas, sin repetir; cuando no queda nada, el botón desaparece. Con 55 exámenes —más que
+   el tope escondido de antes—, y desde la tarjeta del Home se borra uno de verdad (a la cuenta). */
+const N_VM = 55;
+/* Cada sección deja lo que mira como estaba (E3 F6): las de Horario de más abajo leen los exámenes próximos. */
+const estudiosDeAntes_vm = almacen.estudios;
+almacen.estudios = {
+  programas: [
+    { id: 'bachillerato', nombre: 'Bachillerato', tipo: 'formal', ramas: [{ id: 'r-asig', nombre: 'Asignaturas', icono: '📚', sistema: 'asignaturas' }] },
+    { id: 'musical', nombre: 'Musical', tipo: 'formal', ramas: [{ id: 'r-asig2', nombre: 'Asignaturas', icono: '📚', sistema: 'asignaturas' }] },
+  ],
+  asignaturas: [
+    { id: 'vb', programaId: 'bachillerato', nombre: 'Historia', orden: 0, oculto: false },
+    { id: 'vm', programaId: 'musical', nombre: 'Armonía', orden: 0, oculto: false },
+  ],
+  examenes: Array.from({ length: N_VM }, (_, i) => ({
+    id: `vx${i}`, asignaturaId: i % 2 ? 'vm' : 'vb', fecha: DN(-(i + 1)), tema: `Tema VM ${i}`, estado: 'proximo', planRepaso: [],
+  })),
+  entregas: [], eventos: [], horas: [], temas: [], actividades: [],
+};
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(2200);
+ok(await pulsar('Vida'), 'VER MÁS — a Vida');
+ok(await pulsar('Estudios'), '…y a Estudios');
+await esperarTexto(/PRÓXIMAMENTE/i);
+const tarjetasHome = () => page.$$eval('.examen-tarjeta', (xs) => xs.map((x) => x.id));
+ok((await tarjetasHome()).length === 5, `VER MÁS — al abrir, cinco tarjetas (${(await tarjetasHome()).length})`);
+let vecesVerMas = 0;
+while (await pulsar('Ver más', 1500)) { vecesVerMas += 1; await page.waitForTimeout(400); if (vecesVerMas > 20) break; }
+const todasHome = await tarjetasHome();
+ok(vecesVerMas === 10, `🚨 VER MÁS — diez toques traen el resto, de cinco en cinco (${vecesVerMas})`);
+ok(todasHome.length === N_VM && new Set(todasHome).size === N_VM, `🚨 …LOS ${N_VM} (más que el tope escondido de 50), sin repetir ninguno (${todasHome.length})`);
+ok(JSON.stringify(todasHome) === JSON.stringify(Array.from({ length: N_VM }, (_, i) => `examen-vx${i}`)), '🚨 …en orden de fecha');
+const textoHomeVM = await ver();
+ok(/Tema VM 53/.test(textoHomeVM) && /Tema VM 54/.test(textoHomeVM), '🚨 …de las dos áreas: Bachillerato (pares) y Musical (impares), hasta los últimos');
+ok(!(await page.$$eval('button', (bs) => bs.some((b) => b.innerText.trim() === 'Ver más' && !b.closest('[inert]')))), '⚠️ y sin nada más que traer, «Ver más» desaparece');
+await page.click('#examen-vx53 button[aria-expanded]');
+ok(/Área\s*Musical/.test(await esperarTexto(/Área\s*Musical/)), '…y el penúltimo, abierto, dice su área: Musical');
+ok(await page.$eval('#examen-vx53', (e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }), 'ESCRITORIO — abierta, no se sale del ancho');
+await page.click('#examen-vx53 button[aria-expanded]');
+await page.waitForTimeout(600);
+
+/* Borrar desde la tarjeta del Home: se va de la pantalla y de la cuenta, y los demás se quedan. */
+const escrAntesBorrar_vm = guardado.filter((g) => g && g.key === 'estudios').length;
+await page.click('#examen-vx54 button[aria-expanded]');
+await esperarTexto(/Borrar examen/);
+await page.locator('#examen-vx54 button:has-text("Borrar examen")').click();
+await page.waitForFunction(() => !document.getElementById('examen-vx54'), null, { timeout: 8000 }).catch(() => {});
+const exVM = (almacen.estudios || {}).examenes || [];
+ok(!(await page.$('#examen-vx54')) && !exVM.some((e) => e.id === 'vx54'), '🚨 BORRAR desde la tarjeta del Home: se va de la pantalla y de la cuenta');
+ok(exVM.length === N_VM - 1 && new Set(exVM.map((e) => e.id)).size === N_VM - 1 && exVM.every((e) => e.asignaturaId === 'vb' || e.asignaturaId === 'vm'),
+  `…y los otros ${N_VM - 1} siguen, sin duplicar y con su asignatura (${exVM.length})`);
+ok(guardado.filter((g) => g && g.key === 'estudios').length > escrAntesBorrar_vm, '…por el guardado de siempre (`eliminarConPapelera`)');
+
+/* MÓVIL — lo mismo a 390 de ancho: abierta crece y no se sale. */
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(400);
+const cerradaVM = await page.$eval('#examen-vx0', (e) => e.getBoundingClientRect().toJSON());
+await page.click('#examen-vx0 button[aria-expanded]');
+await page.waitForTimeout(800);
+const abiertaVM = await page.$eval('#examen-vx0', (e) => e.getBoundingClientRect().toJSON());
+ok(abiertaVM.width > cerradaVM.width + 10 && abiertaVM.height > cerradaVM.height + 40 && abiertaVM.left >= 0 && abiertaVM.right <= 390,
+  `MÓVIL — abierta, más ancha y más alta sin salirse (${Math.round(cerradaVM.width)}×${Math.round(cerradaVM.height)} → ${Math.round(abiertaVM.width)}×${Math.round(abiertaVM.height)})`);
+await page.click('#examen-vx0 button[aria-expanded]');
+await page.waitForTimeout(600);
+await page.setViewportSize({ width: 1280, height: 720 });
+almacen.estudios = estudiosDeAntes_vm;
 
 /* ⚠️ Aquí terminaba el recorrido. La sección de Perfil que viene después
    reutiliza el mismo navegador: `salir` solo se llama UNA vez, al final. */

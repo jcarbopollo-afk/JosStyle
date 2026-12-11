@@ -44,6 +44,7 @@ import { PLAZOS_OBJETIVO } from '../lib/metasObjetivos';
 import {
   panelDelHome, VACIO_PROXIMO, FILTROS_EVENTOS, todasLasFechas, resumenRapido,
   proximoDeAsignatura, proximoDeApp, rutaDeFecha,
+  PASO_VER_MAS, cuentaDeExamen, fechaDeExamen, detallesDeExamen,
 } from '../lib/cierreEstudios';
 import { Card, SectionTitle, Field, TextInput, SelectInput, PrimaryButton, BotonBorrar, EmptyHint, AIPanel, TextoDeBoton, MensajeDeCampo, IAProximamente } from '../components/ui';
 import { estadoDeErrorIA, registrarErrorIA } from '../lib/disponibilidadIA';
@@ -51,6 +52,7 @@ import { useTurnos } from '../components/estadosAsincronos';
 import { resumenSincronizacion } from '../lib/sincronizacion';
 import { Plegable, ListaAnimada } from '../components/layoutMotion';
 import { desplazarHasta } from '../lib/accesibilidadMotion';
+import { transicion } from '../lib/motion';
 
 function diasHasta(fechaISO) {
   return Math.ceil((new Date(fechaISO + 'T00:00:00').getTime() - Date.now()) / (1000 * 60 * 60 * 24));
@@ -200,10 +202,18 @@ function PlanRepaso({ examen, onUpdatePlan, accent }) {
    borrar. La edición estaba escrita (`accionesFecha.examen.editar`, ES F4) pero solo la llamaba el
    panel de fechas, que no pintan los exámenes. Ahora «Editar» abre EL MISMO formulario de crear
    (`FormFecha`), con todo lo que tiene el examen, y `onEditar` devuelve el resultado del guardado. */
-export function ExamenItem({ examen, asignaturas = [], onUpdate, onEditar, onDelete, accent, forzarAbierta, onFocoConsumido }) {
+export function ExamenItem({ examen, asignaturas = [], programas = [], titulo = null, conTema = false, onUpdate, onEditar, onDelete, onEstado, accent, forzarAbierta, onFocoConsumido }) {
   const [abierto, setAbierto] = useState(false);
   const [editando, setEditando] = useState(false);
-  const dias = diasHasta(examen.fecha);
+  /* 🚨 Rediseño de Exámenes (2026-12-09) — la tarjeta cerrada dice SOLO tres cosas: el nombre, la
+     fecha debajo y los días que faltan a la derecha. Lo demás —área, asignatura, hora, estado, notas,
+     nota objetivo y obtenida, plan de repaso, editar y borrar— aparece al abrirla, **en su sitio**:
+     crece hacia abajo (`Plegable`) y gana anchura (sale un poco al margen de la pantalla, sin pasar de
+     él). Sin navegar a la asignatura ni abrir una ventana. Las lecturas son de `cierreEstudios.js`. */
+  const cuenta = cuentaDeExamen(examen.fecha);
+  const nombre = titulo || examen.tema || 'Examen';
+  const { filas, notas } = detallesDeExamen(examen, { asignaturas, programas, conTema });
+  const estadoActual = examen.estado || 'proximo';
 
   // Ampliación del Dashboard — Centro de Control (apartado 6: "Examen de Biología — 3 días →
   // abrir directamente el examen") — `forzarAbierta` lo decide el padre (AsignaturaCard), que ya
@@ -232,43 +242,93 @@ export function ExamenItem({ examen, asignaturas = [], onUpdate, onEditar, onDel
   }
 
   return (
-    <Card id={`examen-${examen.id}`} style={{ padding: '0.9rem' }}>
-      <button onClick={() => setAbierto((a) => !a)} className="w-full flex items-center justify-between text-left">
-        <div>
-          <p className="text-sm font-semibold" style={{ color: COLORS.text }}>{examen.tema || 'Examen'}</p>
-          <p className="text-xs mt-0.5" style={{ color: COLORS.textMuted }}>
-            {formatFecha(examen.fecha)} · {dias >= 0 ? `en ${dias} días` : 'ya pasó'}
-            {examen.notaObjetivo && ` · objetivo: ${examen.notaObjetivo}`}
-            {examen.notaObtenida && ` · obtenida: ${examen.notaObtenida}`}
-          </p>
-        </div>
-        <ChevronDespliegue abierto={abierto} size={16} style={{ color: COLORS.textMuted }} />
-      </button>
-
-      <Plegable abierto={abierto}>{() => (
-        <div>
-          {dias < 0 && !examen.notaObtenida && (
-            <div className="mt-3">
-              <Field label="Nota obtenida (opcional, ya pasó el examen)">
-                <TextInput value={examen.notaObtenida || ''} onChange={(e) => onUpdate({ ...examen, notaObtenida: e.target.value })} />
-              </Field>
-            </div>
-          )}
-          <PlanRepaso examen={examen} onUpdatePlan={(plan) => onUpdate({ ...examen, planRepaso: plan })} accent={accent} />
-          <div className="flex items-center justify-between gap-2 mt-3">
-            {onEditar && (
-              <button
-                onClick={() => setEditando(true)} className="toque-44 inline-flex items-center gap-1.5 text-xs font-semibold"
-                style={{ color: accent }} aria-label={`Editar el examen ${examen.tema || 'Examen'}`}
-              >
-                <Pencil size={13} aria-hidden="true" /> Editar
-              </button>
+    <div
+      id={`examen-${examen.id}`} className="examen-tarjeta" data-abierta={abierto ? 'si' : 'no'}
+      /* La anchura: abierta sale medio rem a cada lado, dentro del margen de la pantalla (`px-4`):
+         nunca toca el borde ni crea scroll horizontal. Va con su token de duración y su curva. */
+      style={{
+        marginLeft: abierto ? '-0.5rem' : 0, marginRight: abierto ? '-0.5rem' : 0,
+        transition: transicion(['margin-left', 'margin-right'], 'medium'),
+      }}
+    >
+      <Card style={{ padding: '0.9rem 1rem' }}>
+        <button
+          onClick={() => setAbierto((a) => !a)} aria-expanded={abierto}
+          className="w-full flex items-center gap-3 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold truncate" style={{ color: COLORS.text }}>{nombre}</span>
+            <span className="block text-xs mt-0.5" style={{ color: COLORS.textMuted }}>{fechaDeExamen(examen.fecha)}</span>
+          </span>
+          <span className="flex-shrink-0 text-right">
+            {cuenta.cifra ? (
+              <>
+                <span className="block text-lg font-bold leading-none" style={{ color: accent }}>{cuenta.cifra}</span>
+                <span className="block text-[11px] mt-0.5" style={{ color: COLORS.textMuted }}>{cuenta.texto}</span>
+              </>
+            ) : (
+              <span className="block text-xs font-semibold" style={{ color: cuenta.dias === 0 || cuenta.dias === 1 ? accent : COLORS.textMuted }}>{cuenta.texto}</span>
             )}
-            <button onClick={() => onDelete(examen.id)} className="text-xs" style={{ color: COLORS.negative }}>Borrar examen</button>
+          </span>
+        </button>
+
+        <Plegable abierto={abierto}>{() => (
+          <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${COLORS.border}` }}>
+            <dl className="grid gap-x-4 gap-y-1.5 text-xs" style={{ gridTemplateColumns: 'auto 1fr' }}>
+              {filas.map((f) => (
+                <React.Fragment key={f.id}>
+                  <dt style={{ color: COLORS.textMuted }}>{f.etiqueta}</dt>
+                  <dd className="min-w-0 break-words" style={{ color: COLORS.text }}>{f.valor}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+            {notas && (
+              <div className="mt-3">
+                <p className="text-[11px] font-semibold" style={{ color: COLORS.textMuted }}>Notas</p>
+                <p className="text-xs mt-0.5 whitespace-pre-wrap break-words" style={{ color: COLORS.text }}>{notas}</p>
+              </div>
+            )}
+            {/* Apartado 3 de la ES F4 — su estado, con icono y palabra. Antes iba debajo de la
+                tarjeta, siempre a la vista; ahora es parte de lo que se abre. */}
+            {onEstado && (
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {ESTADOS_EXAMEN.map((e) => (
+                  <button
+                    key={e.id} onClick={() => onEstado(examen.id, e.id)}
+                    aria-pressed={estadoActual === e.id}
+                    className="toque-44 rounded-xl px-2.5 py-1 text-[11px] font-semibold transition-transform active:scale-95"
+                    style={{
+                      background: estadoActual === e.id ? hexToRgba(accent, 0.16) : COLORS.surface2,
+                      border: `1px solid ${estadoActual === e.id ? accent : COLORS.border}`,
+                      color: estadoActual === e.id ? accent : COLORS.textMuted,
+                    }}
+                  >{e.icono} {e.nombre}</button>
+                ))}
+              </div>
+            )}
+            {cuenta.dias !== null && cuenta.dias < 0 && !examen.notaObtenida && (
+              <div className="mt-3">
+                <Field label="Nota obtenida (opcional, ya pasó el examen)">
+                  <TextInput value={examen.notaObtenida || ''} onChange={(e) => onUpdate({ ...examen, notaObtenida: e.target.value })} />
+                </Field>
+              </div>
+            )}
+            <PlanRepaso examen={examen} onUpdatePlan={(plan) => onUpdate({ ...examen, planRepaso: plan })} accent={accent} />
+            <div className="flex items-center justify-between gap-2 mt-3">
+              {onEditar && (
+                <button
+                  onClick={() => setEditando(true)} className="toque-44 inline-flex items-center gap-1.5 text-xs font-semibold"
+                  style={{ color: accent }} aria-label={`Editar el examen ${examen.tema || 'Examen'}`}
+                >
+                  <Pencil size={13} aria-hidden="true" /> Editar
+                </button>
+              )}
+              <button onClick={() => onDelete(examen.id)} className="text-xs" style={{ color: COLORS.negative }}>Borrar examen</button>
+            </div>
           </div>
-        </div>
-      )}</Plegable>
-    </Card>
+        )}</Plegable>
+      </Card>
+    </div>
   );
 }
 
@@ -1010,8 +1070,11 @@ function FilaProxima({ fila, nombreAsignatura, accent, destacada, onIr }) {
   );
 }
 
-function ProximoEnEstudios({ estudios, accent, onIr, onVerTodos }) {
-  const panel = panelDelHome(estudios);
+function ProximoEnEstudios({ estudios, accent, onIr, onVerTodos, pintarExamen }) {
+  /* Rediseño de Exámenes (2026-12-09) — se empieza por los `PASO_VER_MAS` primeros y «Ver más» trae
+     los siguientes, hasta el último: el límite ya no esconde nada. */
+  const [cuantas, setCuantas] = useState(PASO_VER_MAS);
+  const panel = panelDelHome(estudios, todayISO(), { limite: cuantas });
   const resumen = resumenRapido(estudios);
   const nombreDe = (id) => (estudios.asignaturas || []).find((a) => a.id === id)?.nombre || '';
 
@@ -1023,8 +1086,9 @@ function ProximoEnEstudios({ estudios, accent, onIr, onVerTodos }) {
         <>
           <p className="text-xs font-bold tracking-wide mb-2" style={{ color: accent }}>HOY</p>
           <div className="space-y-1.5 mb-3">
-            {panel.hoy.map((f) => (
-              <FilaProxima key={`${f.tipo}-${f.id}`} fila={f} nombreAsignatura={nombreDe(f.asignaturaId)} accent={accent} destacada onIr={() => onIr(f)} />
+            {panel.hoy.map((f) => (f.tipo === 'examen' && pintarExamen
+              ? <div key={`${f.tipo}-${f.id}`}>{pintarExamen(f)}</div>
+              : <FilaProxima key={`${f.tipo}-${f.id}`} fila={f} nombreAsignatura={nombreDe(f.asignaturaId)} accent={accent} destacada onIr={() => onIr(f)} />
             ))}
           </div>
         </>
@@ -1045,14 +1109,31 @@ function ProximoEnEstudios({ estudios, accent, onIr, onVerTodos }) {
           <p className="text-xs mt-1" style={{ color: COLORS.textMuted }}>{VACIO_PROXIMO.detalle}</p>
         </Card>
       ) : (
-        <div className="space-y-1.5">
-          {panel.proximas.map((f) => (
-            <FilaProxima key={`${f.tipo}-${f.id}`} fila={f} nombreAsignatura={nombreDe(f.asignaturaId)} accent={accent} onIr={() => onIr(f)} />
-          ))}
+        <>
+          {/* 🚨 Un examen es su tarjeta, que se abre aquí mismo; una entrega o un evento siguen siendo
+              su fila, que lleva a su asignatura. `data-flip-id` con el id: lo que trae «Ver más» entra
+              sin hacer saltar lo de arriba (MS F10). */}
+          <ListaAnimada className="space-y-1.5">
+            {panel.proximas.map((f) => (
+              <div key={`${f.tipo}-${f.id}`} data-flip-id={`${f.tipo}-${f.id}`}>
+                {f.tipo === 'examen' && pintarExamen
+                  ? pintarExamen(f)
+                  : <FilaProxima fila={f} nombreAsignatura={nombreDe(f.asignaturaId)} accent={accent} onIr={() => onIr(f)} />}
+              </div>
+            ))}
+          </ListaAnimada>
           {panel.proximas.length === 0 && panel.hoy.length > 0 && (
             <p className="text-[11px]" style={{ color: COLORS.textMuted }}>Nada más por ahora.</p>
           )}
-        </div>
+          {/* ⚠️ Solo si queda algo: al llegar al último, desaparece (regla 8). */}
+          {panel.quedan > 0 && (
+            <button
+              onClick={() => setCuantas((c) => c + PASO_VER_MAS)}
+              className="toque-44 w-full mt-2 rounded-2xl py-2 text-xs font-semibold transition-transform active:scale-[0.99]"
+              style={{ color: accent, background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}
+            >Ver más</button>
+          )}
+        </>
       )}
 
       {/* Apartado 13 — tres cifras como mucho, y solo las que tienen algo que decir. */}
@@ -1066,7 +1147,7 @@ function ProximoEnEstudios({ estudios, accent, onIr, onVerTodos }) {
 }
 
 /* Apartados 8 y 9 — la vista completa. **No es otro sistema**: la misma lista, separada. */
-function TodosLosEventos({ estudios, accent, onIr, onCerrar }) {
+function TodosLosEventos({ estudios, accent, onIr, onCerrar, pintarExamen }) {
   const [filtro, setFiltro] = useState('todos');
   const listas = todasLasFechas(estudios, todayISO(), filtro);
   const nombreDe = (id) => (estudios.asignaturas || []).find((a) => a.id === id)?.nombre || '';
@@ -1075,8 +1156,9 @@ function TodosLosEventos({ estudios, accent, onIr, onCerrar }) {
     <div>
       <p className="text-xs font-bold tracking-wide mb-2" style={{ color: COLORS.textMuted }}>{titulo}</p>
       <div className="space-y-1.5">
-        {filas.map((f) => (
-          <FilaProxima key={`${f.tipo}-${f.id}`} fila={f} nombreAsignatura={nombreDe(f.asignaturaId)} accent={accent} onIr={() => onIr(f)} />
+        {filas.map((f) => (f.tipo === 'examen' && pintarExamen
+          ? <div key={`${f.tipo}-${f.id}`}>{pintarExamen(f)}</div>
+          : <FilaProxima key={`${f.tipo}-${f.id}`} fila={f} nombreAsignatura={nombreDe(f.asignaturaId)} accent={accent} onIr={() => onIr(f)} />
         ))}
       </div>
     </div>
@@ -1219,6 +1301,25 @@ export default function EstudiosView({ estudios, horarioTop = null, sueno, onAdd
     );
   };
 
+  /* Rediseño de Exámenes (2026-12-09) — un examen en una lista de TODAS las asignaturas (el Home y la
+     vista completa) es su tarjeta, que se abre en su sitio. El título sigue la regla de siempre
+     (`etiquetasDeFecha`: «Examen de Matemáticas»), y el tema pasa a lo que se abre. */
+  const tarjetaExamen = (fila) => {
+    const ex = (estudios.examenes || []).find((e) => e.id === fila.id);
+    if (!ex) return null;
+    const nombreAsig = (estudios.asignaturas || []).find((a) => a.id === ex.asignaturaId)?.nombre || '';
+    return (
+      <ExamenItem
+        examen={ex} asignaturas={estudios.asignaturas || []} programas={programas}
+        /* El nombre del examen es su tema (lo que el formulario llama «Nombre»): así dos exámenes de la
+           misma asignatura no se ven iguales. Solo sin tema se llama «Examen de {asignatura}». La
+           asignatura y el área salen al abrirla. */
+        titulo={(ex.tema || '').trim() ? null : etiquetasDeFecha(fila, nombreAsig).titulo}
+        onUpdate={onUpdateExamen} onEditar={accionesFecha.examen.editar} onDelete={onDeleteExamen} onEstado={accionesFecha.examen.estado} accent={accent}
+      />
+    );
+  };
+
   const cabecera = (
     <div className="flex items-center gap-2">
       {ruta.vista !== 'home' && (
@@ -1240,6 +1341,7 @@ export default function EstudiosView({ estudios, horarioTop = null, sueno, onAdd
       <TodosLosEventos
         estudios={estudios} accent={accent}
         onCerrar={() => setVerTodos(false)}
+        pintarExamen={tarjetaExamen}
         onIr={(f) => {
           const r = rutaDeFecha(estudios, f);
           if (r) { setVerTodos(false); setRuta(abrirSeccion(r.appId, r.ramaId, r.asignaturaId, r.seccion)); setFechaAbierta(f.id); }
@@ -1318,6 +1420,7 @@ export default function EstudiosView({ estudios, horarioTop = null, sueno, onAdd
         <ProximoEnEstudios
           estudios={estudios} accent={accent}
           onVerTodos={() => setVerTodos(true)}
+          pintarExamen={tarjetaExamen}
           onIr={(f) => {
             const r = rutaDeFecha(estudios, f);
             if (r) { setRuta(abrirSeccion(r.appId, r.ramaId, r.asignaturaId, r.seccion)); setFechaAbierta(f.id); }
@@ -1491,25 +1594,11 @@ export default function EstudiosView({ estudios, horarioTop = null, sueno, onAdd
               <div className="space-y-2">
                 {[...examenesAsig].sort((a, b) => ((a.fecha || '9999') > (b.fecha || '9999') ? 1 : -1)).map((ex) => (
                   <div key={ex.id}>
+                    {/* Apartado 3 — su estado, con icono y palabra: ahora dentro de la tarjeta abierta. */}
                     <ExamenItem
-                      examen={ex} asignaturas={asignaturasApp} onUpdate={onUpdateExamen} onEditar={accionesFecha.examen.editar} onDelete={onDeleteExamen} accent={accent}
+                      examen={ex} asignaturas={asignaturasApp} programas={programas} onUpdate={onUpdateExamen} onEditar={accionesFecha.examen.editar} onDelete={onDeleteExamen} onEstado={accionesFecha.examen.estado} accent={accent}
                       forzarAbierta={foco?.examenId === ex.id} onFocoConsumido={onFocoConsumido}
                     />
-                    {/* Apartado 3 — su estado, con icono y palabra. */}
-                    <div className="flex flex-wrap gap-1.5 mt-1 mb-1">
-                      {ESTADOS_EXAMEN.map((e) => (
-                        <button
-                          key={e.id} onClick={() => accionesFecha.examen.estado(ex.id, e.id)}
-                          aria-pressed={(ex.estado || 'proximo') === e.id}
-                          className="toque-44 rounded-xl px-2.5 py-1 text-[11px] font-semibold transition-transform active:scale-95"
-                          style={{
-                            background: (ex.estado || 'proximo') === e.id ? hexToRgba(accent, 0.16) : COLORS.surface2,
-                            border: `1px solid ${(ex.estado || 'proximo') === e.id ? accent : COLORS.border}`,
-                            color: (ex.estado || 'proximo') === e.id ? accent : COLORS.textMuted,
-                          }}
-                        >{e.icono} {e.nombre}</button>
-                      ))}
-                    </div>
                   </div>
                 ))}
               </div>
@@ -2004,7 +2093,7 @@ export default function EstudiosView({ estudios, horarioTop = null, sueno, onAdd
                 <div key={ex.id}>
                   <p className="text-[11px] mb-1" style={{ color: COLORS.textMuted }}>{nombreAsignatura(ex.asignaturaId)}</p>
                   <ExamenItem
-                    examen={ex} asignaturas={asignaturasApp} onUpdate={onUpdateExamen} onEditar={accionesFecha.examen.editar} onDelete={onDeleteExamen} accent={accent}
+                    examen={ex} asignaturas={asignaturasApp} programas={programas} onUpdate={onUpdateExamen} onEditar={accionesFecha.examen.editar} onDelete={onDeleteExamen} onEstado={accionesFecha.examen.estado} accent={accent}
                     forzarAbierta={foco?.examenId === ex.id} onFocoConsumido={onFocoConsumido}
                   />
                 </div>
