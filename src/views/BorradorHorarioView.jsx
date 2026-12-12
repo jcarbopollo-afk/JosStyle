@@ -17,7 +17,7 @@
    para ellos. Los cambios de un solo día siguen en la agenda, que es donde hay una fecha.
    =========================================================================== */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check, GripVertical, Clock, FileUp } from 'lucide-react';
+import { ArrowLeft, Undo2, Redo2, Plus, MoreHorizontal, AlertTriangle, Check, GripVertical, Clock, FileUp, MessageCircle, CalendarRange } from 'lucide-react';
 import { useArrastrarEnVertical } from '../components/gestosMotion';
 import { COLORS } from '../tokens';
 import { hexToRgba, addDays } from '../lib/helpers';
@@ -37,6 +37,7 @@ import { temporadaDeFecha } from '../lib/temporadasHorario';
 import { piezasDelBorrador, tituloDeHorarios } from '../lib/cuadriculaHorario';
 import CuadriculaHorario, { SelectorTemaCuadricula } from '../components/CuadriculaHorario';
 import ImportarHorarioView from './ImportarHorarioView';
+import AsistenteHorarioView from './AsistenteHorarioView';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -687,10 +688,11 @@ function Revisar({ nombre, plan, base, sustituir, accent, guardando, aviso, onGu
  * @param {function} onGuardado   ({ texto, resultado }) => void: tras guardar (o quedar pendiente).
  * @param {object}   avisoAlAbrir Opcional: lo que se acaba de hacer al abrirlo («Se ha creado «X», desactivado»).
  * @param {boolean}  importarAlAbrir Fase 5 · D-I2: se abre directamente en «Importar un horario» (el destino es este).
+ * @param {boolean}  asistenteAlAbrir Fase 6: se abre directamente en el Asistente («Crear un horario» → «Con el Asistente»).
  */
 export default function BorradorHorarioView({
   horarioId, horarioTop, historial, leerEstado, guardar, hoy, asignaturas = [], accent, onVolver, onGuardado, avisoAlAbrir = null,
-  importarAlAbrir = false,
+  importarAlAbrir = false, asistenteAlAbrir = false,
 }) {
   const [apertura] = useState(() => abrirBorrador(horarioTop, horarioId, { hoy }));
   const [borrador, setBorrador] = useState(apertura.ok ? apertura.borrador : null);
@@ -706,6 +708,9 @@ export default function BorradorHorarioView({
      añadió se conserva para corregirlo mientras el editor siga abierto. */
   const [importando, setImportando] = useState(Boolean(importarAlAbrir));
   const [importacion, setImportacion] = useState(null);
+  /* Fase 6 — el Asistente y «Organizar» sobre ESTE borrador (`docs/23`). La conversación vive aquí, en memoria. */
+  const [asistente, setAsistente] = useState(asistenteAlAbrir ? 'asistente' : null);
+  const [conversacion, setConversacion] = useState(null);
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
 
@@ -787,6 +792,20 @@ export default function BorradorHorarioView({
     setHoja(null);
     return r;
   };
+
+  /* ── El Asistente y «Organizar» (Fase 6) ── */
+  if (asistente) {
+    return (
+      <AsistenteHorarioView key={asistente} modo={asistente} destino={horario.nombre || 'Horario'} borrador={borrador}
+        leerEstado={leerEstado} hoy={hoy} asignaturas={asignaturas} accent={accent}
+        conversacion={asistente === 'asistente' ? conversacion : null}
+        onSalir={(c) => { if (asistente === 'asistente') setConversacion(c); setAsistente(null); }}
+        onAnadir={({ borrador: b, texto, conversacion: c }) => {
+          setBorrador(b); setConversacion(c); setAsistente(null);
+          setAviso({ tipo: 'hecho', texto });
+        }} />
+    );
+  }
 
   /* ── Importar (Fase 5) ── */
   if (importando) {
@@ -938,6 +957,17 @@ export default function BorradorHorarioView({
             className="inline-flex items-center gap-1 text-xs font-semibold toque-44 ml-4" style={{ color: accent }}>
             <FileUp size={13} aria-hidden="true" /> {importacion ? `Importar (${importacion.filas.length} sin añadir)` : 'Importar un horario'}
           </button>
+          {/* Fase 6 — el Asistente (órdenes y preguntas) y «Organizar» (repartir horas en los huecos), sobre este borrador. */}
+          <div className="flex flex-wrap gap-x-4">
+            <button type="button" onClick={() => { setMenuDia(null); setFranjasAbiertas(false); setAsistente('asistente'); }} data-borrador-asistente=""
+              className="inline-flex items-center gap-1 text-xs font-semibold toque-44" style={{ color: accent }}>
+              <MessageCircle size={13} aria-hidden="true" /> Asistente
+            </button>
+            <button type="button" onClick={() => { setMenuDia(null); setFranjasAbiertas(false); setAsistente('organizar'); }} data-borrador-organizar=""
+              className="inline-flex items-center gap-1 text-xs font-semibold toque-44" style={{ color: accent }}>
+              <CalendarRange size={13} aria-hidden="true" /> Organizar
+            </button>
+          </div>
           {/* C-98 / C-99 — la semana en cuadrícula: días arriba, las horas reales a la izquierda, cada actividad en su sitio. Tocar
               una abre su hoja, como en la lista de abajo. El tema es de este horario (se guarda con «Revisar y guardar»). */}
           <Card style={{ padding: '0.75rem 0.6rem' }}>

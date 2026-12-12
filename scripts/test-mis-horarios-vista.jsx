@@ -287,8 +287,10 @@ comprobar('🚨 motivoParaNoCrear: con un conflicto abierto o bloqueado, no (se 
 const fuente5 = leer('src/views/MisHorariosView.jsx').replace(/\/\*[\s\S]*?\*\//g, '');
 const fuenteH = leer('src/views/HorarioView.jsx');
 comprobar('🚨 es el formulario de siempre: Mis horarios importa CrearHorario de HorarioView y no tiene otro',
-  /* 🔄 F4-6 (DC-24): el formulario recibe además `copiables` («Copiar uno de mis horarios»); sigue siendo EL MISMO. */
-  /import \{ CrearHorario \} from '\.\/HorarioView'/.test(fuente5) && /<CrearHorario accent=\{accent\} onCancelar=\{\(\) => setCreando\(false\)\} onCrear=\{crear\} copiables=\{horariosParaCopiar\(horarioTop\)\} \/>/.test(fuente5)
+  /* 🔄 F4-6 (DC-24): el formulario recibe además `copiables` («Copiar uno de mis horarios»); sigue siendo EL MISMO.
+     🔄 F6 (`docs/23` §6): copiar solo se ofrece al crear «A mano»; con el Asistente o Importar, el mismo formulario sin copiables. */
+  /import \{ CrearHorario \} from '\.\/HorarioView'/.test(fuente5) && /<CrearHorario accent=\{accent\} onCancelar=\{\(\) => setCreando\(false\)\} onCrear=\{crear\} copiables=\{creando === 'mano' \? horariosParaCopiar\(horarioTop\) : null\} \/>/.test(fuente5)
+  && (fuente5.match(/<CrearHorario /g) || []).length === 1
   && /export function CrearHorario\(\{ accent, onCrear, onCancelar, copiables = null \}\)/.test(fuenteH) && !/function CrearHorario|Nuevo horario/.test(fuente5));
 comprobar('🚨 F4-6 · copiar uno de mis horarios es crearCopiaDeHorario (duplicarHorario, desactivado), no una copia a mano',
   /crearCopiaDeHorario\(horarioTop, \{ horarioId: campos\.copiarDe, nombre: campos\.nombre, hoy \}\)/.test(fuente5) && !/duplicarHorario/.test(fuente5));

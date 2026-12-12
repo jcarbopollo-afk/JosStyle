@@ -19889,7 +19889,9 @@ for (const [k, v] of Object.entries(deAntes_c89)) { if (v === undefined) delete 
    ⚠️ Sufijo `_mh3` en todos los nombres (archivo plano). Deja `almacen` como estaba. */
 const deAntes_mh3 = { horarioTop: almacen.horarioTop };
 const erroresAntes_mh3 = errores.length;
-const hoy_mh3 = new Date().toLocaleDateString('sv-SE');
+/* 🔄 «Hoy» es el de la PÁGINA, no el de Node (como en MH6): en el recorrido completo la página lleva el reloj fijo de
+   A-bis (`page.clock`, 2026-11-11) y con el de Node «hace 30 días» dejó de ser pasado para la página desde 2026-12-11. */
+const hoy_mh3 = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
 const dia_mh3 = (n) => { const d = new Date(`${hoy_mh3}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 almacen.horarioTop = {
   horarios: [
@@ -20277,6 +20279,11 @@ const porNombre_mh5 = (n) => (almacen.horarioTop?.horarios || []).find((x) => x 
 const enEditor_mh5 = () => page.evaluate(() => (document.querySelector('[data-mis-horarios-editor]') ? 'editor-de-siempre' : null) || document.querySelector('[data-borrador]')?.getAttribute('data-borrador') || null);
 const formulario_mh5 = () => page.evaluate(() => !!document.querySelector('[data-mis-horarios-formulario]'));
 const abrirMis_mh5 = async () => (await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios'));
+/* 🔄 Fase 6 (`docs/20` §8.1, `docs/23`): «Crear un horario» pregunta antes CÓMO (Crear a mano, Con el Asistente, Importar);
+   «Crear a mano» es el formulario de siempre. */
+const comoCrear_f6 = () => page.evaluate(() => [...document.querySelectorAll('[data-mis-horarios-crear-como]')].map((b) => b.getAttribute('data-mis-horarios-crear-como')).join());
+const elegirComo_f6 = (id) => page.evaluate((x) => { const b = document.querySelector(`[data-mis-horarios-crear-como="${x}"]`); if (!b) return false; b.click(); return true; }, id);
+const crearAMano_f6 = async () => (await pulsar('Crear un horario')) && (await esperarQue_abis(async () => (await comoCrear_f6()) !== '', 5000)) && (await elegirComo_f6('mano'));
 
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
@@ -20294,6 +20301,9 @@ const clasesInstituto_mh5 = formaClases_mh5();
 /* 1 · Cancelar no deja nada. */
 const intentos1_mh5 = intentosProtegidos.length;
 ok(await pulsar('Crear un horario'), 'MH5 — «Crear un horario» (la acción principal de Mis horarios)');
+ok(await esperarQue_abis(async () => (await comoCrear_f6()) === 'mano,asistente,importar', 5000) && !(await formulario_mh5()),
+  `🔄 F6 · MH5 — …pregunta antes cómo: «Crear a mano» primero, «Con el Asistente» e «Importar» (${await comoCrear_f6()})`);
+ok(await elegirComo_f6('mano'), 'MH5 — «Crear a mano»');
 ok(await esperarQue_abis(formulario_mh5, 5000) && /Nuevo horario/.test(await ver()), 'MH5 — …abre el formulario de siempre («Nuevo horario»)');
 ok(/Nace desactivado: no sale en tu agenda hasta que lo actives/.test(await ver()), 'MH5 — …y dice que nace desactivado');
 await page.fill('[data-mis-horarios-formulario] input', 'Borrador MH5');
@@ -20305,7 +20315,7 @@ ok(intentosProtegidos.length === intentos1_mh5 && (almacen.horarioTop?.horarios 
 
 /* 2 · Crear: desactivado, por el escritor protegido, ids nuevos, el otro igual; y entonces se abre el editor. */
 const intentos2_mh5 = intentosProtegidos.length;
-ok(await pulsar('Crear un horario'), 'MH5 — «Crear un horario» otra vez');
+ok(await crearAMano_f6(), 'MH5 — «Crear un horario» → «Crear a mano» otra vez');
 await esperarQue_abis(formulario_mh5, 5000);
 await page.fill('[data-mis-horarios-formulario] input', 'Academia MH5');
 ok(await pulsar('Crear'), 'MH5 — «Crear»');
@@ -20360,7 +20370,7 @@ await esperarTexto(/Instituto MH5/);
 await page.waitForTimeout(800);
 ABORTAR_ESCRITURA.add('horarioTop');
 await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-ok(await pulsar('Crear un horario'), 'MH5 — sin red, «Crear un horario»');
+ok(await crearAMano_f6(), 'MH5 — sin red, «Crear un horario» → «Crear a mano»');
 await esperarQue_abis(formulario_mh5, 5000);
 await page.fill('[data-mis-horarios-formulario] input', 'Sinred MH5');
 ok(await pulsar('Crear'), 'MH5 — …«Crear»');
@@ -21600,7 +21610,7 @@ ok(foto_mh13() === guardado7b_mh13 && intentosProtegidos.length === intentos7b_m
   const forma_mh13 = () => JSON.stringify(original_mh13 && [(almacen.horarioTop?.horarios || []).find((x) => x && x.id === original_mh13.id), bloquesDe_mh4(original_mh13.id)]);
   const formaAntes_mh13 = forma_mh13();
   const clasesOriginal_mh13 = bloquesDe_mh4(original_mh13?.id).map((b) => [b.inicio, b.fin, b.titulo]).sort().join('|');
-  ok(await pulsar('Crear un horario') && await esperarQue_abis(formulario_mh5, 5000), 'MH13 — «Crear un horario» abre el primer paso');
+  ok(await crearAMano_f6() && await esperarQue_abis(formulario_mh5, 5000), 'MH13 — «Crear un horario» → «Crear a mano» abre el primer paso');
   const plantillas_mh13 = await page.evaluate(() => [...document.querySelectorAll('[data-crear-plantilla]')].map((b) => [b.getAttribute('data-crear-plantilla'), b.getAttribute('aria-pressed')]));
   ok(plantillas_mh13.map((x) => x[0]).join(',') === 'colegio,semana,tarde,vacio' && plantillas_mh13.filter((x) => x[1] === 'true').map((x) => x[0]).join() === 'colegio',
     `MH13 — «¿Desde dónde?»: las cuatro plantillas como botones, Colegio elegida (${JSON.stringify(plantillas_mh13)})`);
@@ -22789,6 +22799,168 @@ ok(nuevos_mh19.length === 0, `MH19 — ni un error en la consola${nuevos_mh19.le
 errores.splice(erroresAntes_mh19);
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 for (const [k, v] of Object.entries(deAntes_mh19)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios F6 · el Asistente y «Organizar» en el borrador, tocándolo (`docs/23`) ──────────────────────────────────
+   Fase 6 (Josué, 2026-12-12; C-103: por reglas, sin IA generativa). Dos horarios activos: Instituto (Mates lunes y
+   miércoles 08–09) y Conservatorio (Piano jueves 17–18). Lo que se comprueba, TOCÁNDOLO:
+     · «Asistente» abre su pantalla dentro del borrador; una orden completa da UNA línea de propuesta; «Añadir al
+       borrador» la mete en el borrador (no en la cuenta: ni un intento de escritura);
+     · una orden que coincide con el OTRO horario: la línea dice «coincide» y con qué, y no se puede añadir (N-1);
+     · una orden incompleta pregunta con botones (días) y por escrito (la hora); «Quitar» y «Volver a poner» una línea;
+       al salir y volver, la conversación sigue;
+     · «Organizar»: sin nombre lo pide; con lunes y miércoles, 2 horas de 1 h por la tarde, propone 16–17 los dos días;
+       añadido en UN paso (un Deshacer lo quita todo);
+     · «Revisar y guardar» lo lleva a la cuenta por el guardado protegido;
+     · «Crear un horario» → «Con el Asistente» crea el horario y abre su borrador directamente en el Asistente;
+     · a 320 y 390 px nada se sale de lado; ni un error en la consola.
+   ⚠️ Sufijo `_f6`. Deja `almacen` como estaba. */
+const deAntes_f6 = Object.fromEntries([...new Set(Object.keys(almacen))].filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+if (!('horarioTop' in deAntes_f6)) deAntes_f6.horarioTop = undefined;
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_f6 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('f6-i', 'Instituto F6', { tipo: 'otro' }), hor_mh4('f6-c', 'Conservatorio F6', { tipo: 'otro' })],
+  actividades: [],
+  bloques: [
+    { id: 'f6m1', horarioId: 'f6-i', columnaId: 'f6-i-c1', inicio: '08:00', fin: '09:00', titulo: 'Mates F6' },
+    { id: 'f6m3', horarioId: 'f6-i', columnaId: 'f6-i-c3', inicio: '08:00', fin: '09:00', titulo: 'Mates F6' },
+    { id: 'f6p4', horarioId: 'f6-c', columnaId: 'f6-c-c4', inicio: '17:00', fin: '18:00', titulo: 'Piano F6' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const toca_f6 = (sel) => page.evaluate((x) => { const e = document.querySelector(x); if (!e || e.disabled) return false; e.click(); return true; }, sel);
+const lineas_f6 = () => page.evaluate(() => [...document.querySelectorAll('[data-asistente-linea]')].map((l) => ({ estado: l.getAttribute('data-asistente-linea'), texto: l.innerText.replace(/\s+/g, ' ').trim() })));
+const anadirApagado_f6 = () => page.evaluate(() => { const b = document.querySelector('[data-asistente-anadir] button'); return b ? b.disabled : null; });
+const decir_f6 = async (t) => { await page.fill('[data-asistente-entrada]', t); const r = await toca_f6('[data-asistente-enviar]'); await page.waitForTimeout(350); return r; };
+const botonCon_f6 = (campo, texto) => page.evaluate(([c, t]) => {
+  const b = [...document.querySelectorAll(`[data-asistente-boton="${c}"]`)].find((x) => x.innerText.trim() === t);
+  if (!b) return false; b.click(); return true;
+}, [campo, texto]);
+const clasesDia_f6 = (dia) => page.evaluate((d) => [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-clase]`)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), dia);
+const cuenta_f6 = () => page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText.trim() || '');
+const deLado_f6 = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'F6 — Mis horarios, con dos activos');
+await page.waitForTimeout(800);
+const guardado0_f6 = JSON.stringify(almacen.horarioTop);
+const intentos0_f6 = intentosProtegidos.length;
+ok(await pulsar('Editar «Instituto F6»') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — el borrador de Instituto F6');
+
+/* 1 · Una orden completa → una línea → al borrador. */
+ok(await toca_f6('[data-borrador-asistente]'), 'F6 — «Asistente» en el borrador');
+ok(await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-asistente-horario]')?.getAttribute('data-asistente-horario') === 'asistente'), 5000)
+  && /En «Instituto F6»/.test(await ver()) && /Dime qué quieres cambiar en este horario/.test(await ver()), 'F6 — …abre el Asistente de ESTE horario, con su saludo y ejemplos');
+ok(!/\bIA\b|inteligencia artificial/i.test(await page.evaluate(() => document.querySelector('[data-asistente-horario]').innerText)), 'F6 — …y no dice «IA» (Anexo §1: «Asistente»)');
+ok(await decir_f6('Pon Robótica F6 el sábado de 10 a 11'), 'F6 — «Pon Robótica F6 el sábado de 10 a 11»');
+{
+  const l = await lineas_f6();
+  ok(l.length === 1 && l[0].estado === 'ok' && /\+ Robótica F6 · sábado 10:00–11:00/.test(l[0].texto), `F6 — …UNA línea, que vale (${JSON.stringify(l)})`);
+}
+ok(await anadirApagado_f6() === false && /Añadir al borrador \(1\)/.test(await ver()), 'F6 — «Añadir al borrador (1)»');
+ok(await toca_f6('[data-asistente-anadir] button'), 'F6 — «Añadir al borrador»');
+ok(!!(await esperarTexto(/Borrador · Instituto F6/)) && /Añadido al borrador/.test(await ver()), 'F6 — …vuelve al borrador y lo dice');
+ok((await clasesDia_f6(6)).some((t) => /Robótica F6.*10:00–11:00/.test(t)) && /1 cambio/.test(await cuenta_f6()), `F6 — …el sábado tiene Robótica F6 y hay «1 cambio» (${await cuenta_f6()})`);
+await page.waitForTimeout(500);
+ok(intentosProtegidos.length === intentos0_f6 && JSON.stringify(almacen.horarioTop) === guardado0_f6, '🚨 F6 — el Asistente NO HA ESCRITO NADA en la cuenta');
+
+/* 2 · N-1: con el otro horario, se enseña y no se añade. */
+ok(await toca_f6('[data-borrador-asistente]') && await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-asistente-entrada]')), 5000), 'F6 — otra vez el Asistente');
+ok(await decir_f6('Pon Ajedrez F6 el jueves de 17 a 18'), 'F6 — «Pon Ajedrez F6 el jueves de 17 a 18» (a la vez que Piano F6, del otro horario)');
+{
+  const l = await lineas_f6();
+  ok(l.length === 1 && l[0].estado === 'coincide' && /Coincidiría con otra actividad/.test(l[0].texto) && /Piano F6|Conservatorio F6/.test(l[0].texto),
+    `🚨 F6 — …la línea dice que coincide, y con qué (${JSON.stringify(l)})`);
+}
+ok(await anadirApagado_f6() === true && /Nada que añadir/.test(await ver()), '🚨 F6 — …y no se puede añadir');
+ok(await toca_f6('[data-asistente-descartar]') && !(await lineas_f6()).length, 'F6 — «Descartar la propuesta»');
+
+/* 3 · Preguntas con botones y por escrito; quitar y volver a poner una línea. */
+ok(await decir_f6('Pon Robótica F6'), 'F6 — «Pon Robótica F6» (sin días ni horas)');
+ok(/¿Qué días\?/.test(await ver()) && await page.evaluate(() => document.querySelectorAll('[data-asistente-boton="dias"]').length) === 8, 'F6 — …pregunta los días, con botones');
+ok(await botonCon_f6('dias', 'Lunes'), 'F6 — botón «Lunes»');
+await page.waitForTimeout(350);
+ok(/¿A qué hora empieza\?/.test(await ver()), 'F6 — …pregunta la hora (no la rellena)');
+ok(await decir_f6('a las 5 de la tarde'), 'F6 — «a las 5 de la tarde»');
+ok(/¿Hasta qué hora, o cuánto dura\?/.test(await ver()), 'F6 — …pregunta hasta cuándo');
+ok(await botonCon_f6('duracion', '1 hora'), 'F6 — botón «1 hora»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_f6();
+  ok(l.length === 1 && l[0].estado === 'ok' && /\+ Robótica F6 · lunes 17:00–18:00/.test(l[0].texto), `F6 — …la propuesta (${JSON.stringify(l)})`);
+}
+ok(await toca_f6('[data-asistente-linea-quitar]'), 'F6 — «Quitar» la línea');
+await page.waitForTimeout(300);
+ok((await lineas_f6())[0]?.estado === 'quitada' && await anadirApagado_f6() === true, 'F6 — …queda tachada y no hay nada que añadir');
+ok(await toca_f6('[data-asistente-linea-devolver]'), 'F6 — «Volver a poner»');
+await page.waitForTimeout(300);
+ok((await lineas_f6())[0]?.estado === 'ok' && await anadirApagado_f6() === false, 'F6 — …vuelve');
+ok(await toca_f6('[data-asistente-volver]') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — volver al borrador sin añadir');
+ok(!(await clasesDia_f6(1)).some((t) => /Robótica/.test(t)), 'F6 — …no se ha añadido nada');
+ok(await toca_f6('[data-borrador-asistente]') && await esperarQue_abis(async () => (await lineas_f6()).length === 1, 5000)
+  && Number(await page.evaluate(() => document.querySelector('[data-asistente-mensajes]')?.getAttribute('data-asistente-mensajes'))) > 0,
+  'F6 — al volver al Asistente, la conversación y la propuesta siguen');
+ok(await deLado_f6() <= 0, `F6 — a 390 px, nada se sale de lado (${await deLado_f6()})`);
+await page.setViewportSize({ width: 320, height: 700 });
+await page.waitForTimeout(400);
+ok(await deLado_f6() <= 0, `F6 — a 320 px, tampoco (${await deLado_f6()})`);
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await toca_f6('[data-asistente-volver]') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — de vuelta al borrador');
+
+/* 4 · Organizar. */
+ok(await toca_f6('[data-borrador-organizar]') && await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-organizar]')), 5000), 'F6 — «Organizar»');
+ok(await toca_f6('[data-organizar-proponer] button') && /Escribe qué quieres organizar/.test(await ver()), 'F6 — sin nombre: lo pide (no inventa nada)');
+await page.fill('[data-organizar-nombre]', 'Estudio F6');
+await page.fill('[data-organizar-cantidad]', '2');
+await page.selectOption('[data-organizar-duracion]', '60');
+ok(await toca_f6('[data-organizar-dia="1"]') && await toca_f6('[data-organizar-dia="3"]'), 'F6 — lunes y miércoles');
+ok(await toca_f6('[data-organizar-proponer] button') && /entre qué horas/i.test(await ver()), 'F6 — sin horas del día: las pide');
+ok(await toca_f6('[data-organizar-parte="tarde"]') && await page.evaluate(() => document.querySelector('[data-organizar-desde]').value) === '16:00', 'F6 — «Tarde · 16:00–20:00» escribe sus horas, a la vista');
+ok(await toca_f6('[data-organizar-proponer] button'), 'F6 — «Buscar huecos»');
+await page.waitForTimeout(400);
+{
+  const l = await lineas_f6();
+  ok(l.length === 2 && l.every((x) => x.estado === 'ok') && /\+ Estudio F6 · lunes 16:00–17:00/.test(l[0].texto) && /\+ Estudio F6 · miércoles 16:00–17:00/.test(l[1].texto),
+    `F6 — …dos sesiones, lunes y miércoles de 16 a 17 (${JSON.stringify(l)})`);
+}
+ok(await toca_f6('[data-asistente-anadir] button') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — «Añadir al borrador (2)»');
+ok((await clasesDia_f6(1)).some((t) => /Estudio F6/.test(t)) && (await clasesDia_f6(3)).some((t) => /Estudio F6/.test(t)), 'F6 — …en el lunes y el miércoles');
+ok(await pulsar('Deshacer en el borrador'), 'F6 — «Deshacer»');
+await page.waitForTimeout(300);
+ok(!(await clasesDia_f6(1)).some((t) => /Estudio F6/.test(t)) && !(await clasesDia_f6(3)).some((t) => /Estudio F6/.test(t)) && (await clasesDia_f6(6)).some((t) => /Robótica F6/.test(t)),
+  '🚨 F6 — …UN Deshacer quita las dos sesiones (y deja lo de antes)');
+ok(await pulsar('Rehacer en el borrador'), 'F6 — «Rehacer»');
+await page.waitForTimeout(300);
+ok(intentosProtegidos.length === intentos0_f6 && JSON.stringify(almacen.horarioTop) === guardado0_f6, '🚨 F6 — «Organizar» tampoco ha escrito nada');
+
+/* 5 · Guardar por el camino de siempre. */
+ok(await pulsar('Revisar y guardar') && /No coincide con nada/.test(await esperarTexto(/No coincide con nada/)), 'F6 — «Revisar y guardar»: no coincide con nada');
+ok(await pulsar('Guardar en mi horario'), 'F6 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => bloquesDe_mh4('f6-i').length === 5, 10000), `🚨 F6 — LLEGA A LA CUENTA (${bloquesDe_mh4('f6-i').length} actividades en Instituto F6)`);
+ok(JSON.stringify(bloquesDe_mh4('f6-c').map((b) => [b.id, b.columnaId, b.inicio, b.fin])) === JSON.stringify([['f6p4', 'f6-c-c4', '17:00', '18:00']]), '🚨 F6 — …el otro horario, intacto');
+
+/* 6 · «Crear un horario» → «Con el Asistente». */
+await esperarTexto(/Mis horarios/);
+await page.waitForTimeout(600);
+ok(await pulsar('Crear un horario') && await esperarQue_abis(async () => (await comoCrear_f6()) === 'mano,asistente,importar', 5000), 'F6 — «Crear un horario»: las tres maneras');
+ok(await elegirComo_f6('asistente') && await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-mis-horarios-formulario]')?.getAttribute('data-mis-horarios-formulario') === 'asistente'), 5000)
+  && /se abre su borrador con el Asistente/.test(await ver()), 'F6 — «Con el Asistente»: primero el nombre, y dice lo que viene después');
+await page.fill('[data-mis-horarios-formulario] input', 'Nuevo F6');
+ok(await pulsar('Crear'), 'F6 — «Crear»');
+ok(await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-asistente-horario]')?.getAttribute('data-asistente-horario') === 'asistente'), 10000)
+  && /En «Nuevo F6»/.test(await ver()), 'F6 — …se crea y se abre su borrador DIRECTAMENTE en el Asistente');
+{
+  const nuevo = (almacen.horarioTop?.horarios || []).find((h) => h && h.nombre === 'Nuevo F6');
+  ok(nuevo && nuevo.activo === false, '🚨 F6 — …el horario nuevo está en la cuenta, desactivado');
+}
+const nuevos_f6 = errores.slice(erroresAntes_f6).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_f6.length === 0, `F6 — ni un error en la consola${nuevos_f6.length ? `: ${nuevos_f6.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_f6);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_f6)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 await page.reload({ waitUntil: 'networkidle' });
 
 /* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────

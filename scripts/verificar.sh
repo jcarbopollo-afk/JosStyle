@@ -2313,6 +2313,16 @@ else
   fallo "Falla la agrupación de asignaturas y profesores de la importación (C-102)"; grep '✗' /tmp/jc_asignaturas_importacion.log
 fi
 
+# Horarios · Fase 6, el Asistente por reglas y la organización automática (`docs/23`, C-103): entiende órdenes en
+# castellano (días, horas, duraciones), pregunta lo que falta sin rellenarlo, propone línea a línea, una coincidencia (con
+# este u otro horario activo, N-1) se enseña y no se añade, todo entra al borrador en UN paso, reparte sesiones en huecos
+# libres, y no usa IA generativa, red ni guardado.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asistente-horario.mjs >/tmp/jc_asistente_horario.log 2>&1; then
+  ok "Asistente de Horarios y organización automática (Horarios F6) — $(grep -c '✓' /tmp/jc_asistente_horario.log) comprobaciones"
+else
+  fallo "Falla el Asistente de Horarios o la organización automática (F6)"; grep '✗' /tmp/jc_asistente_horario.log
+fi
+
 # Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
 # de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
 if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then

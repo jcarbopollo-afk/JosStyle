@@ -1055,4 +1055,8 @@ que manda sobre todas las que vengan — **no se pregunta, se anota y se sigue**
   - [x] I-0 alcance · [x] I-1 horas, días y tablas · [x] I-2 por filas con N-1 (C-94), duplicados (D-I4) y coincidencias entre filas (D-I5)
   - [x] I-3 cajas a tabla, dudas y foto girada · [x] I-4 OCR en el aparato (D-I1) y PDF · [x] I-5 destino (D-I2), revisión y «Añadir al borrador» (D-I3)
   - [ ] Prueba en el iPhone (Josué): foto real, PDF, texto pegado; tiempo y memoria en Safari · [ ] umbral de confianza con fotos reales (D-I6)
-- [ ] Fases 6 a 8 (Asistente, integraciones y sincronización, verificación y lanzamiento): sin empezar.
+- [x] **Fase 6 — Asistente y organización** (v3.168.0, 2026-12-12): cerrada en código con limitaciones documentadas (`docs/23` §8). Por reglas, sin IA generativa (C-103).
+  - [x] F6-0 auditoría y alcance · [x] F6-1 motor del Asistente (órdenes, preguntas, propuesta, N-1, un paso) · [x] F6-2 organización automática
+  - [x] F6-3 pantallas (Asistente, Organizar, «¿Cómo quieres crearlo?») y recorrido · [x] F6-4 mutaciones, `verificar.sh`, documentación, versión
+  - [ ] Prueba en el iPhone (Josué)
+- [ ] Fases 7 y 8 (integraciones y sincronización, verificación y lanzamiento): sin empezar.

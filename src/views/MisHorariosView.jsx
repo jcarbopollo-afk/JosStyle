@@ -35,7 +35,7 @@
    ⚠️ La fecha llega de `App.jsx` (`hoy`, local): aquí nadie llama a `new Date()`.
    =========================================================================== */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Pencil, Power, ArchiveRestore, MoreHorizontal, Plus, FileUp } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Pencil, Power, ArchiveRestore, MoreHorizontal, Plus, FileUp, MessageCircle } from 'lucide-react';
 import { COLORS } from '../tokens';
 import { hexToRgba, todayISO } from '../lib/helpers';
 import { Card, SectionTitle, PrimaryButton, GhostBtn, Field, TextInput } from '../components/ui';
@@ -90,6 +90,42 @@ const colorDeEstado = (id, accent) => ({
 }[id] || COLORS.textMuted);
 
 const clasesDe = (n) => (n === 0 ? 'Sin clases todavía' : n === 1 ? '1 clase' : `${n} clases`);
+
+/* 🗂 Fase 6 · `docs/20` §8.1 — las maneras de crear un horario, con el mismo peso y «Crear a mano» primero. La pantalla
+   solo existe con más de una (el Asistente y la importación viven en el borrador: sin él, se va directo a «Crear a mano»).
+   Las tres empiezan igual (nombre y de qué es; nace desactivado) y abren el borrador del horario nuevo de una forma. */
+export const MANERAS_DE_CREAR = Object.freeze([
+  Object.freeze({ id: 'mano', titulo: 'Crear a mano', texto: 'Empiezas con el horario vacío y lo rellenas tú, día a día.', icono: Pencil }),
+  Object.freeze({ id: 'asistente', titulo: 'Con el Asistente', texto: 'Le dices lo que quieres («Pon Inglés los lunes de 17 a 18») y te propone los cambios.', icono: MessageCircle }),
+  Object.freeze({ id: 'importar', titulo: 'Importar', texto: 'Desde una foto, un PDF o una tabla pegada.', icono: FileUp }),
+]);
+
+function ElegirComoCrear({ accent, onElegir, onCancelar }) {
+  return (
+    <Card>
+      <div data-mis-horarios-como-crear="">
+        <p className="text-sm font-semibold mb-2" style={{ color: COLORS.text }}>¿Cómo quieres crearlo?</p>
+        <div className="space-y-2">
+          {MANERAS_DE_CREAR.map((m) => {
+            const Icono = m.icono;
+            return (
+              <button key={m.id} type="button" onClick={() => onElegir(m.id)} data-mis-horarios-crear-como={m.id}
+                className="w-full text-left rounded-xl px-3 py-3 toque-44 flex items-start gap-3"
+                style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}>
+                <Icono size={18} aria-hidden="true" style={{ color: accent, flexShrink: 0, marginTop: 2 }} />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold" style={{ color: COLORS.text }}>{m.titulo}</span>
+                  <span className="block text-xs mt-0.5" style={{ color: COLORS.textMuted }}>{m.texto}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" onClick={onCancelar} className="text-xs font-semibold toque-44 mt-2" style={{ color: accent }}>Cancelar</button>
+      </div>
+    </Card>
+  );
+}
 
 function EstadoHorario({ estado, accent }) {
   return (
@@ -398,9 +434,10 @@ export default function MisHorariosView({
   const [bloqueo, setBloqueo] = useState(null);       // { horarioId, comprobacion }: Activar no se ha hecho (N-1)
   const [panel, setPanel] = useState(null);           // { horarioId, tipo }: «Cambiar nombre y fechas» o «Eliminar» abierto
   const [aviso, setAviso] = useState(null);           // { tipo: 'guardando' | 'hecho' | 'pendiente' | 'error', texto, hecho?, abrir? }
-  const [creando, setCreando] = useState(false);      // Paso 5: el formulario de crear, en memoria (nada guardado)
+  const [creando, setCreando] = useState(false);      // Paso 5: false | 'elegir' (Fase 6, `docs/20` §8.1) | 'mano' | 'asistente' | 'importar'
   const [eligiendoDestino, setEligiendoDestino] = useState(false); // Fase 5 · D-I2: ¿en qué horario se importa?
   const [importarAlAbrir, setImportarAlAbrir] = useState(false);
+  const [asistenteAlAbrir, setAsistenteAlAbrir] = useState(false); // Fase 6: el horario nuevo se abre en el Asistente
   const ocupado = useRef(false);
   /* 🛡 C-1 — el borrador que está abierto (ver abajo): sigue abierto aunque Horarios pase a solo lectura. */
   const borradorAbiertoRef = useRef(null);
@@ -472,7 +509,7 @@ export default function MisHorariosView({
   /* Una acción de la tarjeta. Se calcula sobre el horario de AHORA (no sobre el del pintado anterior); si no se puede,
      se dice por qué y no se escribe nada. Una a la vez: un segundo toque mientras se guarda la primera no hace nada. */
   const ejecutar = (accion, horario) => {
-    if (accion === 'editar') { setBloqueo(null); setPanel(null); setAviso(null); setImportarAlAbrir(false); setEditando(horario.id); return; }
+    if (accion === 'editar') { setBloqueo(null); setPanel(null); setAviso(null); setImportarAlAbrir(false); setAsistenteAlAbrir(false); setEditando(horario.id); return; }
     if (ACCIONES_DE_EDICION.includes(accion)) {
       if (typeof onCambiar !== 'function' || soloLectura) return;
       setBloqueo(null); setAviso(null);
@@ -513,6 +550,9 @@ export default function MisHorariosView({
       : crearHorarioNuevo(horarioTop, { ...campos, hoy });
     if (!r.aplicado) { setCreando(false); setAviso({ tipo: 'error', texto: r.texto }); return; }
     setBloqueo(null);
+    /* Fase 6 — cómo se abre el borrador del horario nuevo: en el Asistente, en «Importar» o vacío. */
+    setImportarAlAbrir(creando === 'importar');
+    setAsistenteAlAbrir(creando === 'asistente');
     setCreando(false);
     ocupado.current = true;
     setAviso({ tipo: 'guardando', texto: 'Guardando…' });
@@ -565,12 +605,13 @@ export default function MisHorariosView({
       <BorradorHorarioView key={editando} horarioId={editando} horarioTop={horarioTop} historial={historial}
         leerEstado={() => ahoraRef.current} guardar={onGuardarBorrador} hoy={hoy} asignaturas={asignaturas} accent={accent}
         avisoAlAbrir={aviso && aviso.tipo === 'hecho' ? aviso : null}
-        importarAlAbrir={importarAlAbrir}
-        onVolver={() => { setEditando(null); setImportarAlAbrir(false); }}
+        importarAlAbrir={importarAlAbrir} asistenteAlAbrir={asistenteAlAbrir}
+        onVolver={() => { setEditando(null); setImportarAlAbrir(false); setAsistenteAlAbrir(false); }}
         onGuardado={({ texto, resultado }) => {
           const h = guardado;
           setEditando(null);
           setImportarAlAbrir(false);
+          setAsistenteAlAbrir(false);
           const versiones = h ? { id: h.id } : null;
           if (resultado === 'pendiente') setAviso({ tipo: 'pendiente', texto, hecho: 'Guardado en tu agenda.', versiones });
           else setAviso({ tipo: 'hecho', texto, versiones });
@@ -626,7 +667,7 @@ export default function MisHorariosView({
       {/* Paso 5 — la acción principal de la pantalla (`docs/20` §7.1). Con el formulario abierto, no se repite. */}
       {puedeCrear && !creando && datos && !datos.vacio && (
         <div data-mis-horarios-crear="">
-          <PrimaryButton accent={accent} icon={Plus} onClick={() => { setBloqueo(null); setAviso(null); setEligiendoDestino(false); setCreando(true); }}>Crear un horario</PrimaryButton>
+          <PrimaryButton accent={accent} icon={Plus} onClick={() => { setBloqueo(null); setAviso(null); setEligiendoDestino(false); setCreando(conBorrador ? 'elegir' : 'mano'); }}>Crear un horario</PrimaryButton>
         </div>
       )}
       {/* Fase 5 · D-I2 — importar: primero se elige en qué horario (el destino), después se abre su borrador. */}
@@ -639,7 +680,7 @@ export default function MisHorariosView({
               <div className="space-y-1.5">
                 {destinosDeImportacion.map((h) => (
                   <button key={h.id} type="button" data-mis-horarios-destino-opcion={h.id}
-                    onClick={() => { setEligiendoDestino(false); setAviso(null); setBloqueo(null); setPanel(null); setImportarAlAbrir(true); setEditando(h.id); }}
+                    onClick={() => { setEligiendoDestino(false); setAviso(null); setBloqueo(null); setPanel(null); setImportarAlAbrir(true); setAsistenteAlAbrir(false); setEditando(h.id); }}
                     className="w-full text-left rounded-lg px-3 py-2 toque-44 flex items-center gap-2" style={{ background: COLORS.surface2 }}>
                     <span className="text-sm flex-1 min-w-0 truncate" style={{ color: COLORS.text }}>{h.nombre || 'Horario'}</span>
                     <EstadoHorario estado={h.estado} accent={accent} />
@@ -657,9 +698,17 @@ export default function MisHorariosView({
           </button>
         )
       )}
-      {puedeCrear && creando && (
-        <div data-mis-horarios-formulario="">
-          <CrearHorario accent={accent} onCancelar={() => setCreando(false)} onCrear={crear} copiables={horariosParaCopiar(horarioTop)} />
+      {puedeCrear && creando === 'elegir' && (
+        <ElegirComoCrear accent={accent} onElegir={(id) => setCreando(id)} onCancelar={() => setCreando(false)} />
+      )}
+      {puedeCrear && creando && creando !== 'elegir' && (
+        <div data-mis-horarios-formulario={creando}>
+          {creando !== 'mano' && (
+            <p className="text-xs px-1 mb-2" style={{ color: COLORS.textMuted }}>
+              {creando === 'asistente' ? 'Primero, el nombre. Después se abre su borrador con el Asistente.' : 'Primero, el nombre. Después se abre su borrador para importar.'}
+            </p>
+          )}
+          <CrearHorario accent={accent} onCancelar={() => setCreando(false)} onCrear={crear} copiables={creando === 'mano' ? horariosParaCopiar(horarioTop) : null} />
           <p className="text-xs px-1 mt-2" style={{ color: COLORS.textMuted }}>
             Nace desactivado: no sale en tu agenda hasta que lo actives.
           </p>
@@ -692,7 +741,7 @@ export default function MisHorariosView({
               <p className="text-xs mt-1 mb-3" style={{ color: COLORS.textMuted }}>Crea uno: nace desactivado y lo activas cuando esté listo.</p>
               {!creando && (
                 <div data-mis-horarios-crear="">
-                  <PrimaryButton accent={accent} icon={Plus} onClick={() => { setAviso(null); setCreando(true); }}>Crear un horario</PrimaryButton>
+                  <PrimaryButton accent={accent} icon={Plus} onClick={() => { setAviso(null); setCreando(conBorrador ? 'elegir' : 'mano'); }}>Crear un horario</PrimaryButton>
                 </div>
               )}
             </>

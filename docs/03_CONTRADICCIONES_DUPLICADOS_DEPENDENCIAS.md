@@ -2657,6 +2657,24 @@ acciones y sus permisos (`ACCIONES_DISPONIBLES`, `aplicarAccionDeGestion`), N-1,
 el parche I-6a sin aplicar.
 
 
+### C-103 — ✅ RESUELTA CON LA JERARQUÍA DOCUMENTAL (2026-12-12) · Horarios Fase 6: «organizar mediante IA» y el Asistente por reglas
+
+**Encargo de Josué (2026-12-12):** empezar la Fase 6 («Asistente y organización automática»), «incluyendo la posible
+construcción y organización de horarios mediante IA», respetando la jerarquía documental.
+
+**Lectura:** el Anexo de `docs/17` (§1) prevalece y es una decisión cerrada: el Asistente se llama «Asistente», nunca «IA», y
+funciona **por reglas, sin API generativa ni coste por petición** (DA-09). Por tanto, la Fase 6 construye y organiza
+horarios con reglas deterministas (interpretar órdenes, preguntar lo que falta, buscar huecos, proponer un reparto) y nada
+sale de la aplicación. Un modelo generativo sería una decisión nueva de Josué (coste, claves, privacidad), no una lectura.
+
+**Lo que no cambia:** el Anexo, DA-09, el registro de chatbots (`ASISTENTES`), `CLAVES_QUE_NINGUN_ASISTENTE_LEE`, N-1, el
+escritor protegido. Detalle en `docs/23`.
+
+**Dónde entra «Organizar» (regla 49, 2026-12-12):** `docs/20` §8.3 lo pone en el `⋯` de Horario; `docs/19` §11 exige que el
+Asistente no escriba y que todo pase por el borrador. Lectura que respeta las dos: «Organizar» vive en el **editor del
+borrador**, junto a «Asistente» e «Importar», con la misma propuesta revisable y deshacible. «Crear un horario» ofrece las
+tres maneras de `docs/20` §8.1 (Crear a mano primero) solo cuando el borrador está disponible. Detalle en `docs/23` §6.
+
 ### C-102 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: asignaturas y profesores agrupados al importar
 
 **Encargo de Josué (2026-12-10):** que la importación reconozca las asignaturas (el grupo de sesiones que nombran lo

@@ -1,5 +1,34 @@
 # CHANGELOG.md
 
+## 2026-12-12 — 🗂 Horarios · Fase 6 (Asistente y organización) cerrada en código (v3.168.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Fase 6 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/23_HORARIOS_ASISTENTE.md`), sobre C-102 (`d317860`,
+> aceptada por Josué en su iPhone). **Por reglas**: el Anexo §1 de `docs/17` y DA-09 prevalecen sobre «mediante IA» (C-103).
+> **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué trae
+- **Asistente** en el editor del borrador: órdenes cortas («Pon Inglés los lunes de 17 a 18», «Quita Música del viernes»,
+  «Mueve Inglés del martes al jueves», «Deja el viernes libre», «Copia el lunes al martes», «¿Qué tengo el miércoles?»).
+  Lo que falta lo **pregunta** (días con botones, la hora, hasta cuándo); nunca lo rellena.
+- **Propuesta** arriba y plegable, **línea a línea**, cada una con «Quitar» / «Volver a poner». Una línea que coincidiría
+  con otra actividad (de este u otro horario activo, N-1) **se enseña y no se puede añadir**. «Añadir al borrador» mete las
+  que valen en **un** paso (un Deshacer lo quita todo). Nada llega a la agenda hasta «Revisar y guardar».
+- **Organizar**: qué, cuánto a la semana (horas o veces), cuánto dura cada vez, qué días y entre qué horas (con botones de
+  mañana, mediodía, tarde y noche que escriben sus horas a la vista); reparte en los huecos libres, días separados.
+- **«Crear un horario»** pregunta «¿Cómo quieres crearlo?»: Crear a mano (primero), Con el Asistente, Importar (`docs/20`
+  §8.1); las tres crean el horario desactivado y abren su borrador de esa forma.
+- Fechas concretas («mañana», «el día 14») no tocan la semana tipo: se explica y se remite a la agenda.
+
+### 🧪 Pruebas
+- `test-asistente-horario`: 168/168 (intérprete, preguntas, propuesta, N-1 con otro horario, un paso, consultas,
+  organización, conversación, confirmar por el camino de siempre, ni IA ni red ni guardado). 16 mutaciones, todas detectadas.
+- Recorrido en Chromium, sección «Horarios F6» (58 comprobaciones a 390 y 320 px): nada se escribe hasta guardar; MH5 y
+  MH13 se dan la vuelta para pasar por «Crear a mano». `test-motion-f20` sigue SEALED (se usa `ChevronDespliegue`).
+
+### ⚠️ Limitaciones (`docs/23` §8)
+- Sin probar en el iPhone. Una orden por frase. «A las 3» es las 03:00. Sin fechas concretas ni vigencias. Organizar con
+  una regla simple. Consultas solo del horario que se edita. Trabaja con las horas principales (no las de otra temporada).
+
 ## 2026-12-05 — 🗂 Horarios · Fase 5 (Importación) cerrada en código (v3.167.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
 
 > Cierre técnico de la Fase 5 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/22_HORARIOS_IMPORTACION.md`),

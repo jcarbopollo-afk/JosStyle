@@ -2,6 +2,15 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-12 — 🗂 Horarios · Fase 6 (Asistente y organización) cerrada en código, v3.168.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sin integrar en `main` ni publicar):** sobre C-102
+> (`d317860`, aceptada por Josué en su iPhone). El Asistente por reglas (C-103: sin IA generativa) en el editor del
+> borrador: órdenes, preguntas con botones, propuesta línea a línea con N-1, «Añadir al borrador» en un paso; «Organizar»
+> reparte sesiones en los huecos; «Crear un horario» ofrece Crear a mano, Con el Asistente e Importar. Archivos nuevos:
+> `src/lib/asistenteHorario.js`, `src/lib/organizarHorario.js`, `src/views/AsistenteHorarioView.jsx`,
+> `scripts/test-asistente-horario.mjs`, `docs/23`. **Sin probar:** iPhone, Safari. **Siguiente, lo decide Josué:** autorizar
+> commit, push y Preview para probarlo; luego la Fase 7. Detalle en el CHANGELOG y `docs/23`.
+>
 > **📅 ACTUALIZACIÓN (2026-12-05 — 🗂 Horarios · Fase 5 (Importación) cerrada en código, v3.167.0; rama
 > `claude/horarios-fase4-constructor`, sin integrar en `main` ni publicar):** C-1 (`0a1e854`, v3.166.1) y la Fase 5
 > subidas con autorización de Josué. «Importar un horario»: destino primero (D-I2), foto o PDF leídos en el móvil con
