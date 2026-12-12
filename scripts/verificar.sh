@@ -2323,6 +2323,16 @@ else
   fallo "Falla el Asistente de Horarios o la organización automática (F6)"; grep '✗' /tmp/jc_asistente_horario.log
 fi
 
+# Horarios · el entendimiento del Asistente (`docs/24`, C-104): dictado, varias órdenes en un mensaje, horas con contexto
+# («las seis» = la lectura donde hay clases), nombres con faltas, tildes, abreviaturas y errores de voz (nunca mezcla dos
+# asignaturas), selectores (hora, intervalo, posición, relación, excepción), contexto («esa», «no, el jueves», «también
+# el viernes»), y un corpus con variantes medido: ni una ejecución incorrecta ni un falso positivo destructivo.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asistente-entendimiento.mjs >/tmp/jc_asistente_entendimiento.log 2>&1; then
+  ok "Entendimiento del Asistente de Horarios, corpus y métricas (docs/24) — $(grep -c '✓' /tmp/jc_asistente_entendimiento.log) comprobaciones"
+else
+  fallo "Falla el entendimiento del Asistente de Horarios (docs/24)"; grep '✗\|·' /tmp/jc_asistente_entendimiento.log
+fi
+
 # Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
 # de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
 if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then

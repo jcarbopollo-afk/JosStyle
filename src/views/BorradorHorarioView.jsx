@@ -803,7 +803,8 @@ export default function BorradorHorarioView({
         onAnadir={({ borrador: b, texto, conversacion: c }) => {
           setBorrador(b); setConversacion(c); setAsistente(null);
           setAviso({ tipo: 'hecho', texto });
-        }} />
+        }}
+        onDeshacer={() => { const r = deshacerEnBorrador(borrador); if (r.aplicado) setBorrador(r.borrador); return Boolean(r.aplicado); }} />
     );
   }
 

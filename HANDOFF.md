@@ -2,6 +2,16 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-12 — 🗂 Horarios · el entendimiento del Asistente rediseñado, v3.169.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `a76496e`, sin integrar en `main` ni publicar):**
+> el intérprete pasa a cinco capas por reglas (C-103): `asistenteLenguaje.js` (dictado, números, horas C-104, separar
+> órdenes), `asistenteNombres.js` (nombres con faltas y confianza), `asistenteEntender.js` (orden estructurada con
+> selector), `asistentePlan.js` (selectores y horas contra el borrador, varias órdenes en secuencia) y la fachada de
+> siempre `asistenteHorario.js` (cola de órdenes, memoria por borrador, deshacer escrito, renombrar/profesor/aula/
+> intercambiar). Pruebas: `scripts/test-asistente-entendimiento.mjs` (216, corpus de 605 frases, en `verificar.sh`) y la
+> sección «Horarios E6» del recorrido. **Sin probar:** iPhone, dictado real. **Siguiente, lo decide Josué:** autorizar
+> commit, push y Preview; DEP-36 y DEP-37. Detalle en `docs/24`.
+>
 > **📅 ACTUALIZACIÓN (2026-12-12 — 🗂 Horarios · Fase 6 (Asistente y organización) cerrada en código, v3.168.0; rama
 > `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sin integrar en `main` ni publicar):** sobre C-102
 > (`d317860`, aceptada por Josué en su iPhone). El Asistente por reglas (C-103: sin IA generativa) en el editor del

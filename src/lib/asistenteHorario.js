@@ -17,12 +17,19 @@
  * Puro: no importa interfaz, IA ni Supabase.
  */
 import { DIAS_SEMANA, duracionMinutos, normalizarHora, normalizarHorarioTop } from './horario';
-import { aplicarEnBorrador, componerBorrador, asignaturasDelBorrador, semanaDelBorrador, LIMITE_PASOS_BORRADOR } from './borradorHorario';
+import { aplicarEnBorrador, componerBorrador, asignaturasDelBorrador, semanaDelBorrador, guardarHojaEnBorrador, LIMITE_PASOS_BORRADOR } from './borradorHorario';
 import { importarFilasEnBorrador } from './importacionHorario';
 import { comprobarCambio } from './activarHorario';
 import { anadirColumna, eliminarBloque, moverBloque } from './horarioEditor';
 import { fechaValida as diaQueExiste } from './helpers';
 import { organizarEnBorrador, VENTANAS_PARTE_DEL_DIA, TEXTOS_ORGANIZAR } from './organizarHorario';
+import {
+  normalizarTexto, diasDelTexto, horasDelTexto, duracionDelTexto, nombreDia, numero, soloDias, horaDe, limpiarDictado,
+  separarOrdenes, RE_VERBO_ORDEN, horasEnTexto, resolverHora, lecturasDeHora, resolverRango, desplazamientoDelTexto,
+} from './asistenteLenguaje';
+import { entenderOrden } from './asistenteEntender';
+import { planificarOrden, resolverObjetivo, clasesDeVista, aplicarEnVista, TEXTOS_PLAN } from './asistentePlan';
+import { claveNombre, resolverNombre } from './asistenteNombres';
 
 const esObjeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const lista = (x) => (Array.isArray(x) ? x : []);
@@ -30,7 +37,7 @@ const lista = (x) => (Array.isArray(x) ? x : []);
 /* ── 0 · Textos ─────────────────────────────────────────────────────────── */
 
 export const TEXTOS_ASISTENTE = Object.freeze({
-  saludo: 'Dime qué quieres cambiar en este horario. Por ejemplo: «Pon Inglés los lunes de 17 a 18», «Quita Música del martes», «Deja el viernes libre», «Copia el lunes al martes» o «¿Qué tengo el miércoles?».',
+  saludo: 'Dime qué quieres cambiar en este horario, con tus palabras. Por ejemplo: «Pon Inglés los lunes de 17 a 18», «Borra todo lo de las seis menos Química», «Pasa la clase de Química al jueves», «Quita Música y pon Teatro el viernes a las 5» o «¿Qué tengo después de Biología?». Te enseño lo que voy a cambiar antes de tocar nada.',
   noEntiendo: 'No he entendido qué quieres hacer. Prueba con una orden como «Pon Inglés los lunes de 17 a 18» o elige una opción.',
   queHacer: '¿Qué quieres hacer?',
   pregunta: Object.freeze({
@@ -60,122 +67,17 @@ export const TEXTOS_ASISTENTE = Object.freeze({
   anadido: (n) => (n === 1 ? 'Añadido al borrador. Puedes deshacerlo con «Deshacer».' : `Añadidos ${n} cambios al borrador, en un solo paso: «Deshacer» los quita todos.`),
   cancelado: 'Vale, lo dejo. No se ha cambiado nada.',
   diaNoHay: 'Ese día no está en la semana.',
+  noLoEntiendo: 'No lo he entendido.',
+  yaEnBorrador: 'Eso ya está en el borrador. Si no era así, pulsa «Deshacer» en el borrador y dímelo otra vez.',
+  propuestaQuitada: 'Quito la propuesta: no se ha añadido nada.',
+  deshecho: 'Deshago el último cambio del borrador.',
+  nadaQueDeshacer: 'No hay nada que deshacer en el borrador.',
 });
 
-/* ── 1 · Texto ──────────────────────────────────────────────────────────── */
+/* ── 1 · Texto (vive en `asistenteLenguaje`; se reexporta: contrato de la Fase 6) ── */
 
-/** Minúsculas y sin acentos, CARÁCTER A CARÁCTER: la posición de cada letra no cambia (así se recorta el original). */
-export function normalizarTexto(texto) {
-  return Array.from(String(texto ?? '')).map((ch) => {
-    const n = ch.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    return n.length === 1 ? n : (n[0] || ' ');
-  }).join('');
-}
-
-const NUMEROS = Object.freeze({
-  un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
-  once: 11, doce: 12,
-});
-const numero = (t) => {
-  const s = String(t || '').trim();
-  if (/^\d+(?:[.,]\d+)?$/.test(s)) return Number(s.replace(',', '.'));
-  return NUMEROS[s] ?? null;
-};
-
-/* Los días: la forma larga (con plural), y «miercoles»/«sabado» sin acento ya vienen así del normalizado. */
+export { normalizarTexto, diasDelTexto, horasDelTexto, duracionDelTexto, nombreDia };
 const DIAS_TEXTO = DIAS_SEMANA.map((d) => ({ dia: d.dia, forma: normalizarTexto(d.label) }));
-const RE_DIA = new RegExp(`\\b(${DIAS_TEXTO.map((d) => d.forma).join('|')})s?\\b`, 'g');
-export const nombreDia = (dia) => (DIAS_SEMANA.find((d) => d.dia === dia)?.label || '').toLowerCase();
-
-/**
- * Los días que dice el texto (normalizado), en el orden en que aparecen, con su posición:
- * «de lunes a viernes», «entre semana», «el fin de semana», «todos los días», «lunes y miércoles».
- */
-export function diasDelTexto(t) {
-  const hallados = [];
-  const rango = /\bde\s+(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+a\s+(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/g;
-  const usados = [];
-  for (const m of t.matchAll(rango)) {
-    const a = DIAS_TEXTO.find((d) => d.forma === m[1]).dia;
-    const b = DIAS_TEXTO.find((d) => d.forma === m[2]).dia;
-    if (b > a) {
-      for (let d = a; d <= b; d++) hallados.push({ dia: d, pos: m.index });
-      usados.push([m.index, m.index + m[0].length]);
-    }
-  }
-  const fuera = (i) => !usados.some(([x, y]) => i >= x && i < y);
-  const grupos = [
-    [/\bentre semana\b|\bdias laborables\b|\bdias de clase\b/g, [1, 2, 3, 4, 5]],
-    [/\bfin(?:es)? de semana\b/g, [6, 7]],
-    [/\btodos los dias\b|\bcada dia\b|\btoda la semana\b/g, [1, 2, 3, 4, 5, 6, 7]],
-  ];
-  for (const [re, dias] of grupos) {
-    for (const m of t.matchAll(re)) { if (fuera(m.index)) { dias.forEach((d) => hallados.push({ dia: d, pos: m.index })); usados.push([m.index, m.index + m[0].length]); } }
-  }
-  for (const m of t.matchAll(RE_DIA)) {
-    if (!fuera(m.index)) continue;
-    hallados.push({ dia: DIAS_TEXTO.find((d) => d.forma === m[1]).dia, pos: m.index });
-  }
-  return hallados.sort((a, b) => a.pos - b.pos);
-}
-const soloDias = (h) => [...new Set(h.map((x) => x.dia))];
-
-/** «17», «17:30», «17.30», «17h», «5 de la tarde», «las 9 y media», «las 6 y cuarto» → 'HH:MM' o ''. */
-function horaDe(texto, contexto = '') {
-  const t = String(texto || '').trim();
-  let m = t.match(/^(\d{1,2})(?:[:.h](\d{2}))?\s*h?$/);
-  let h; let min;
-  if (m) { h = Number(m[1]); min = Number(m[2] || 0); } else {
-    m = t.match(/^(\d{1,2}|un[ao]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:\s+y\s+(media|cuarto))?$/);
-    if (!m) return '';
-    h = numero(m[1]); min = m[2] === 'media' ? 30 : m[2] === 'cuarto' ? 15 : 0;
-  }
-  if (h === null || !Number.isFinite(h)) return '';
-  if (/de la tarde|de la noche/.test(contexto) && h >= 1 && h < 12) h += 12;
-  if (h > 23 || min > 59) return '';
-  return normalizarHora(`${h}:${String(min).padStart(2, '0')}`);
-}
-
-const HORA = String.raw`(\d{1,2}\s+y\s+(?:media|cuarto)|\d{1,2}(?:[:.h]\d{2})?(?:\s?h\b)?|(?:un[ao]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:\s+y\s+(?:media|cuarto))?)`;
-const SUFIJO = String.raw`(\s+de la (?:manana|tarde|noche))?`;
-
-/** Las horas que dice el texto: { inicio, fin, duracion (min), pos } — cada una solo si se ha dicho. */
-export function horasDelTexto(t) {
-  const r = { inicio: '', fin: '', duracion: null, pos: -1, posFin: -1 };
-  const rango = new RegExp(String.raw`\b(?:de|desde)\s+(?:las\s+|la\s+)?${HORA}${SUFIJO}\s+(?:a|hasta)\s+(?:las\s+|la\s+)?${HORA}${SUFIJO}`);
-  let m = t.match(rango);
-  if (m) {
-    const sufijoFin = m[4] || '';
-    const i = horaDe(m[1], m[2] || sufijoFin); const f = horaDe(m[3], sufijoFin);
-    if (i && f) { r.inicio = i; r.fin = f; r.pos = m.index; r.posFin = m.index + m[0].length; }
-  }
-  if (!r.inicio) {
-    m = t.match(new RegExp(String.raw`\ba\s+(?:las|la)\s+${HORA}${SUFIJO}`));
-    if (m) { const i = horaDe(m[1], m[2] || ''); if (i) { r.inicio = i; r.pos = m.index; r.posFin = m.index + m[0].length; } }
-  }
-  if (!r.fin) {
-    m = t.match(new RegExp(String.raw`\bhasta\s+(?:las|la)\s+${HORA}${SUFIJO}`));
-    if (m) { const f = horaDe(m[1], m[2] || ''); if (f) r.fin = f; }
-  }
-  const d = duracionDelTexto(t);
-  if (d) r.duracion = d;
-  return r;
-}
-
-/** «durante una hora y media», «hora y media», «90 minutos», «dos horas», «de una hora», «media hora», «45 min» → minutos. */
-export function duracionDelTexto(t) {
-  let m = t.match(/\bmedia hora\b/);
-  if (m) return 30;
-  m = t.match(/\b(\d{1,3}|un[ao]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s*(?:minutos|min)\b/);
-  if (m) return numero(m[1]);
-  m = t.match(/\b(?:(\d{1,2}(?:[.,]\d)?|un[ao]?|dos|tres|cuatro|cinco)\s+)?horas?(?:\s+y\s+(media|cuarto))?\b/);
-  if (m && (m[1] || /\bhora y (media|cuarto)\b/.test(m[0]))) {
-    const base = m[1] ? numero(m[1]) : 1;
-    if (base === null) return null;
-    return Math.round(base * 60) + (m[2] === 'media' ? 30 : m[2] === 'cuarto' ? 15 : 0);
-  }
-  return null;
-}
 
 /* ── 2 · La intención ───────────────────────────────────────────────────── */
 
@@ -418,6 +320,11 @@ export function textoDeCambio(c) {
   if (c.tipo === 'anadir') return `+ ${c.nombre} · ${nombreDia(c.dia)} ${c.inicio}–${c.fin}`;
   if (c.tipo === 'quitar') return `− ${c.nombre} · ${nombreDia(c.dia)} ${c.inicio}–${c.fin}`;
   if (c.tipo === 'mover') return `~ ${c.nombre} · ${nombreDia(c.dia)} ${c.inicio}–${c.fin} → ${nombreDia(c.a.dia)} ${c.a.inicio}–${c.a.fin}`;
+  const donde = `${nombreDia(c.dia)} ${c.inicio}–${c.fin}`;
+  if (c.tipo === 'renombrar' && esObjeto(c.a)) return `~ ${c.nombre} · ${donde} → se llama ${c.a.nombre}`;
+  if (c.tipo === 'profesor' && esObjeto(c.a)) return `~ ${c.nombre} · profesor: ${c.antes || '—'} → ${c.a.profesor}`;
+  if (c.tipo === 'aula' && esObjeto(c.a)) return `~ ${c.nombre} · ${donde} · aula: ${c.antes || '—'} → ${c.a.aula}`;
+  if (c.tipo === 'intercambiar' && esObjeto(c.otro)) return `⇄ ${c.nombre} (${donde}) ↔ ${c.otro.nombre} (${nombreDia(c.otro.dia)} ${c.otro.inicio}–${c.otro.fin})`;
   return '';
 }
 
@@ -609,6 +516,7 @@ export const TEXTOS_LINEA = Object.freeze({
   no_vale: 'No se puede hacer.',
   sin_comprobar: 'No se ha podido comprobar si coincide con algo.',
   quitada: 'La has quitado de la propuesta.',
+  sinCambio: 'Ya estaba así.',
 });
 
 /**
@@ -671,6 +579,43 @@ export function pasarPropuesta(estadoAhora, borrador, cambios = [], { hoy, asign
       marcar('ok');
       return;
     }
+    /* Renombrar, profesor y aula: la hoja de la actividad (como al editarla a mano), con su nombre, día y horas de ahora. */
+    if (['renombrar', 'profesor', 'aula'].includes(c.tipo) && esObjeto(c.a)) {
+      const ahora = clasesDeVista(actual, { asignaturas }).find((x) => x.id === c.bloqueId);
+      if (!ahora) { marcar('no_existe'); return; }
+      const nombre = c.tipo === 'renombrar' ? String(c.a.nombre || '').trim() : ahora.nombre;
+      const mas = c.tipo === 'profesor' ? { profesor: String(c.a.profesor || '') } : c.tipo === 'aula' ? { aula: String(c.a.aula || '') } : null;
+      const r = aplicarEnBorrador(actual, (est) => guardarHojaEnBorrador(est, {
+        horarioId: actual.horarioId, bloqueId: c.bloqueId, nombre, dias: [ahora.dia], inicio: ahora.inicio, fin: ahora.fin, mas, asignaturas, hoy,
+      }));
+      if (r.error || !r.aplicado) { marcar(r.error ? 'no_vale' : 'duplicado', r.error ? { motivo: r.error } : { motivo: TEXTOS_LINEA.sinCambio }); return; }
+      const ch = comprobar(actual, r.borrador);
+      if (!ch) { marcar('sin_comprobar'); return; }
+      if (!ch.puedeGuardar) { marcar('coincide', { detalle: lista(ch.lineas) }); return; }
+      actual = { ...r.borrador, pasos: actual.pasos, rehacer: actual.rehacer };
+      marcar('ok');
+      return;
+    }
+    /* Intercambiar: las dos a la vez (cada una a las horas y el día de la otra), y luego la revisión N-1 del conjunto. */
+    if (c.tipo === 'intercambiar' && esObjeto(c.otro)) {
+      const vista = clasesDeVista(actual, { asignaturas });
+      const x = vista.find((v) => v.id === c.bloqueId); const y = vista.find((v) => v.id === c.otro.bloqueId);
+      if (!x || !y) { marcar('no_existe'); return; }
+      const r = aplicarEnBorrador(actual, (est) => {
+        const dx = conDia(est, actual.horarioId, y.dia);
+        const r1 = moverBloque(dx.estado, x.id, { columnaId: dx.columna.id, inicio: y.inicio, fin: y.fin, forzar: true });
+        if (r1.error) return r1;
+        const dy = conDia(r1.estado || r1, actual.horarioId, x.dia);
+        return moverBloque(dy.estado, y.id, { columnaId: dy.columna.id, inicio: x.inicio, fin: x.fin, forzar: true });
+      });
+      if (r.error || !r.aplicado) { marcar('no_vale', r.error ? { motivo: r.error } : {}); return; }
+      const ch = comprobar(actual, r.borrador);
+      if (!ch) { marcar('sin_comprobar'); return; }
+      if (!ch.puedeGuardar) { marcar('coincide', { detalle: lista(ch.lineas) }); return; }
+      actual = { ...r.borrador, pasos: actual.pasos, rehacer: actual.rehacer };
+      marcar('ok');
+      return;
+    }
     marcar('no_vale');
   });
   const aplicables = lineas.filter((l) => l.estado === 'ok').length;
@@ -684,7 +629,10 @@ export function pasarPropuesta(estadoAhora, borrador, cambios = [], { hoy, asign
 
 /* ── 6 · La conversación ────────────────────────────────────────────────── */
 
-export const sesionVacia = () => ({ intencion: null, pendiente: null, propuesta: null, mensajes: [] });
+export const sesionVacia = () => ({
+  intencion: null, pendiente: null, propuesta: null, mensajes: [],
+  orden: null, pregunta: null, ordenDeIntencion: null, cola: [], hechas: [], respuestas: [], avisos: [], memoria: null,
+});
 
 /** Un dato contestado a una pregunta (escrito o con un botón) → la intención con ese dato. `null` si no se entiende. */
 function contestar(intencion, campo, valor, ctx, borrador) {
@@ -713,7 +661,13 @@ function contestar(intencion, campo, valor, ctx, borrador) {
       const d = duracionDelTexto(t);
       if (d) return { ...i, fin: sumar(i.inicio, d), duracion: d };
       const f = horaDe(t.replace(/^(?:hasta\s+)?(?:las?\s+)?/, '').replace(/\s+de la (?:manana|tarde|noche)$/, ''), t);
-      return f && duracionMinutos(i.inicio, f) ? { ...i, fin: f } : null;
+      if (f && duracionMinutos(i.inicio, f)) return { ...i, fin: f };
+      /* «hasta las 6» con la clase empezada a las 17:00: sin marca, la lectura que queda después del inicio (C-104). */
+      const hs = horasEnTexto(/^(?:hasta|a)\b/.test(t) ? t : `hasta las ${t}`);
+      const h = hs[0];
+      if (!h || h.a.marca || h.a.h24) return null;
+      const despues = lecturasDeHora(h.a).map((m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`).find((x) => duracionMinutos(i.inicio, x));
+      return despues ? { ...i, fin: despues } : null;
     }
     case 'duracion': {
       const d = Number.isFinite(valor) ? valor : duracionDelTexto(t);
@@ -752,65 +706,438 @@ function contestar(intencion, campo, valor, ctx, borrador) {
 }
 
 /** ¿Este texto es una orden nueva (con verbo) y no la respuesta a la pregunta? */
-const esOrdenNueva = (texto) => VERBOS.some(([id, re]) => id !== 'consultar' && re.test(normalizarTexto(texto)));
+const esOrdenNueva = (texto) => {
+  const t = normalizarTexto(limpiarDictado(texto)).trim();
+  return RE_VERBO_ORDEN.test(t) || VERBOS.some(([id, re]) => id !== 'consultar' && re.test(t));
+};
+
+/* ── 6 bis · Memoria de la conversación (`docs/24` §4.5) ───────────────────
+   Por borrador (si cambia el horario, se olvida) y con caducidad: pasados `TURNOS_MEMORIA` turnos sin tocar nada, «esa»
+   ya no apunta a nada. Las clases recientes se guardan como descripción (id, nombre, día, hora), porque al añadir al
+   borrador una clase nueva su id todavía no existe. Los alias son correcciones confirmadas por Josué en esta
+   conversación («imformatica» → Informática): nunca cambian el nombre oficial. */
+export const TURNOS_MEMORIA = 8;
+const memoriaNueva = (horarioId = null) => ({ horarioId, recientes: [], candidatas: [], ultimaActividad: '', ultimaOrden: null, alias: {}, turnos: 0 });
+function memoriaDe(s, borrador) {
+  const m = s.memoria;
+  const id = borrador ? borrador.horarioId : null;
+  if (!esObjeto(m) || m.horarioId !== id) return memoriaNueva(id);
+  if (m.turnos >= TURNOS_MEMORIA) return { ...memoriaNueva(id), alias: m.alias || {} };
+  return m;
+}
+function idsRecientes(m, clases) {
+  return lista(m.recientes).map((r) => {
+    if (r.id && clases.some((c) => c.id === r.id)) return r.id;
+    const x = clases.find((c) => c.nombre === r.nombre && c.dia === r.dia && c.inicio === r.inicio);
+    return x ? x.id : null;
+  }).filter(Boolean);
+}
+const descripcion = (id, nombre, dia, inicio, fin) => ({ id, nombre, dia, inicio, fin });
+function recientesDe(cambios) {
+  return lista(cambios).flatMap((c) => {
+    if (c.tipo === 'quitar') return [];
+    if (c.tipo === 'anadir') return [descripcion(null, c.nombre, c.dia, c.inicio, c.fin)];
+    if (c.tipo === 'mover') return [descripcion(c.bloqueId, c.nombre, c.a.dia, c.a.inicio, c.a.fin)];
+    if (c.tipo === 'renombrar') return [descripcion(c.bloqueId, c.a.nombre, c.dia, c.inicio, c.fin)];
+    if (c.tipo === 'intercambiar') return [descripcion(c.bloqueId, c.nombre, c.otro.dia, c.otro.inicio, c.otro.fin), descripcion(c.otro.bloqueId, c.otro.nombre, c.dia, c.inicio, c.fin)];
+    return [descripcion(c.bloqueId, c.nombre, c.dia, c.inicio, c.fin)];
+  });
+}
+function memoriaParaPlan(m, clases) {
+  const nueva = lista(m.recientes).find((r) => !r.id);
+  return { recientes: idsRecientes(m, clases), candidatas: lista(m.candidatas), ultimaActividad: m.ultimaActividad || '', ultimaOrden: m.ultimaOrden, ultimaNueva: nueva || null };
+}
+
+/* ── 6 ter · Fragmentos: «y también el miércoles», «no, el jueves», «mejor a las siete» ── */
+
+const ACCIONES_CON_DESTINO = ['mover', 'desplazar', 'anadir', 'repetir', 'duplicar', 'cambiar_duracion'];
+const unir = (a, b) => [...new Set([...lista(a), ...lista(b)])].sort((x, y) => x - y);
+
+/** Un fragmento sobre una orden ya planificada → la orden (y la intención) corregidas, o null si no encaja. */
+function corregirConFragmento(hecha, frag, { soloLoNuevo = false } = {}) {
+  const dias = lista(frag.destino && frag.destino.dias);
+  const horas = lista(frag.destino && frag.destino.horas);
+  if (!dias.length && !horas.length) return null;
+  const correccion = Boolean(frag.datos && frag.datos.correccion);
+  if (hecha.intencion) {
+    const i = { ...hecha.intencion };
+    if (dias.length) i.dias = correccion || soloLoNuevo ? dias : unir(i.dias, dias);
+    if (horas.length) {
+      const r = resolverHora(horas[0].a, { ventana: null });
+      const hora = r.hora || '';
+      if (!hora) return null;
+      const dur = i.inicio && i.fin ? duracionMinutos(i.inicio, i.fin) : null;
+      i.inicio = hora; i.fin = dur ? sumar(hora, dur) : '';
+    }
+    return { intencion: i };
+  }
+  const o = hecha.orden;
+  if (!esObjeto(o) || !o.accion) return null;
+  const sig = { ...o, fijado: {}, objetivo: o.objetivo ? { ...o.objetivo } : o.objetivo, destino: { ...o.destino } };
+  if (ACCIONES_CON_DESTINO.includes(o.accion)) {
+    if (dias.length) sig.destino.dias = correccion || soloLoNuevo ? dias : unir(o.destino.dias, dias);
+    if (horas.length) sig.destino.horas = horas;
+  } else if (sig.objetivo) {
+    if (dias.length) sig.objetivo.dias = correccion || soloLoNuevo ? dias : unir(sig.objetivo.dias, dias);
+    if (horas.length) sig.objetivo.horas = horas;
+  } else return null;
+  return { orden: sig };
+}
+
+/* ── 6 quater · Las respuestas a una pregunta del plan ───────────────────── */
+
+const capitalizar = (t) => {
+  const x = String(t || '').replace(/\s+/g, ' ').trim().replace(/[¿?¡!.]+$/, '');
+  return x ? x.charAt(0).toLocaleUpperCase('es') + x.slice(1) : '';
+};
+const ORDINALES = { primera: 0, primero: 0, segunda: 1, segundo: 1, tercera: 2, tercero: 2, cuarta: 3, cuarto: 3, ultima: -1, ultimo: -1 };
+
+/** La clase o clases que se dicen al contestar «¿Cuál?» (por botón o escrito: «la del martes», «la segunda», «todas»). */
+function idsDeRespuesta(texto, pregunta, vista, ctx) {
+  const ids = lista(pregunta && pregunta.botones).filter((x) => x.campo === 'bloqueId' || x.campo === 'segunda').map((x) => x.valor);
+  const t = normalizarTexto(texto).trim();
+  if (/^(?:todas?|todos?|las dos|los dos|ambas|ambos|las \w+ de ellas)$/.test(t)) return ids;
+  const ord = t.match(/^(?:la |el )?(primera|primero|segunda|segundo|tercera|tercero|cuarta|cuarto|ultima|ultimo)$/);
+  if (ord) { const k = ORDINALES[ord[1]]; const id = k < 0 ? ids[ids.length - 1] : ids[k]; return id ? [id] : []; }
+  const cand = vista.filter((c) => ids.includes(c.id));
+  const o = entenderOrden(`quita ${texto}`, { catalogo: [...new Set(cand.map((c) => c.nombre))], hoy: ctx.hoy });
+  if (!o.objetivo) return [];
+  const r = resolverObjetivo({ ...o.objetivo, alcance: 'todas' }, cand, {});
+  return r.ids || [];
+}
+
+/** La hora contestada (botón «18:00» o escrito «a las seis»), entre las que se ofrecían si las había. */
+function horaDeRespuesta(valor, pregunta) {
+  if (typeof valor === 'string' && /^\d{2}:\d{2}$/.test(valor.trim())) return valor.trim();
+  const t = normalizarTexto(String(valor || '')).trim();
+  const hs = horasEnTexto(/^(?:a|de|desde|hasta)\b/.test(t) ? t : `a las ${t}`);
+  if (!hs.length) return '';
+  const ofrecidas = lista(pregunta && pregunta.botones).map((x) => x.valor).filter((x) => typeof x === 'string');
+  const r = resolverHora(hs[0].a, { existentes: ofrecidas.length ? ofrecidas : null });
+  return r.hora || '';
+}
+
+/**
+ * La respuesta a la pregunta pendiente de una orden del plan → la orden con ese dato fijado, o null si no se entiende.
+ * Nunca se rellena lo que no se ha dicho: lo que no se entiende se vuelve a preguntar.
+ */
+function fijarRespuesta(orden, pregunta, campo, valor, ctx, vista, memoria) {
+  const o = { ...orden, fijado: { ...(orden.fijado || {}) }, destino: { ...orden.destino }, objetivo: orden.objetivo ? { ...orden.objetivo } : orden.objetivo };
+  const texto = typeof valor === 'string' ? valor : '';
+  const t = normalizarTexto(texto).trim();
+  switch (campo) {
+    case 'bloqueId': case 'bloqueIds': {
+      const ids = Array.isArray(valor) ? valor : (typeof valor === 'string' && vista.some((c) => c.id === valor)) ? [valor] : idsDeRespuesta(texto, pregunta, vista, ctx);
+      if (!ids.length) return null;
+      o.fijado.ids = ids;
+      return { orden: o };
+    }
+    case 'segunda': {
+      const ids = typeof valor === 'string' && vista.some((c) => c.id === valor) ? [valor] : idsDeRespuesta(texto, pregunta, vista, ctx);
+      if (ids.length !== 1) return null;
+      o.fijado.segunda = ids[0];
+      return { orden: o };
+    }
+    case 'nombre': {
+      if (esObjeto(valor) && valor.nombre) {
+        o.fijado.nombre = { dicho: valor.dicho || valor.nombre, nombre: valor.nombre };
+        const alias = valor.dicho && claveNombre(valor.dicho) !== claveNombre(valor.nombre) && vista.some((c) => c.nombre === valor.nombre)
+          ? { [claveNombre(valor.dicho)]: valor.nombre } : {};
+        return { orden: o, alias };
+      }
+      const dicho = (lista(pregunta && pregunta.botones).find((x) => esObjeto(x.valor) && x.valor.dicho) || {}).valor;
+      const r = resolverNombre(texto, [...new Set(vista.map((c) => c.nombre))], { alias: memoria.alias });
+      if (!['exacto', 'seguro'].includes(r.estado)) return null;
+      o.fijado.nombre = { dicho: dicho ? dicho.dicho : texto, nombre: r.nombre };
+      return { orden: o, alias: dicho && claveNombre(dicho.dicho) !== claveNombre(r.nombre) ? { [claveNombre(dicho.dicho)]: r.nombre } : {} };
+    }
+    case 'hora': case 'horaDestino': {
+      const h = horaDeRespuesta(valor, pregunta);
+      if (!h) return null;
+      o.fijado[campo] = h;
+      return { orden: o };
+    }
+    case 'rango': case 'rangoDestino': {
+      if (Array.isArray(valor) && valor.length === 2) { o.fijado[campo] = valor; return { orden: o }; }
+      const hs = horasEnTexto(/^(?:de|desde|entre)\b/.test(t) ? t : `de ${t}`).filter((x) => x.b);
+      if (!hs.length) return null;
+      const r = resolverRango(hs[0].a, hs[0].b, {});
+      const ofrecidas = lista(pregunta && pregunta.botones).map((x) => x.valor);
+      const elegido = r.inicio ? [r.inicio, r.fin] : ofrecidas.find((v) => Array.isArray(v) && lista(r.dudas).some((d) => d.startsWith(v[0])));
+      if (!elegido || !elegido[0]) return null;
+      o.fijado[campo] = elegido;
+      return { orden: o };
+    }
+    case 'signo': {
+      const v = valor === 1 || valor === -1 ? valor : /\b(tarde|despues|retras\w*|atras\w*|delante)\b/.test(t) ? 1 : /\b(pronto|antes|adelant\w*|temprano)\b/.test(t) ? -1 : 0;
+      if (!v) return null;
+      o.fijado.signo = v;
+      return { orden: o };
+    }
+    case 'dia': {
+      const d = Number.isInteger(valor) ? valor : soloDias(diasDelTexto(t))[0];
+      if (!d || !o.objetivo) return null;
+      o.objetivo.dias = [d];
+      return { orden: o };
+    }
+    case 'diaDestino': case 'destino': {
+      if (Number.isInteger(valor)) { o.fijado.diaDestino = valor; o.destino.dias = [valor]; return { orden: o }; }
+      const dias = soloDias(diasDelTexto(t));
+      const hs = horasEnTexto(/^(?:a|de|desde|hasta)\b/.test(t) || dias.length ? t : `a las ${t}`);
+      if (!dias.length && !hs.length) return null;
+      if (dias.length) { o.destino.dias = dias; o.fijado.diaDestino = dias[0]; }
+      if (hs.length) o.destino.horas = hs;
+      return { orden: o };
+    }
+    case 'desplazamiento': {
+      const minutos = Number.isFinite(valor) ? valor : (desplazamientoDelTexto(t) || {}).minutos || duracionDelTexto(t);
+      if (!minutos) return null;
+      const dicho = desplazamientoDelTexto(t);
+      o.destino.desplazamiento = { minutos, signo: (dicho && dicho.signo) || (orden.destino.desplazamiento && orden.destino.desplazamiento.signo) || 0 };
+      return { orden: o };
+    }
+    case 'duracion': {
+      const d = Number.isFinite(valor) ? valor : duracionDelTexto(t);
+      if (!d) return null;
+      o.destino.duracion = d;
+      return { orden: o };
+    }
+    case 'nombreNuevo': {
+      const n = capitalizar(texto || valor);
+      if (!n) return null;
+      o.fijado.nombreNuevo = n;
+      return { orden: o };
+    }
+    case 'profesor': case 'aula': {
+      const v = String(valor || '').replace(/\s+/g, ' ').trim().replace(/[.]+$/, '');
+      if (!v) return null;
+      o.fijado[campo] = v;
+      return { orden: o };
+    }
+    case 'horaTexto': {
+      const hs = horasEnTexto(/^(?:a|de|desde|hasta)\b/.test(t) ? t : `a las ${t}`);
+      if (!hs.length) return null;
+      o.destino.horas = hs;
+      if (o.datos) o.datos = { ...o.datos, faltaHora: false };
+      return { orden: o };
+    }
+    default: return null;
+  }
+}
+
+/* ── 6 quinquies · El motor de la conversación ───────────────────────────── */
+
+const cambiosDe = (hechas) => hechas.flatMap((h) => lista(h.cambios));
+
+/** «Si no cabe, el martes»: si alguna línea nueva coincidiría, prueba los días alternativos (con la revisión N-1). */
+function probarAlternativas(cambios, alternativas, previos, ctx) {
+  const alt = lista(alternativas).flatMap((a) => lista(a && a.dias));
+  if (!alt.length || !cambios.length) return { cambios, aviso: '' };
+  const revisar = (cs) => pasarPropuesta(ctx.estadoAhora, ctx.borrador, [...previos, ...cs], { hoy: ctx.hoy, asignaturas: ctx.asignaturas }).lineas.slice(previos.length);
+  const malas = (ls) => ls.some((l) => l.estado !== 'ok');
+  const primera = revisar(cambios);
+  if (!malas(primera)) return { cambios, aviso: '' };
+  const diaDe = (c) => (c.tipo === 'mover' ? c.a.dia : c.dia);
+  for (const d of alt) {
+    const otros = cambios.map((c, k) => (primera[k].estado === 'ok' ? c : c.tipo === 'mover' ? { ...c, a: { ...c.a, dia: d } } : { ...c, dia: d }));
+    if (!malas(revisar(otros))) {
+      const antes = [...new Set(cambios.filter((c, k) => primera[k].estado !== 'ok').map(diaDe))];
+      return { cambios: otros, aviso: TEXTOS_PLAN.alternativa(antes.map(nombreDia).join(' y el '), nombreDia(d)) };
+    }
+  }
+  return { cambios, aviso: TEXTOS_PLAN.ningunaAlternativa };
+}
+
+/** Lo propuesto con lo de siempre (añadir, organizar, copiar un día, dejar un día libre) sobre el borrador de prueba. */
+function proponerIntencion(intencion, hechas, ctx) {
+  const previos = cambiosDe(hechas);
+  const prueba = previos.length ? pasarPropuesta(ctx.estadoAhora, ctx.borrador, previos, { hoy: ctx.hoy, asignaturas: ctx.asignaturas }).borrador : ctx.borrador;
+  return proponerCambios(intencion, prueba, ctx);
+}
+
+/**
+ * Sigue con las órdenes que quedan en la cola hasta terminar (propuesta o respuesta) o hasta que haga falta preguntar.
+ * Cada orden ve lo que han cambiado las anteriores (una propuesta, un Deshacer).
+ */
+function seguir(s, ctx, responder) {
+  const base = clasesDeVista(ctx.borrador, { asignaturas: ctx.asignaturas });
+  const cola = lista(s.cola).slice();
+  const hechas = lista(s.hechas).slice();
+  const respuestas = lista(s.respuestas).slice();
+  const avisos = lista(s.avisos).slice();
+  let memoria = s.memoria || memoriaNueva(ctx.borrador.horarioId);
+  const vistaAhora = () => hechas.reduce((v, h) => aplicarEnVista(v, h.cambios), base);
+  const nombresConocidos = [
+    ...lista(ctx.borrador.estado && ctx.borrador.estado.actividades).map((a) => (a && a.asignaturaId ? (lista(ctx.asignaturas).find((x) => x && x.id === a.asignaturaId) || {}).nombre : a && a.nombre)),
+    ...lista(ctx.asignaturas).map((x) => x && x.nombre),
+  ].filter((x) => typeof x === 'string' && x.trim());
+  const parar = (extra, respuesta) => responder({ ...s, cola, hechas, respuestas, avisos, memoria, propuesta: null, ...extra }, respuesta);
+
+  while (cola.length) {
+    const item = cola.shift();
+    const vista = vistaAhora();
+    /* Lo que se reconoce por su nombre: lo que hay en este horario y, para crear, las actividades y asignaturas que ya
+       existen (Informática aunque se acabe de quitar), para no crear «imformatica» como actividad nueva. */
+    const catalogo = [...new Set([...vista.map((c) => c.nombre), ...nombresConocidos])];
+    let orden = typeof item === 'string' ? entenderOrden(item, { catalogo, alias: memoria.alias, hoy: ctx.hoy }) : item;
+
+    /* Un fragmento corrige o amplía la orden anterior de este turno (o la última de la conversación). */
+    if (orden.fragmento) {
+      const ultima = hechas[hechas.length - 1];
+      if (ultima) {
+        const c = corregirConFragmento(ultima, orden);
+        if (c) { hechas.pop(); cola.unshift(c.orden || { intencionLista: c.intencion, orden: null }); continue; }
+      } else if (memoria.ultimaOrden && lista(orden.destino.dias).length + lista(orden.destino.horas).length
+        && (orden.datos && orden.datos.correccion || /\b(?:tambien|ademas|igual|lo mismo)\b/.test(normalizarTexto(orden.texto || '')))) {
+        if (orden.datos && orden.datos.correccion) { respuestas.push(TEXTOS_ASISTENTE.yaEnBorrador); continue; }
+        const c = corregirConFragmento(memoria.ultimaOrden, orden, { soloLoNuevo: true });
+        if (c) { cola.unshift(c.orden || { intencionLista: c.intencion, orden: null }); continue; }
+      }
+      /* Sin nada que corregir: lo de siempre (o «¿Qué quieres hacer?»). */
+      const vieja = interpretarOrden(orden.original || orden.texto || '', { actividades: catalogo });
+      cola.unshift({ intencionLista: vieja, orden: null });
+      continue;
+    }
+
+    /* Una intención ya completa (de un fragmento o de lo de siempre): faltas → pregunta; si no, propuesta. */
+    if (orden.intencionLista) {
+      const i = orden.intencionLista;
+      const falta = queFalta(i);
+      if (falta) {
+        const q = preguntaPara(falta, i, ctx.borrador, ctx);
+        return parar({ intencion: i, pendiente: falta, orden: null, ordenDeIntencion: orden.orden || null }, { texto: [...respuestas, q.texto].join('\n'), botones: q.botones, escribir: Boolean(q.escribir) });
+      }
+      const p = proponerIntencion(i, hechas, ctx);
+      if (p.pregunta) return parar({ intencion: i, pendiente: p.pregunta.campo, orden: null, ordenDeIntencion: orden.orden || null }, { texto: [...respuestas, p.pregunta.texto].join('\n'), botones: p.pregunta.botones || [], escribir: Boolean(p.pregunta.escribir) });
+      if (p.respuesta) { respuestas.push(p.respuesta); continue; }
+      const alt = probarAlternativas(p.cambios, i.alternativas, cambiosDe(hechas), ctx);
+      if (alt.aviso) avisos.push(alt.aviso);
+      if (p.aviso) avisos.push(p.aviso);
+      hechas.push({ orden: orden.orden || null, intencion: i, cambios: alt.cambios });
+      continue;
+    }
+
+    if (orden.accion === 'cancelar') return responder(sesionConMemoria(memoria), { texto: TEXTOS_ASISTENTE.cancelado });
+    if (orden.accion === 'deshacer') {
+      if (hechas.length) { hechas.pop(); continue; }
+      if (s.propuestaAnterior) { respuestas.push(TEXTOS_ASISTENTE.propuestaQuitada); continue; }
+      const hay = lista(ctx.borrador.pasos).length > 0;
+      return responder(sesionConMemoria(memoria), { texto: hay ? TEXTOS_ASISTENTE.deshecho : TEXTOS_ASISTENTE.nadaQueDeshacer, deshacer: hay });
+    }
+    if (!orden.accion) {
+      const vieja = interpretarOrden(orden.original || orden.texto || String(item || ''), { actividades: catalogo });
+      cola.unshift({ intencionLista: vieja, orden: null });
+      continue;
+    }
+
+    const r = planificarOrden(orden, { clases: vista, clasesBase: base, memoria: memoriaParaPlan(memoria, vista), alias: memoria.alias, hoy: ctx.hoy });
+    if (r.repetirOrden && memoria.ultimaOrden && esObjeto(memoria.ultimaOrden.orden)) {
+      const ant = memoria.ultimaOrden.orden;
+      const dias = lista(orden.destino.dias).length ? orden.destino.dias : lista(orden.objetivo && orden.objetivo.dias);
+      const c = corregirConFragmento({ orden: ant }, { destino: { dias, horas: orden.destino.horas }, datos: {} }, { soloLoNuevo: true });
+      if (c && c.orden) { cola.unshift(c.orden); continue; }
+      respuestas.push(TEXTOS_PLAN.nadaQueRepetir);
+      continue;
+    }
+    if (r.pregunta) {
+      const candidatas = lista(r.pregunta.botones).filter((x) => x.campo === 'bloqueId').map((x) => x.valor);
+      memoria = candidatas.length ? { ...memoria, candidatas } : memoria;
+      const previo = [...respuestas, ...lista(r.avisos)];
+      return parar({ orden: r.orden, pregunta: r.pregunta, pendiente: r.pregunta.campo, intencion: null }, { texto: [...previo, r.pregunta.texto].join('\n'), botones: r.pregunta.botones || [], escribir: Boolean(r.pregunta.escribir) });
+    }
+    if (r.respuesta !== undefined && !r.cambios && !r.intencion) { if (r.respuesta) respuestas.push(r.respuesta); continue; }
+    if (r.intencion) {
+      lista(r.avisos).forEach((x) => avisos.push(x));
+      cola.unshift({ intencionLista: { ...interpretarOrden('', {}), ...r.intencion }, orden });
+      continue;
+    }
+    lista(r.avisos).forEach((x) => avisos.push(x));
+    const alt = probarAlternativas(r.cambios, r.alternativas, cambiosDe(hechas), ctx);
+    if (alt.aviso) avisos.push(alt.aviso);
+    hechas.push({ orden, intencion: null, cambios: alt.cambios });
+  }
+
+  /* Fin de la cola: la propuesta (si hay cambios) o las respuestas. La memoria se actualiza con lo propuesto. */
+  const cambios = cambiosDe(hechas);
+  const ultimaHecha = hechas[hechas.length - 1];
+  if (cambios.length) {
+    const ultimoNombre = cambios[cambios.length - 1].nombre;
+    memoria = { ...memoria, recientes: recientesDe(cambios), candidatas: [], ultimaActividad: ultimoNombre || memoria.ultimaActividad, ultimaOrden: ultimaHecha ? { orden: ultimaHecha.orden, intencion: ultimaHecha.intencion } : memoria.ultimaOrden, turnos: 0 };
+    const aviso = [...new Set([...respuestas, ...avisos])].join(' ');
+    return mostrarPropuesta({ ...sesionConMemoria(memoria), hechas, aviso }, cambios, [], ctx, responder);
+  }
+  const texto = [...new Set(respuestas)].join('\n') || TEXTOS_ASISTENTE.noEntiendo;
+  return responder(sesionConMemoria(memoria), { texto });
+}
+
+const sesionConMemoria = (memoria) => ({ ...sesionVacia(), memoria });
 
 /**
  * Un turno de la conversación.
  *   entrada: { texto } | { boton: { campo, valor } } | { quitarLinea: indice } | { devolverLinea: indice } | { cancelar: true }
  *   ctx:     { estadoAhora, borrador, hoy, asignaturas }
- * → { sesion, respuesta: { texto, botones, escribir, propuesta: { lineas, aplicables, cambios, quitadas } | null } }
- * Nunca escribe: «Añadir al borrador» lo hace la pantalla con `pasarPropuesta(…).borrador`.
+ * → { sesion, respuesta: { texto, botones, escribir, deshacer, propuesta: { lineas, aplicables, cambios, quitadas } | null } }
+ * Un texto puede traer varias órdenes («quita Música y pon Inglés el lunes a las 5»): se entienden por orden, cada una
+ * viendo lo anterior, y salen en UNA propuesta (un Deshacer lo quita todo). Nunca escribe: «Añadir al borrador» lo hace
+ * la pantalla con `pasarPropuesta(…).borrador`; «deshacer» lo hace la pantalla del borrador (`respuesta.deshacer`).
  */
 export function dialogoAsistente(sesion, entrada, ctx = {}) {
-  const s = esObjeto(sesion) ? { ...sesionVacia(), ...sesion } : sesionVacia();
+  const s0 = esObjeto(sesion) ? { ...sesionVacia(), ...sesion } : sesionVacia();
   const { borrador } = ctx;
-  const responder = (sig, respuesta) => ({ sesion: sig, respuesta: { botones: [], escribir: false, propuesta: null, ...respuesta } });
-  if (!esObjeto(entrada) || entrada.cancelar) return responder(sesionVacia(), { texto: entrada && entrada.cancelar ? TEXTOS_ASISTENTE.cancelado : TEXTOS_ASISTENTE.saludo });
+  const responder = (sig, respuesta) => ({ sesion: sig, respuesta: { botones: [], escribir: false, propuesta: null, deshacer: false, ...respuesta } });
+  if (!esObjeto(entrada) || entrada.cancelar) return responder(sesionConMemoria(esObjeto(borrador) ? memoriaDe(s0, borrador) : null), { texto: entrada && entrada.cancelar ? TEXTOS_ASISTENTE.cancelado : TEXTOS_ASISTENTE.saludo });
   if (!esObjeto(borrador)) return responder(sesionVacia(), { texto: TEXTOS_ASISTENTE.noEntiendo });
+  const memoria = memoriaDe(s0, borrador);
+  const s = { ...s0, memoria: { ...memoria, turnos: memoria.turnos + 1 } };
 
   /* Quitar o devolver una línea de la propuesta: se vuelve a revisar todo (una línea puede depender de otra). */
   if ((Number.isInteger(entrada.quitarLinea) || Number.isInteger(entrada.devolverLinea)) && s.propuesta) {
     const q = new Set(s.propuesta.quitadas);
     if (Number.isInteger(entrada.quitarLinea)) q.add(entrada.quitarLinea); else q.delete(entrada.devolverLinea);
-    return mostrarPropuesta(s, s.propuesta.cambios, [...q], ctx, responder);
+    return mostrarPropuesta(s0, s.propuesta.cambios, [...q], ctx, responder);
   }
 
-  let intencion = s.intencion;
-  let pendiente = s.pendiente;
+  const vista = () => clasesDeVista(borrador, { asignaturas: ctx.asignaturas });
+  const conDato = (campo, valor, texto) => {
+    /* Pregunta del plan (una orden con un dato por fijar). */
+    if (s.orden) {
+      const f = fijarRespuesta(s.orden, s.pregunta, campo, valor, ctx, cambiosDe(lista(s.hechas)).length ? lista(s.hechas).reduce((v, h) => aplicarEnVista(v, h.cambios), vista()) : vista(), s.memoria);
+      if (!f) return responder(s, { texto: `${TEXTOS_ASISTENTE.noLoEntiendo} ${s.pregunta ? s.pregunta.texto : ''}`.trim(), botones: s.pregunta ? s.pregunta.botones || [] : [], escribir: Boolean(s.pregunta && s.pregunta.escribir) });
+      const mem = f.alias && Object.keys(f.alias).length ? { ...s.memoria, alias: { ...s.memoria.alias, ...f.alias } } : s.memoria;
+      return seguir({ ...s, memoria: mem, orden: null, pregunta: null, pendiente: null, cola: [f.orden, ...lista(s.cola)] }, ctx, responder);
+    }
+    /* Pregunta de lo de siempre (añadir, organizar, copiar…). */
+    const base = s.intencion || { ...interpretarOrden('', {}), tipo: null };
+    const sig = contestar(base, campo, valor, ctx, borrador);
+    if (!sig) {
+      const q = preguntaPara(s.pendiente, s.intencion, borrador, ctx);
+      return responder(s, { texto: texto ? `No lo he entendido. ${q.texto}` : TEXTOS_ASISTENTE.noEntiendo, botones: q.botones, escribir: Boolean(q.escribir) });
+    }
+    return seguir({ ...s, intencion: null, pendiente: null, cola: [{ intencionLista: sig, orden: s.ordenDeIntencion || null }, ...lista(s.cola)] }, ctx, responder);
+  };
+
   if (entrada.boton && esObjeto(entrada.boton)) {
     const { campo, valor } = entrada.boton;
-    if (campo === 'cancelar') return responder(sesionVacia(), { texto: TEXTOS_ASISTENTE.cancelado });
-    const base = intencion || { ...interpretarOrden('', {}), tipo: null };
-    const sig = contestar(base, campo, valor, ctx, borrador);
-    if (!sig) return preguntar(s, intencion, pendiente, ctx, responder, TEXTOS_ASISTENTE.noEntiendo);
-    intencion = sig;
-  } else {
-    const texto = String(entrada.texto ?? '').trim();
-    if (!texto) return responder(s, { texto: TEXTOS_ASISTENTE.saludo });
-    const conocidas = nombresDelBorrador(borrador, ctx);
-    if (pendiente && intencion && !esOrdenNueva(texto)) {
-      const sig = contestar(intencion, pendiente, texto, ctx, borrador);
-      if (!sig) return preguntar(s, intencion, pendiente, ctx, responder, `No lo he entendido. ${preguntaPara(pendiente, intencion, borrador, ctx).texto}`);
-      intencion = sig;
-    } else {
-      intencion = interpretarOrden(texto, { actividades: conocidas });
-    }
+    if (campo === 'cancelar') return responder(sesionConMemoria(s.memoria), { texto: TEXTOS_ASISTENTE.cancelado });
+    return conDato(campo, valor, '');
   }
+  const texto = String(entrada.texto ?? '').trim();
+  if (!texto) return responder(s0, { texto: TEXTOS_ASISTENTE.saludo });
+  if (s.pendiente && (s.orden || s.intencion) && !esOrdenNueva(texto)) return conDato(s.pendiente, texto, texto);
 
-  const falta = queFalta(intencion);
-  if (falta) return preguntar({ ...s, propuesta: null }, intencion, falta, ctx, responder);
-  const p = proponerCambios(intencion, borrador, ctx);
-  if (p.pregunta) {
-    const sig = { ...s, intencion, pendiente: p.pregunta.campo, propuesta: null };
-    return responder(sig, { texto: p.pregunta.texto, botones: p.pregunta.botones || [], escribir: Boolean(p.pregunta.escribir) });
-  }
-  if (p.respuesta) return responder(sesionVacia(), { texto: p.respuesta });
-  return mostrarPropuesta({ ...s, intencion, pendiente: null, aviso: p.aviso || '' }, p.cambios, [], ctx, responder);
+  /* Una orden nueva (o varias). Si hay una propuesta sin añadir y llega un fragmento («no, el jueves»), la corrige. */
+  const trozos = separarOrdenes(limpiarDictado(texto));
+  const hechasPrevias = s.propuesta && lista(s.hechas).length ? s.hechas : [];
+  /* «y también el viernes», «además…» con una propuesta sin añadir: se suma a ella (no la sustituye). */
+  const seSuma = /^(?:y\s+|e\s+)?(?:tambien|ademas)\b/.test(normalizarTexto(trozos[0] || ''));
+  return seguir({ ...sesionConMemoria(s.memoria), hechas: hechasPrevias.length && (seSuma || esFragmento(trozos[0], s, borrador, ctx)) ? hechasPrevias : [], propuestaAnterior: Boolean(s.propuesta), cola: trozos.length ? trozos : [texto] }, ctx, responder);
 }
 
-function preguntar(s, intencion, campo, ctx, responder, textoPrevio = '') {
-  const q = preguntaPara(campo, intencion, ctx.borrador, ctx);
-  return responder({ ...s, intencion, pendiente: campo }, { texto: textoPrevio || q.texto, botones: q.botones, escribir: Boolean(q.escribir) });
+/** ¿El primer trozo es un fragmento («también el miércoles», «no, mejor a las siete»)? */
+function esFragmento(trozo, s, borrador, ctx) {
+  if (!trozo) return false;
+  const catalogo = [...new Set(clasesDeVista(borrador, { asignaturas: ctx.asignaturas }).map((c) => c.nombre))];
+  return Boolean(entenderOrden(trozo, { catalogo, alias: (s.memoria || {}).alias, hoy: ctx.hoy }).fragmento);
 }
 
 function mostrarPropuesta(s, cambios, quitadas, ctx, responder) {
@@ -830,19 +1157,20 @@ function mostrarPropuesta(s, cambios, quitadas, ctx, responder) {
  * conversación: sus líneas se revisan igual, se quitan igual y se añaden igual (`anadirPropuestaAlBorrador`).
  */
 export function sesionConPropuesta(cambios, ctx = {}, aviso = '') {
-  const responder = (sig, respuesta) => ({ sesion: sig, respuesta: { botones: [], escribir: false, propuesta: null, ...respuesta } });
+  const responder = (sig, respuesta) => ({ sesion: sig, respuesta: { botones: [], escribir: false, propuesta: null, deshacer: false, ...respuesta } });
   return mostrarPropuesta({ ...sesionVacia(), aviso }, lista(cambios), [], ctx, responder);
 }
 
 /**
- * «Añadir al borrador»: la propuesta de la sesión → el borrador siguiente (UN paso) y la sesión limpia. Si no hay nada
- * que añadir, el borrador no cambia.
+ * «Añadir al borrador»: la propuesta de la sesión → el borrador siguiente (UN paso) y la sesión limpia (con la memoria:
+ * «muévela» sigue apuntando a lo que se acaba de añadir). Si no hay nada que añadir, el borrador no cambia.
  */
 export function anadirPropuestaAlBorrador(sesion, ctx = {}) {
-  if (!esObjeto(sesion) || !esObjeto(sesion.propuesta)) return { borrador: ctx.borrador, aplicadas: 0, sesion: sesionVacia(), texto: TEXTOS_ASISTENTE.nadaQueAnadir };
+  const memoria = esObjeto(sesion) && esObjeto(sesion.memoria) ? sesion.memoria : null;
+  if (!esObjeto(sesion) || !esObjeto(sesion.propuesta)) return { borrador: ctx.borrador, aplicadas: 0, sesion: sesionConMemoria(memoria), texto: TEXTOS_ASISTENTE.nadaQueAnadir };
   const r = pasarPropuesta(ctx.estadoAhora, ctx.borrador, sesion.propuesta.cambios, { hoy: ctx.hoy, asignaturas: ctx.asignaturas, quitadas: sesion.propuesta.quitadas });
   if (!r.aplicables) return { borrador: ctx.borrador, aplicadas: 0, sesion: { ...sesion, propuesta: { ...sesion.propuesta, lineas: r.lineas, aplicables: 0 } }, texto: TEXTOS_ASISTENTE.nadaQueAnadir };
-  return { borrador: r.borrador, aplicadas: r.aplicables, sesion: sesionVacia(), texto: TEXTOS_ASISTENTE.anadido(r.aplicables) };
+  return { borrador: r.borrador, aplicadas: r.aplicables, sesion: sesionConMemoria(memoria), texto: TEXTOS_ASISTENTE.anadido(r.aplicables) };
 }
 
 export { TEXTOS_ORGANIZAR };

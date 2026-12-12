@@ -25,7 +25,7 @@ import {
 import { organizarEnBorrador, VENTANAS_PARTE_DEL_DIA } from '../lib/organizarHorario';
 
 const MAX_MENSAJE = 200;
-const EJEMPLOS = ['Pon Inglés los lunes de 17 a 18', 'Deja el viernes libre', 'Copia el lunes al martes', '¿Qué tengo el miércoles?'];
+const EJEMPLOS = ['Pon Inglés los lunes de 17 a 18', 'Quita todo lo de las seis menos Música', 'Mueve Inglés del martes al jueves', '¿Qué tengo el miércoles?'];
 const DURACIONES = [30, 45, 60, 90, 120];
 const enTexto = (m) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} ${m === 60 ? 'hora' : 'horas'}`);
 
@@ -199,9 +199,10 @@ const nuevoId = () => { siguienteId += 1; return `m${siguienteId}`; };
  * @param {object}   conversacion   la conversación guardada en memoria por el editor (o null)
  * @param {function} onSalir        (conversacion) => void
  * @param {function} onAnadir       ({ borrador, aplicadas, texto }) => void
+ * @param {function} onDeshacer     () => boolean · «deshaz» dicho en la conversación: deshace el último paso del borrador
  */
 export default function AsistenteHorarioView({
-  modo = 'asistente', destino, borrador, leerEstado, hoy, asignaturas = [], accent, conversacion = null, onSalir, onAnadir,
+  modo = 'asistente', destino, borrador, leerEstado, hoy, asignaturas = [], accent, conversacion = null, onSalir, onAnadir, onDeshacer,
 }) {
   const [sesion, setSesion] = useState(() => (conversacion && conversacion.sesion) || sesionVacia());
   const [mensajes, setMensajes] = useState(() => (conversacion && conversacion.mensajes) || []);
@@ -217,13 +218,16 @@ export default function AsistenteHorarioView({
 
   const turno = (entrada, eco) => {
     const r = dialogoAsistente(sesion, entrada, ctx());
+    /* «Deshaz» con algo en el borrador: lo deshace la pantalla del borrador (el Asistente nunca escribe). */
+    const deshecho = r.respuesta.deshacer ? Boolean(onDeshacer && onDeshacer()) : false;
+    const dicho = r.respuesta.deshacer && !deshecho ? TEXTOS_ASISTENTE.nadaQueDeshacer : r.respuesta.texto;
     setSesion(r.sesion);
     setBotones(r.respuesta.botones || []);
     setAviso('');
     setMensajes((xs) => [
       ...xs,
       ...(eco ? [{ id: nuevoId(), rol: 'yo', texto: eco }] : []),
-      ...(r.respuesta.texto ? [{ id: nuevoId(), rol: 'asistente', texto: r.respuesta.texto }] : []),
+      ...(dicho ? [{ id: nuevoId(), rol: 'asistente', texto: dicho }] : []),
     ].slice(-40));
   };
   const enviar = (valor) => {
@@ -235,7 +239,8 @@ export default function AsistenteHorarioView({
   const anadir = () => {
     const r = anadirPropuestaAlBorrador(sesion, ctx());
     if (!r.aplicadas) { setAviso(r.texto); setSesion(r.sesion); return; }
-    onAnadir({ borrador: r.borrador, aplicadas: r.aplicadas, texto: r.texto, conversacion: { sesion: sesionVacia(), mensajes: [], botones: [] } });
+    /* La conversación empieza de nuevo, pero recuerda lo que se acaba de añadir («muévela», «quítala»). */
+    onAnadir({ borrador: r.borrador, aplicadas: r.aplicadas, texto: r.texto, conversacion: { sesion: r.sesion, mensajes: [], botones: [] } });
   };
   const proponerOrganizar = (datos) => {
     const c = ctx();
@@ -263,7 +268,7 @@ export default function AsistenteHorarioView({
       <PanelPropuesta propuesta={propuesta} accent={accent}
         onQuitar={(i) => turno({ quitarLinea: i })} onDevolver={(i) => turno({ devolverLinea: i })}
         onAnadir={anadir}
-        onDescartar={() => { setSesion(sesionVacia()); setBotones([]); setAviso(''); }} />
+        onDescartar={() => { setSesion({ ...sesionVacia(), memoria: sesion.memoria || null }); setBotones([]); setAviso(''); }} />
       {aviso && <p role="status" className="text-xs px-1" style={{ color: COLORS.text }} data-asistente-aviso="">{aviso}</p>}
 
       {modo === 'organizar' ? (

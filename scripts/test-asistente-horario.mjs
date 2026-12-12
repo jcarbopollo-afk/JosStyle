@@ -299,7 +299,10 @@ seccion('7. La conversación (botones, preguntas, propuesta, añadir al borrador
   const a = anadirPropuestaAlBorrador(t.sesion, ctx);
   eq([a.aplicadas, a.texto], [1, TEXTOS_ASISTENTE.anadido(1)], '«Añadir al borrador»: una');
   ok(clasesDe(a.borrador).includes('Robótica@1@17:00-18:30'), 'ya en el borrador (sin guardar)');
-  eq(a.sesion, sesionVacia(), 'y la conversación empieza de nuevo');
+  /* 🔄 E6 (docs/24 §4.5): antes la sesión volvía a ser exactamente `sesionVacia()`; ahora la conversación empieza de
+     nuevo (sin pregunta ni propuesta) pero CONSERVA la memoria, para que «muévela» apunte a lo recién añadido. */
+  eq({ ...a.sesion, memoria: null }, sesionVacia(), 'y la conversación empieza de nuevo (sin pregunta ni propuesta)');
+  ok(a.sesion.memoria && a.sesion.memoria.recientes.some((r) => r.nombre === 'Robótica'), '… y recuerda lo recién añadido');
 
   t = dialogoAsistente(sesionVacia(), { texto: 'Pon Robótica el lunes a las 17' }, ctx);
   t = dialogoAsistente(t.sesion, { texto: 'hasta las 18' }, ctx);
@@ -333,7 +336,8 @@ seccion('7. La conversación (botones, preguntas, propuesta, añadir al borrador
   t = dialogoAsistente(sesionVacia(), { texto: 'Copia el lunes al martes' }, ctx);
   eq(t.sesion.pendiente, 'sustituir', 'copiar sobre un día con cosas: pregunta');
   const no = dialogoAsistente(t.sesion, { boton: t.respuesta.botones.find((x) => x.campo === 'cancelar') }, ctx);
-  eq([no.respuesta.texto, no.sesion], [TEXTOS_ASISTENTE.cancelado, sesionVacia()], '«No copiar»: no se cambia nada');
+  /* 🔄 E6: «No copiar» deja la sesión sin pregunta ni propuesta; solo se conserva la memoria de la conversación. */
+  eq([no.respuesta.texto, { ...no.sesion, memoria: null }], [TEXTOS_ASISTENTE.cancelado, sesionVacia()], '«No copiar»: no se cambia nada');
 
   t = dialogoAsistente(sesionVacia(), { texto: 'Organiza 2 horas de estudio por las tardes' }, ctx);
   eq(t.sesion.pendiente, 'duracion', 'organizar: pregunta cuánto dura cada vez');

@@ -157,6 +157,9 @@ lectura; queda anotado en `docs/03` C-103.
 
 ## 8. Limitaciones (lo que no está probado o no hace)
 
+> **2026-12-12 · v3.169.0:** el entendimiento se rediseñó (`docs/24`). Ya no valen «una orden por frase» ni «"a las 3" es
+> las 03:00» (C-104); los límites vigentes del entendimiento están en `docs/24` §8.
+
 - **Sin probar en el iPhone** (R1): el teclado de Safari con la conversación, el aspecto real, el recorrido con el dedo.
 - **Lenguaje:** entiende órdenes cortas en castellano con el léxico de §6; una frase larga con varias órdenes a la vez
   («pon Inglés el lunes y quita Música») solo hace la primera. Lo que no entiende lo dice y ofrece botones.

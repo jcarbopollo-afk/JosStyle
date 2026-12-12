@@ -1,5 +1,40 @@
 # CHANGELOG.md
 
+## 2026-12-12 — 🗂 Horarios · el entendimiento del Asistente, rediseñado (v3.169.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: «rediseño profundo del entendimiento del Asistente de Horarios». Especificación, diseño, resultados y
+> límites en `docs/24_HORARIOS_ASISTENTE_ENTENDIMIENTO.md`. **Sigue siendo por reglas** (C-103, DA-09: ni IA generativa, ni
+> claves, ni red). **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué trae
+- **Varias órdenes en un mensaje** («Quita Matemáticas y pon Física el lunes a las 8»): cada una ve lo que cambian las
+  anteriores; una propuesta y **un** paso del borrador (un Deshacer lo quita todo).
+- **Qué clases** se tocan, no solo por nombre: por día, hora, intervalo («entre las cinco y las siete»), parte del día,
+  posición («la última del lunes»), relación («la que va después de Biología»), cuántas («todas», «la») y **excepto**.
+  «Todas las actividades» nunca es un nombre.
+- **Horas con contexto (C-104):** «a las seis» es la hora en la que hay clases (para quitar o cambiar) o la que cae dentro
+  del horario (para poner o mover); si valen las dos, pregunta con dos botones.
+- **Nombres con faltas, tildes, abreviaturas, siglas y errores de dictado** («imformatica», «mates», «EF»), con
+  confianza: si es claro, lo usa y lo dice («Entiendo «imgles» como Inglés»); si no, «¿Te refieres a…?». Nunca mezcla
+  dos asignaturas («Matemáticas 1» ≠ «Matemáticas 2»). Lo confirmado se recuerda en la conversación.
+- **Más órdenes:** renombrar o corregir el nombre, profesor, aula, intercambiar, cambiar inicio/fin/duración, alargar,
+  adelantar o retrasar, sustituir, duplicar, repetir, «si no cabe, el martes», consultas con hora.
+- **Conversación:** «esa», «no, el jueves», «también el viernes», respuestas escritas a las preguntas, y «deshaz» escrito
+  (usa el Deshacer del borrador). La memoria es del borrador que se edita y caduca a los 8 turnos.
+- **Seguridad:** lo dudoso pregunta antes de proponer; una excepción que no se reconoce **para la orden entera**; nada se
+  escribe hasta añadir al borrador y guardar; N-1 en cada línea.
+
+### 🧪 Pruebas
+- `test-asistente-entendimiento` (nueva, en `verificar.sh`): 216/216. Corpus de 605 frases (113 base + 492 variantes):
+  intención, entidades y operación al 100 %, 0 preguntas innecesarias, **0 ejecuciones incorrectas, 0 falsos positivos
+  destructivos**. 8 mutaciones del código, todas detectadas.
+- `test-asistente-horario` (F6): 169/169, con dos comprobaciones dadas la vuelta (🔄 la memoria se conserva tras añadir).
+- Recorrido en Chromium, sección «Horarios E6» (390 y 320 px).
+
+### ⚠️ Limitaciones (`docs/24` §8)
+- Sin probar en el iPhone ni con el dictado real. La app no tiene voz propia (DEP-36); los alias no se guardan entre
+  sesiones (DEP-37). Dos faltas en un nombre siempre preguntan. Corregir algo ya añadido pasa por «deshaz».
+
 ## 2026-12-12 — 🗂 Horarios · Fase 6 (Asistente y organización) cerrada en código (v3.168.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
 
 > Fase 6 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/23_HORARIOS_ASISTENTE.md`), sobre C-102 (`d317860`,

@@ -1059,4 +1059,6 @@ que manda sobre todas las que vengan — **no se pregunta, se anota y se sigue**
   - [x] F6-0 auditoría y alcance · [x] F6-1 motor del Asistente (órdenes, preguntas, propuesta, N-1, un paso) · [x] F6-2 organización automática
   - [x] F6-3 pantallas (Asistente, Organizar, «¿Cómo quieres crearlo?») y recorrido · [x] F6-4 mutaciones, `verificar.sh`, documentación, versión
   - [ ] Prueba en el iPhone (Josué)
+  - [x] **E6 — entendimiento del Asistente rediseñado** (v3.169.0, `docs/24`): [x] E6-1/2/3 auditoría, matriz y arquitectura · [x] E6-4/5 lenguaje y nombres · [x] E6-6/7/8 órdenes, contexto, varias órdenes y borrador · [x] E6-9/10/11 aclaraciones, corpus y métricas, mutaciones, Chromium, documentación
+  - [ ] E6 en el iPhone con el dictado real (Josué) · [ ] DEP-36 voz propia · [ ] DEP-37 alias entre sesiones (decisiones de Josué)
 - [ ] Fases 7 y 8 (integraciones y sincronización, verificación y lanzamiento): sin empezar.

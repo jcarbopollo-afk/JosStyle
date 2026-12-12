@@ -2725,3 +2725,29 @@ distintos o cuando una sesión tiene algo propio. Detalle en `docs/22` §17.
 
 **Lo que no cambia:** D-I7 y D-I8 (qué hace elegir una optativa o confirmar un profesor en una sesión), las decisiones
 de todo el documento, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y el parche I-6a sin aplicar.
+
+### C-104 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-12) · Horarios Fase 6: horas con el contexto del horario, y lo que se deduce frente a lo que se rellena
+
+**Choque.** `docs/23` §6 (decisión técnica mía, Fase 6): «no se rellena nada; "a las 3" es las 03:00, no se adivina
+tarde». El encargo de Josué del rediseño del entendimiento (2026-12-12): «elimina todas las actividades que haya a las
+seis» debe entenderse como las 18:00 «según el contexto temporal», «ponme Inglés de cinco a seis» no puede acabar a las
+05:00, y «no preguntes por información que ya aparece en el borrador o que puede deducirse de manera inequívoca».
+
+**Lectura que respeta las dos.** Lo que se **deduce sin duda** del borrador o de la conversación no es «rellenar»: se usa,
+y la propuesta lo escribe (la hora resuelta, «18:00»), así que Josué lo ve antes de añadir nada. Lo que tiene **dos
+lecturas posibles** se sigue preguntando (con botones). Reglas de las horas (`docs/24` §4.2): marca explícita o 24 h →
+esa; para seleccionar, la lectura en la que existe la clase; para crear o mover, la que cae dentro de lo que ocupa el
+horario (o 07:00–22:00 si está vacío); si caben las dos, se pregunta. Igual con «Y también el miércoles» (la actividad y
+la hora de la orden anterior) o «a primera hora» (la hora de la primera clase de ese día): se toma lo que ya está dicho o
+escrito en el borrador, nunca un dato que no existe. `horasDelTexto` sigue leyendo el texto tal cual («a las 3» →
+03:00): la resolución es una capa aparte, con el borrador delante.
+
+**Dependencias que quedan para Josué (no bloquean):**
+- **DEP-36 — reconocimiento de voz propio.** La app no tiene: Josué dicta con el teclado del iPhone, que solo entrega el
+  texto final (sin alternativas ni confianza). Usar la Web Speech API de Safari exige el permiso de micrófono, envía el
+  audio a Apple y contradice lo que Ajustes promete («no pide micrófono»). Solo con su decisión expresa.
+- **DEP-37 — recordar alias entre sesiones.** Una corrección confirmada («imformatica» → Informática) se recuerda durante
+  la conversación del borrador. Guardarla entre sesiones necesita un sitio en sus datos (y en `horarioTop` solo escribe el
+  escritor protegido, DEP-35): solo con su decisión.
+
+**Lo que no cambia:** C-103 (reglas, sin IA), N-1, la revisión línea a línea, un paso del borrador, DEP-35, C-84.
