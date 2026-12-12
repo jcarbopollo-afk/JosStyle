@@ -30,6 +30,16 @@ const capturando = (g) => {
   try { return !!(g && g.captor && g.id !== undefined && g.captor.hasPointerCapture(g.id)); } catch { return false; }
 };
 
+/* 🔓 MS F8, apartados 35 y 36 — un elemento arrastrable está en UN estado de la máquina (`siguienteEstadoGesto`), y es
+   el mismo nombre que lleva escrito en `data-arrastre` desde la F5: un evento que no toca en ese estado no lo deja en uno
+   imposible. Es el ÚNICO sitio que escribe `data-arrastre` (el asa de las hojas y el arrastre del borrador de Horarios). */
+const pasarEstadoGesto = (caja, evento) => {
+  if (!caja) return 'quieta';
+  const estado = siguienteEstadoGesto(caja.dataset.arrastre || 'quieta', evento);
+  if (caja.dataset.arrastre !== estado) caja.dataset.arrastre = estado;
+  return estado;
+};
+
 /**
  * MS F5, apartados 14-17 — EL ASA DE UNA HOJA. Va como primer hijo de la caja de una hoja
  * que sale por abajo (`HOJA.caja`): arrastrarla mueve la hoja con el dedo (hacia arriba,
@@ -45,11 +55,7 @@ export function AsaHoja({ cajaRef, onCerrar, className = '-mt-3 mb-1' }) {
   /* 🔓 MS F8, apartados 35 y 36 — la hoja está en UN estado de la máquina (`siguienteEstadoGesto`), y
      es el mismo nombre que lleva escrito en `data-arrastre` desde la F5: un evento que no toca en ese
      estado no la deja en uno imposible. */
-  const pasar = (caja, evento) => {
-    const estado = siguienteEstadoGesto(caja.dataset.arrastre || 'quieta', evento);
-    if (caja.dataset.arrastre !== estado) caja.dataset.arrastre = estado;
-    return estado;
-  };
+  const pasar = pasarEstadoGesto;
   /* 🔓 MS F8, apartado 16 — el velo responde al gesto: al bajar la hoja se aclara en proporción, y lo
      de debajo recupera protagonismo. `velo` es la capa (el padre de la caja) y su color de partida. */
   const aclarar = (g, progreso) => {
@@ -265,3 +271,57 @@ export function useDeslizarParaCambiar(zonaRef, { hayAnterior = true, haySiguien
   };
 }
 
+
+/**
+ * Horarios F4-5 — ARRASTRAR EN VERTICAL DESDE UN ASA (mover una actividad del borrador o cambiar su duración).
+ * Devuelve las props del ASA (su propia zona de gesto: `touch-action: none` lo pone quien la usa, como `AsaHoja`); el
+ * resto de la tarjeta desplaza la página como siempre. Con `mueve`, la tarjeta (`zonaRef`) sigue al dedo con
+ * `transform` —nunca con un estado de React por fotograma—; sin él (el borde de la duración) no se mueve nada y solo
+ * se avisa. `alMover(dy)` recibe cada desplazamiento (para escribir la hora nueva, en el DOM); `alSoltar(dy, cancelado)`
+ * decide al soltar. Al soltar no hay muelle: la actividad aparece en su sitio nuevo, que es lo que el dedo ha elegido.
+ * Un dedo (`punteroQueCuenta`), la máquina de `siguienteEstadoGesto` en `data-arrastre`, y nada a medias al cancelar.
+ * ⚠️ Es un añadido para el dedo: la hoja de la actividad tiene las horas y los días (EH F50/F61).
+ */
+export function useArrastrarEnVertical(zonaRef, { mueve = true, alMover, alSoltar } = {}) {
+  const gesto = useRef(null);
+  const pasar = pasarEstadoGesto;
+  const mover = (el, y) => { if (el) el.style.transform = y ? `translateY(${y}px)` : ''; };
+  const onPointerDown = (ev) => {
+    const el = zonaRef && zonaRef.current;
+    if (!el || (gesto.current && !gestoAbandonado(gesto.current, ev, capturando(gesto.current)))) return;
+    const captor = ev.currentTarget;
+    try { captor.setPointerCapture(ev.pointerId); } catch { /* sin captura, el gesto sigue mientras el dedo esté encima */ }
+    /* MS F11 — el dedo toma el control: lo que moviera la tarjeta se para donde se ve. */
+    if (mueve) { try { tomarControl(el, ['transform'], 'gestos'); } catch { /* nada que parar */ } }
+    gesto.current = { id: ev.pointerId, captor, y0: ev.clientY, dy: 0, muestras: [muestra(ev)] };
+    pasar(el, 'empezar');
+  };
+  const onPointerMove = (ev) => {
+    const g = gesto.current;
+    const el = zonaRef && zonaRef.current;
+    if (!g || !el || !punteroQueCuenta(g, ev)) return;
+    g.muestras.push(muestra(ev));
+    if (g.muestras.length > MAX_MUESTRAS) g.muestras.shift();
+    g.dy = ev.clientY - g.y0;
+    if (mueve) mover(el, g.dy);
+    if (alMover) alMover(g.dy);
+  };
+  const terminar = (ev, cancelado) => {
+    const g = gesto.current;
+    if (g && ev && !punteroQueCuenta(g, ev)) return;
+    gesto.current = null;
+    const el = zonaRef && zonaRef.current;
+    if (!g) return;
+    if (ev && !cancelado) g.dy = ev.clientY - g.y0;
+    mover(el, 0);
+    pasar(el, cancelado ? 'cancelar' : 'soltarVolver');
+    pasar(el, 'fin');
+    if (alSoltar) alSoltar(cancelado ? 0 : g.dy, cancelado);
+  };
+  return {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp: (ev) => terminar(ev, false),
+    onPointerCancel: (ev) => terminar(ev, true),
+  };
+}

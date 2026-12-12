@@ -2276,6 +2276,90 @@ else
   fallo "Fallan las funciones finales de Horarios F3"; grep '✗' /tmp/jc_funciones_finales.log
 fi
 
+# Horarios · Fase 4 · F4-1 (2026-12-04) — el motor del borrador del constructor manual: copia, pasos con las operaciones
+# de siempre, deshacer y rehacer, solo ese horario, lo que cambia en palabras, componer sobre lo de ahora y confirmar con
+# lo que bloquea (cambió mientras, horas imposibles y N-1 de la agenda entera). Puro: no escribe nada.
+if node --import ./scripts/resolver-vite.mjs scripts/test-borrador-horario.mjs >/tmp/jc_borrador_horario.log 2>&1; then
+  ok "Borrador del constructor manual (Horarios F4 · F4-1, F4-4, F4-5 y F4-6) — $(grep -c '✓' /tmp/jc_borrador_horario.log) comprobaciones"
+else
+  fallo "Falla el borrador del constructor manual (Horarios F4)"; grep '✗' /tmp/jc_borrador_horario.log
+fi
+
+# Horarios F5 · I-1 a I-3 · el motor puro de la importación (`docs/22`): horas, días, texto pegado y cajas de palabras a
+# filas con sus dudas, y las filas al borrador con N-1 fila a fila (C-94: entran las válidas, se rechazan solo las que
+# coinciden; nunca el archivo entero). Sin OCR ni pantalla todavía.
+if node --import ./scripts/resolver-vite.mjs scripts/test-importacion-horario.mjs >/tmp/jc_importacion_horario.log 2>&1; then
+  ok "Importación de horarios, motor, duplicados, coincidencias y escala (Horarios F5 · I-1 a I-4) — $(grep -c '✓' /tmp/jc_importacion_horario.log) comprobaciones"
+else
+  fallo "Falla el motor de la importación de horarios (Horarios F5)"; grep '✗' /tmp/jc_importacion_horario.log
+fi
+
+# Horarios · una pregunta por decisión en la revisión de una importación (C-101, `docs/22` §17): la optativa y el
+# profesor de una asignatura se preguntan una vez y valen para todas sus sesiones; cada sesión sigue siendo su clase, y
+# lo que es otra decisión (otras opciones, otro profesor, una fila corregida a mano) se pregunta aparte.
+if node --import ./scripts/resolver-vite.mjs scripts/test-decisiones-importacion.mjs >/tmp/jc_decisiones_importacion.log 2>&1; then
+  ok "Una pregunta por decisión en la importación (C-101) — $(grep -c '✓' /tmp/jc_decisiones_importacion.log) comprobaciones"
+else
+  fallo "Falla la pregunta compartida de la importación (C-101)"; grep '✗' /tmp/jc_decisiones_importacion.log
+fi
+
+# Horarios · asignaturas y profesores agrupados en la importación (C-102, `docs/22` §18): cada asignatura reúne sus
+# sesiones (sin fusionarlas ni perder ninguna), su profesor se guarda con UNA confirmación, una contradicción es una sola
+# incidencia, las variantes de acentos marcadas y las abreviaturas claras se agrupan, lo distinto no se junta, y solo se
+# pregunta lo que el motor no puede decidir. Casos A–I del encargo.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asignaturas-importacion.mjs >/tmp/jc_asignaturas_importacion.log 2>&1; then
+  ok "Asignaturas y profesores agrupados en la importación (C-102) — $(grep -c '✓' /tmp/jc_asignaturas_importacion.log) comprobaciones"
+else
+  fallo "Falla la agrupación de asignaturas y profesores de la importación (C-102)"; grep '✗' /tmp/jc_asignaturas_importacion.log
+fi
+
+# Horarios · Fase 6, el Asistente por reglas y la organización automática (`docs/23`, C-103): entiende órdenes en
+# castellano (días, horas, duraciones), pregunta lo que falta sin rellenarlo, propone línea a línea, una coincidencia (con
+# este u otro horario activo, N-1) se enseña y no se añade, todo entra al borrador en UN paso, reparte sesiones en huecos
+# libres, y no usa IA generativa, red ni guardado.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asistente-horario.mjs >/tmp/jc_asistente_horario.log 2>&1; then
+  ok "Asistente de Horarios y organización automática (Horarios F6) — $(grep -c '✓' /tmp/jc_asistente_horario.log) comprobaciones"
+else
+  fallo "Falla el Asistente de Horarios o la organización automática (F6)"; grep '✗' /tmp/jc_asistente_horario.log
+fi
+
+# Horarios · el entendimiento del Asistente (`docs/24`, C-104): dictado, varias órdenes en un mensaje, horas con contexto
+# («las seis» = la lectura donde hay clases), nombres con faltas, tildes, abreviaturas y errores de voz (nunca mezcla dos
+# asignaturas), selectores (hora, intervalo, posición, relación, excepción), contexto («esa», «no, el jueves», «también
+# el viernes»), y un corpus con variantes medido: ni una ejecución incorrecta ni un falso positivo destructivo.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asistente-entendimiento.mjs >/tmp/jc_asistente_entendimiento.log 2>&1; then
+  ok "Entendimiento del Asistente de Horarios, corpus y métricas (docs/24) — $(grep -c '✓' /tmp/jc_asistente_entendimiento.log) comprobaciones"
+else
+  fallo "Falla el entendimiento del Asistente de Horarios (docs/24)"; grep '✗\|·' /tmp/jc_asistente_entendimiento.log
+fi
+
+# Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
+# de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
+if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then
+  ok "Exportación visual de Horarios, imagen y PDF (Horarios F4 · F4-7) — $(grep -c '✓' /tmp/jc_exportacion_horario.log) comprobaciones"
+else
+  fallo "Falla la exportación visual de Horarios (F4-7)"; grep '✗' /tmp/jc_exportacion_horario.log
+fi
+
+# Horarios · cuadrícula semanal del horario importado y su tema (C-98 y C-99, `docs/22` §14–§15): maqueta por límites reales,
+# celdas fusionadas y
+# proporcionales a su duración, texto entero sin «…», colores legibles en claro y oscuro, el tema guardado en el horario (con Deshacer, al
+# importar y en la versión anterior) y la exportación de la semana con la misma cuadrícula.
+if node --import ./scripts/resolver-vite.mjs scripts/test-cuadricula-horario.mjs >/tmp/jc_cuadricula_horario.log 2>&1; then
+  ok "Cuadrícula semanal del horario, intervalos reales, celdas fusionadas y tema (C-98 y C-99) — $(grep -c '✓' /tmp/jc_cuadricula_horario.log) comprobaciones"
+else
+  fallo "Falla la cuadrícula semanal del horario (C-98 y C-99)"; grep '✗' /tmp/jc_cuadricula_horario.log
+fi
+
+# Horarios · optativas en la exportación de la semana (C-100, `docs/22` §16): cada optativa sin elegir una vez (por su
+# actividad, no por el texto), sus clases todas en su día y hora, con temporadas, descansos, profesores y duraciones, y
+# PNG y PDF del mismo plan.
+if node --import ./scripts/resolver-vite.mjs scripts/test-optativas-exportacion.mjs >/tmp/jc_optativas_exportacion.log 2>&1; then
+  ok "Optativas una vez en la exportación de la semana (C-100) — $(grep -c '✓' /tmp/jc_optativas_exportacion.log) comprobaciones"
+else
+  fallo "Falla la exportación de las optativas (C-100)"; grep '✗' /tmp/jc_optativas_exportacion.log
+fi
+
 # Horarios · diagnóstico de solo lectura de fechas (2026-11-30) — inicio y fin de cada horario (R-3: válidas, en blanco,
 # imposibles, sin forma, nulas, de otro tipo, rango invertido) y P12 (R-1) con el detalle de qué hace la carga; sin
 # falsos positivos y sin cambiar lo que recibe.

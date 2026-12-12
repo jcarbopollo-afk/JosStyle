@@ -1036,3 +1036,29 @@ que manda sobre todas las que vengan — **no se pregunta, se anota y se sigue**
 **Después de los ciclos (lo que va pidiendo Josué):**
 
 - [x] **Notas: editar una nota** (v3.151.0, 2026-10-17): «Editar» en la ficha, el formulario de la nota rápida con lo que tenía, «Guardar cambios» y «Cancelar»; la misma nota (mismo id y fecha) con `actualizado`; guardar sin cambios no escribe y vaciarla no se guarda. Cierra la C-27. Y Ajustes → Integraciones ya no pide registrar JosStyle en Google y Microsoft: lo aplazó él (DEP-29).
+
+## Ω-H. HORARIOS — REDISEÑO EN 8 FASES (`docs/17` §13)
+
+> Detalle y fuentes: `docs/claude/11_horarios.md`; la Fase 4, bloque a bloque, en `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`.
+> Ramas sin integrar ni publicar: `claude/horarios-fase3-compacto` (v3.165.0) y `claude/horarios-fase4-constructor` (v3.167.0: Fases 4 y 5).
+
+- [x] **Fase 3 — Horario · Mis horarios · vista semanal · gestión** (v3.165.0, 2026-12-04): terminada con limitaciones
+      documentadas (conclusión B; R-1 a R-3 sin corregir; sin probar en el iPhone).
+- [x] **Fase 4 — Constructor manual** (v3.166.0, 2026-12-05): terminada con limitaciones documentadas (`docs/21` §10).
+  - [x] F4-0 alcance y dependencias · [x] F4-1 motor del borrador · [x] F4-2 decisión A, en memoria (C-93)
+  - [x] F4-3 confirmación protegida con versión `confirmacion` y N-1 · [x] F4-4 editor y hoja de actividad
+  - [x] F4-5 arrastrar y cambiar la duración · [x] F4-6 franjas, duplicar, «Vincular con…», plantillas y «Copiar uno de mis horarios»
+  - [x] F4-7 exportar día o semana en PNG o PDF · [x] F4-8 cierre (recorrido, `verificar.sh`, documentación, versión)
+  - [ ] Revisión en el iPhone (Josué) · [ ] dos cuestiones de diseño de F4-6 (`docs/21` §6, Josué)
+  - [ ] Lo que espera a la entrega B: borrador persistente, «este día y los siguientes», vigencia por actividad, categorías, `diasOcultos`
+- [x] **Fase 5 — Importación** (v3.167.0, 2026-12-05): cerrada en código con limitaciones documentadas (`docs/22` §7 y §8).
+  - [x] I-0 alcance · [x] I-1 horas, días y tablas · [x] I-2 por filas con N-1 (C-94), duplicados (D-I4) y coincidencias entre filas (D-I5)
+  - [x] I-3 cajas a tabla, dudas y foto girada · [x] I-4 OCR en el aparato (D-I1) y PDF · [x] I-5 destino (D-I2), revisión y «Añadir al borrador» (D-I3)
+  - [ ] Prueba en el iPhone (Josué): foto real, PDF, texto pegado; tiempo y memoria en Safari · [ ] umbral de confianza con fotos reales (D-I6)
+- [x] **Fase 6 — Asistente y organización** (v3.168.0, 2026-12-12): cerrada en código con limitaciones documentadas (`docs/23` §8). Por reglas, sin IA generativa (C-103).
+  - [x] F6-0 auditoría y alcance · [x] F6-1 motor del Asistente (órdenes, preguntas, propuesta, N-1, un paso) · [x] F6-2 organización automática
+  - [x] F6-3 pantallas (Asistente, Organizar, «¿Cómo quieres crearlo?») y recorrido · [x] F6-4 mutaciones, `verificar.sh`, documentación, versión
+  - [ ] Prueba en el iPhone (Josué)
+  - [x] **E6 — entendimiento del Asistente rediseñado** (v3.169.0, `docs/24`): [x] E6-1/2/3 auditoría, matriz y arquitectura · [x] E6-4/5 lenguaje y nombres · [x] E6-6/7/8 órdenes, contexto, varias órdenes y borrador · [x] E6-9/10/11 aclaraciones, corpus y métricas, mutaciones, Chromium, documentación
+  - [ ] E6 en el iPhone con el dictado real (Josué) · [ ] DEP-36 voz propia · [ ] DEP-37 alias entre sesiones (decisiones de Josué)
+- [ ] Fases 7 y 8 (integraciones y sincronización, verificación y lanzamiento): sin empezar.

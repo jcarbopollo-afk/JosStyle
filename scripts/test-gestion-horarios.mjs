@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ACCIONES_DE_GESTION, TEXTOS_RECHAZO, accionPermitida, aplicarAccionDeGestion, textoDeHecho, crearHorarioNuevo,
+  crearCopiaDeHorario, horariosParaCopiar,
 } from '../src/lib/gestionHorarios.js';
 import { crearDesdePlantilla, PLANTILLAS_HORARIO } from '../src/lib/horarioEditor.js';
 import { activarHorarioComprobado } from '../src/lib/activarHorario.js';
@@ -389,6 +390,52 @@ console.log('\n── 10. Paso 5: crear un horario nuevo (desactivado, independi
     ok(x.aplicado === false && x.estado === e && x.motivo === 'datos' && typeof x.texto === 'string' && /No se ha cambiado nada/.test(x.texto), `${que}: no se crea y devuelve el MISMO estado`);
   }
   eq(textoDeHecho('crear', 'Academia'), 'Se ha creado «Academia», desactivado: no sale en tu agenda hasta que lo actives.', 'lo que se dice al crear');
+}
+
+/* ═════════════════════════════════════════════════════════════════════════ */
+console.log('\n── 11. F4-6: «Copiar uno de mis horarios» al crear (desactivado, sin fechas, el original intacto) ──');
+{
+  const antes = congelarHondo(base());
+  const agendaAntes = laAgenda(antes);
+  eq(horariosParaCopiar(antes).map((x) => x.id), ['ins', 'con', 'lib', 'int', 'ant'], 'se ofrecen todos, también el archivado (el curso pasado)');
+  eq(horariosParaCopiar(antes)[0].nombre, 'Instituto', '…con su nombre');
+  eq(horariosParaCopiar({ horarios: [null, 3, { id: '' }, { id: 'x', nombre: '' }] }).map((x) => x.id), ['x'], 'los datos raros no se ofrecen');
+  eq(horariosParaCopiar(null), [], 'sin horarios, nada que copiar');
+
+  const r = crearCopiaDeHorario(antes, { horarioId: 'lib', nombre: '  Curso 27/28  ', hoy: HOY });
+  ok(r.aplicado === true && r.motivo === '', 'se copia');
+  const c = r.horario;
+  eq(c.nombre, 'Curso 27/28', 'con el nombre que puso (sin espacios de más)');
+  ok(c.id !== 'lib' && c.columnas.every((x) => !/^lib-/.test(x.id)) && c.filas.every((x) => !/^lib-/.test(x.id)), 'ids nuevos para él, sus días y sus franjas');
+  ok(c.activo === false && c.archivado === false, '🚨 nace DESACTIVADO (C-92 punto 4), aunque copie uno con fechas');
+  ok(!c.desde && !c.hasta, '…y sin fechas (se ponen después, en «Cambiar nombre y fechas»)');
+  eq(estadoDeHorario(c, HOY)?.id, 'desactivado', '…su estado es «desactivado»');
+  eq(laAgenda(r.estado), agendaAntes, '🚨 la agenda entera no cambia (N-1: no introduce ninguna coincidencia)');
+  eq(h(r.estado, 'lib'), h(normalizarHorarioTop(antes), 'lib'), '🚨 el original no se toca (la misma normalización que Duplicar)');
+  eq(r.estado.bloques.filter((b) => b.horarioId === 'lib'), normalizarHorarioTop(antes).bloques.filter((b) => b.horarioId === 'lib'), '…ni sus clases');
+  const suyas = r.estado.bloques.filter((b) => b.horarioId === c.id);
+  ok(suyas.length === 1 && suyas[0].titulo === 'Guitarra' && suyas[0].actividadId === 'act-ing' && suyas[0].id !== 'lib-gui', 'copia sus actividades (ids nuevos, la misma actividad compartida)');
+  ok(suyas.every((b) => c.columnas.some((x) => x.id === b.columnaId)), '…apuntando a los días de la copia');
+  ok(!r.estado.excepciones.some((x) => x.horarioId === c.id), 'los días sueltos (excepciones) no se copian');
+  eq(r.estado.horarios.length, antes.horarios.length + 1, 'un horario más');
+
+  const sinNombre = crearCopiaDeHorario(antes, { horarioId: 'ant', nombre: '   ', hoy: HOY });
+  ok(sinNombre.aplicado && sinNombre.horario.nombre === 'Antiguo (copia)', 'sin nombre, «X (copia)», como Duplicar');
+  ok(sinNombre.horario.activo === false && sinNombre.horario.archivado === false, '…y la copia de uno ARCHIVADO también nace desactivada (no archivada)');
+  eq(laAgenda(sinNombre.estado), agendaAntes, '…y tampoco cambia la agenda');
+  const act = aplicarAccionDeGestion(sinNombre.estado, sinNombre.horario.id, 'activar', { hoy: HOY });
+  ok(!act.aplicado && act.motivo === 'coincide', '🚨 activarla después pasa N-1: Coro coincidiría con Inglés y no se activa');
+
+  for (const [que, e, o, motivo] of [
+    ['sin fecha', antes, { horarioId: 'lib' }, 'datos'],
+    ['fecha que no existe', antes, { horarioId: 'lib', hoy: '2026-02-30' }, 'datos'],
+    ['estado que no es un objeto', [1], { horarioId: 'lib', hoy: HOY }, 'datos'],
+    ['un horario que no existe', antes, { horarioId: 'nada', hoy: HOY }, 'no_existe'],
+    ['sin horario', antes, { hoy: HOY }, 'no_existe'],
+  ]) {
+    const x = crearCopiaDeHorario(e, o);
+    ok(x.aplicado === false && x.estado === e && x.motivo === motivo && /No se ha cambiado nada/.test(x.texto), `${que}: no se copia y devuelve el MISMO estado (${motivo})`);
+  }
 }
 
 console.log(`\n${fallos ? `✗ ${fallos} fallos` : '✓ todo correcto'} (${n} comprobaciones)`);

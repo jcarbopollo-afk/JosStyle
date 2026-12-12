@@ -194,6 +194,10 @@ const PERDER_RESPUESTA = { aplicar: 0 };
 const FALLO_COPIAS = { modo: null };
 const LLAMADAS_PROTEGIDAS = { estado: 0, copiaEliminar: 0 };
 const SIN_FUNCIONES = { activo: false };
+/* 🛡 C-1 — cómo falla SOLO la pregunta del protocolo (`protegido_protocolo`): 'sin_red' (se corta), 'error' (500) o
+   'ilegible' (un objeto que no es un protocolo) o 'incompleta' (algo que ni es un objeto: el transporte lo trata como
+   sin respuesta). `null`: contesta bien. */
+const FALLO_PROTOCOLO = { modo: null };
 
 /* 🐛 ⚠️ La ruta del navegador estaba **escrita a mano** (`/opt/pw-browsers/
    chromium`), que es donde lo tenía el entorno de aquellas sesiones. En Windows
@@ -275,6 +279,10 @@ const manejadorSupa = async (route) => {
     try { args = JSON.parse(route.request().postData() || '{}') || {}; } catch { args = {}; }
     const json = (status, cuerpo) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(cuerpo) });
     if (SIN_FUNCIONES.activo) return json(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'sin_red') return route.abort('internetdisconnected');
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'error') return json(500, { message: 'fallo de prueba' });
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'ilegible') return json(200, { hola: 1 });
+    if (fn === 'protegido_protocolo' && FALLO_PROTOCOLO.modo === 'incompleta') return json(200, 'hola');
     if (fn === 'protegido_protocolo') return json(200, protegido.protocolo());
     if (fn === 'protegido_aplicar') {
       const intento = { op: args.op, resp: null, llegada: false };
@@ -19873,13 +19881,17 @@ for (const [k, v] of Object.entries(deAntes_c89)) { if (v === undefined) delete 
        archivados (con `misHorarios()` de E3 F5 el desactivado no salía en ningún sitio);
      · «Editar» abre EL EDITOR DE SIEMPRE (el de Horario: «Terminar de editar», «Añadir día»), también sobre un
        desactivado, y lo que se edita se guarda en ESE horario sin activarlo;
+       🔄 Fase 4 (2026-12-04): «Editar» abre ahora el EDITOR DEL BORRADOR (`docs/20` §11.2): lo editado NO se guarda
+       hasta «Revisar y guardar», y entonces va a ESE horario (con la copia `confirmacion` antes), sin activarlo;
      · un archivado no ofrece «Editar», y ninguna tarjeta enseña una acción que todavía no existe;
      · entrar y salir: Organización ⇄ Mis horarios ⇄ editor, y Mis horarios ⇄ Horario por sus accesos directos;
      · a 320, 390, 768 y 1280 px nada se sale de lado.
    ⚠️ Sufijo `_mh3` en todos los nombres (archivo plano). Deja `almacen` como estaba. */
 const deAntes_mh3 = { horarioTop: almacen.horarioTop };
 const erroresAntes_mh3 = errores.length;
-const hoy_mh3 = new Date().toLocaleDateString('sv-SE');
+/* 🔄 «Hoy» es el de la PÁGINA, no el de Node (como en MH6): en el recorrido completo la página lleva el reloj fijo de
+   A-bis (`page.clock`, 2026-11-11) y con el de Node «hace 30 días» dejó de ser pasado para la página desde 2026-12-11. */
+const hoy_mh3 = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
 const dia_mh3 = (n) => { const d = new Date(`${hoy_mh3}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 almacen.horarioTop = {
   horarios: [
@@ -19963,39 +19975,57 @@ ok(new Set(colores_mh3.slice(0, 3)).size === 3, `MH3 — los tres activos se dis
 const nombres_mh3 = { 'mh3-a': 'Instituto MH3', 'mh3-b': 'Conservatorio MH3', 'mh3-c': 'Verano pasado MH3', 'mh3-d': 'Vacaciones MH3', 'mh3-e': 'Curso antiguo MH3' };
 ok(['mh3-a', 'mh3-b', 'mh3-c'].every((id) => JSON.stringify(porId_mh3[id]?.botones) === JSON.stringify([`Editar «${nombres_mh3[id]}»`, `Más acciones de «${nombres_mh3[id]}»`])),
   `🚨 MH3 — los activos ofrecen «Editar» y el ⋯ (plegado) (${JSON.stringify(t_mh3.map((t) => t.botones))})`);
-eqReal(porId_mh3['mh3-d']?.botones, ['Activar «Vacaciones MH3»', 'Más acciones de «Vacaciones MH3»'], '🔄 MH3 — el desactivado: «Activar» como principal y el ⋯ (paso 4)');
+/* 🔄 C-100 (2026-12-10) — «Editar» va siempre fuera del ⋯: en el desactivado, a la derecha de «Activar» (antes, dentro). */
+eqReal(porId_mh3['mh3-d']?.botones, ['Activar «Vacaciones MH3»', 'Editar «Vacaciones MH3»', 'Más acciones de «Vacaciones MH3»'], '🔄 MH3 — el desactivado: «Activar» como principal, «Editar» a su lado (C-100) y el ⋯');
 eqReal(porId_mh3['mh3-e']?.botones, ['Recuperar «Curso antiguo MH3»', 'Más acciones de «Curso antiguo MH3»'], '🚨 MH3 — el archivado no ofrece «Editar»: «Recuperar» y el ⋯');
 ok(!/Eliminar|Cambiar nombre|versión|Versiones|Crear un horario|igualmente|próximamente/i.test(t_mh3.map((t) => t.botones.join(' ')).join(' ')),
   'MH3 — ningún Eliminar, versiones, Cambiar nombre y fechas ni «Crear» (no existen todavía)');
 
-/* El editor de siempre, sobre un DESACTIVADO. */
-ok(await pulsar('Más acciones de «Vacaciones MH3»') && await pulsar('Editar «Vacaciones MH3»'), 'MH3 — «Editar» en el desactivado (en su ⋯)');
-const ed_mh3 = await esperarTexto(/Terminar de editar/);
-ok(await page.evaluate(() => document.querySelector('[data-mis-horarios-editor]')?.getAttribute('data-mis-horarios-editor')) === 'mh3-d'
-  && /Editar «Vacaciones MH3»/.test(ed_mh3) && /○\s*Desactivado/.test(ed_mh3),
-  '🚨 MH3 — abre el editor sobre ESE horario, y dice que está desactivado');
-ok(/Terminar de editar/.test(ed_mh3) && /Añadir día/.test(ed_mh3) && /PLANIFICACIÓN|Planificación/.test(ed_mh3),
-  '🚨 MH3 — …y es EL EDITOR DE SIEMPRE (el de Horario: la semana en edición, «Añadir día»), no otro');
+/* 🔄 Fase 4 — «Editar» abre el editor del BORRADOR (antes, el de siempre), también sobre un DESACTIVADO. */
+ok(await pulsar('Editar «Vacaciones MH3»'), '🔄 MH3 — «Editar» en el desactivado (C-100: fuera del ⋯, a la vista)');
+const ed_mh3 = await esperarTexto(/Borrador · Vacaciones MH3/);
+ok(await page.evaluate(() => document.querySelector('[data-borrador]')?.getAttribute('data-borrador')) === 'mh3-d'
+  && /Los cambios no se ven en tu agenda hasta que los guardes/.test(ed_mh3),
+  '🔄 MH3 — abre el editor del BORRADOR sobre ESE horario, con la franja que lo distingue de la agenda');
+ok(!/Terminar de editar/.test(ed_mh3) && /Añadir actividad/.test(ed_mh3) && /Revisar y guardar/.test(ed_mh3),
+  '🔄 MH3 — …y no es el editor de siempre: «Añadir actividad» y «Revisar y guardar»');
 ok(!/Instituto MH3|Conservatorio MH3/.test(ed_mh3), 'MH3 — …sin el selector de los otros horarios: se edita uno');
 const escrituras_mh3 = guardado.length;
-ok(await pulsar('Añadir día'), 'MH3 — se añade un día al horario desactivado');
-ok(await esperarQue_abis(() => (horarioGuardado_mh3('mh3-d')?.columnas || []).length === 2, 10000),
+const versiones0_mh3 = Object.keys(almacen).filter((k) => k.startsWith('horarioVersiones:')).flatMap((k) => (almacen[k] && almacen[k].operaciones) || []).length;
+ok(await pulsar('Añadir actividad el martes'), 'MH3 — «Añadir» en el martes (un día que el horario aún no tenía)');
+await page.fill('[data-borrador-campo="nombre"]', 'Química MH3');
+await page.fill('[data-borrador-campo="inicio"]', '11:00');
+await page.fill('[data-borrador-campo="fin"]', '12:00');
+ok(await pulsar('Añadir'), 'MH3 — se añade «Química MH3» (martes 11:00–12:00)');
+await esperarTexto(/1 cambio/);
+await page.waitForTimeout(600);
+ok(guardado.length === escrituras_mh3 && (horarioGuardado_mh3('mh3-d')?.columnas || []).length === 1,
+  '🔄 MH3 — EN EL BORRADOR, NO SE GUARDA NADA: la agenda sigue igual hasta «Revisar y guardar»');
+ok(await pulsar('Revisar y guardar'), 'MH3 — «Revisar y guardar»');
+const rev_mh3 = await esperarTexto(/Revisar cambios · Vacaciones MH3/);
+ok(/\+ Química MH3 · martes 11:00–12:00/.test(rev_mh3) && /No coincide con nada/.test(rev_mh3),
+  '🔄 MH3 — el resumen en palabras («+ Química MH3 · martes 11:00–12:00») y «No coincide con nada»');
+ok(await pulsar('Guardar en mi horario'), 'MH3 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => (horarioGuardado_mh3('mh3-d')?.columnas || []).length === 2
+  && (almacen.horarioTop?.bloques || []).some((b) => b.horarioId === 'mh3-d' && b.inicio === '11:00'), 10000),
   `🚨 MH3 — EL CAMBIO SE GUARDA EN ESE HORARIO (${JSON.stringify((horarioGuardado_mh3('mh3-d')?.columnas || []).map((c) => c.nombre))})`);
 ok(horarioGuardado_mh3('mh3-d')?.activo === false && horarioGuardado_mh3('mh3-d')?.archivado === false,
   '🚨 MH3 — …y sigue DESACTIVADO: editar no lo activa');
 ok((horarioGuardado_mh3('mh3-a')?.columnas || []).length === 1 && (almacen.horarioTop?.bloques || []).filter((b) => b.horarioId === 'mh3-a').length === 2,
   'MH3 — …y el activo no se ha tocado');
 ok(guardado.length > escrituras_mh3, 'MH3 — (la escritura ha pasado de verdad)');
-
-ok(await pulsar('Volver a Mis horarios'), 'MH3 — «← Mis horarios» desde el editor');
-ok(/ACTIVOS \(3\)/i.test(await esperarTexto(/ACTIVOS \(3\)/i)), '🚨 MH3 — …vuelve a la lista');
+const versiones1_mh3 = Object.keys(almacen).filter((k) => k.startsWith('horarioVersiones:')).flatMap((k) => (almacen[k] && almacen[k].operaciones) || []);
+ok(versiones1_mh3.length > versiones0_mh3 && versiones1_mh3.some((o) => JSON.stringify(o).includes('confirmacion')),
+  '🔄 MH3 — …y antes se guardó la copia automática «confirmacion» del horario de antes');
+const lista1_mh3 = await esperarTexto(/Guardado en tu agenda/);
+ok(/ACTIVOS \(3\)/i.test(lista1_mh3) && /Ver la versión anterior/.test(lista1_mh3), '🔄 MH3 — vuelve a la lista con «Guardado en tu agenda» y «Ver la versión anterior»');
 
 /* El editor sobre un ACTIVO. */
 ok(await pulsar('Editar «Instituto MH3»'), 'MH3 — «Editar» en un activo');
 const edA_mh3 = await esperarTexto(/Clase MH3/);
-ok(/Editar «Instituto MH3»/.test(edA_mh3) && /Terminar de editar/.test(edA_mh3) && /Clase MH3/.test(edA_mh3),
-  'MH3 — abre el mismo editor con sus clases');
-ok(await pulsar('Volver a Mis horarios'), 'MH3 — y se vuelve');
+ok(/Borrador · Instituto MH3/.test(edA_mh3) && /Revisar y guardar/.test(edA_mh3) && /Clase MH3/.test(edA_mh3),
+  '🔄 MH3 — abre el mismo editor del borrador con sus clases');
+ok(await pulsar('Volver a Mis horarios'), 'MH3 — y se vuelve (sin cambios, sin preguntar)');
 await esperarTexto(/ACTIVOS \(3\)/i);
 
 /* Mis horarios ⇄ Horario por sus accesos directos (`docs/20` §2.2), y la salida a Organización. */
@@ -20197,9 +20227,10 @@ await page.waitForTimeout(500);
   const d = await desborda_mh3();
   const menu = await page.evaluate(() => { const m = document.querySelector('[data-mis-horarios-menu]'); if (!m) return null; const r = m.getBoundingClientRect(); return { izq: r.left, der: r.right, botones: m.querySelectorAll('button').length }; });
   /* 🔄 Horarios F3 · paso 8 — el ⋯ de un desactivado tiene también «Guardar una versión» y «Versiones anteriores».
-     🔄 Funciones finales (2026-11-30) — y «Cambiar nombre y fechas» y «Eliminar»: siete. */
-  ok(d.pagina <= d.ventana && d.fuera === 0 && menu && menu.izq >= 0 && menu.der <= 321 && menu.botones === 7,
-    `⚠️ MH4 — a 320 px, con el ⋯ abierto (Editar, Cambiar nombre y fechas, Duplicar, Guardar una versión, Versiones anteriores, Archivar, Eliminar), nada se sale de lado (${JSON.stringify({ ...d, menu })})`);
+     🔄 Funciones finales (2026-11-30) — y «Cambiar nombre y fechas» y «Eliminar»: siete.
+     🔄 C-100 (2026-12-10) — «Editar» sale del ⋯ (va a la vista, junto a «Activar»): seis. */
+  ok(d.pagina <= d.ventana && d.fuera === 0 && menu && menu.izq >= 0 && menu.der <= 321 && menu.botones === 6,
+    `⚠️ MH4 — a 320 px, con el ⋯ abierto (Cambiar nombre y fechas, Duplicar, Guardar una versión, Versiones anteriores, Archivar, Eliminar), nada se sale de lado (${JSON.stringify({ ...d, menu })})`);
 }
 await page.setViewportSize({ width: 1280, height: 720 });
 
@@ -20230,6 +20261,8 @@ for (const [k, v] of Object.entries(deAntes_mh4)) { if (v === undefined) delete 
      · «Crear» lo guarda por el escritor protegido, DESACTIVADO, con ids nuevos y sin tocar el otro horario, y solo
        entonces abre el editor de siempre sobre él;
      · lo que se añade en el editor no sale en la agenda (Horario) mientras siga desactivado;
+     🔄 Fase 4 (2026-12-04): el editor que se abre es el del BORRADOR («Crear a mano» → editor, `docs/20` §8.2); lo
+       añadido llega a la cuenta al «Revisar y guardar», y sigue sin salir en la agenda mientras esté desactivado;
      · sin red: no llega, no se dice «creado» y no se abre el editor; al volver la red, llega y se abre;
      · en solo lectura no se ofrece crear.
    ⚠️ Sufijo `_mh5`. Reutiliza los ayudantes de MH3/MH4 (lecturas del DOM, sin estado). Deja `almacen` como estaba. */
@@ -20242,9 +20275,15 @@ almacen.horarioTop = {
   excepciones: [], confirmaciones: [], avisos: [], mochila: [],
 };
 const porNombre_mh5 = (n) => (almacen.horarioTop?.horarios || []).find((x) => x && x.nombre === n) || null;
-const enEditor_mh5 = () => page.evaluate(() => document.querySelector('[data-mis-horarios-editor]')?.getAttribute('data-mis-horarios-editor') || null);
+/* 🔄 Fase 4 — el editor que se abre es el del borrador (`[data-borrador]`), no el de siempre (`[data-mis-horarios-editor]`). */
+const enEditor_mh5 = () => page.evaluate(() => (document.querySelector('[data-mis-horarios-editor]') ? 'editor-de-siempre' : null) || document.querySelector('[data-borrador]')?.getAttribute('data-borrador') || null);
 const formulario_mh5 = () => page.evaluate(() => !!document.querySelector('[data-mis-horarios-formulario]'));
 const abrirMis_mh5 = async () => (await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios'));
+/* 🔄 Fase 6 (`docs/20` §8.1, `docs/23`): «Crear un horario» pregunta antes CÓMO (Crear a mano, Con el Asistente, Importar);
+   «Crear a mano» es el formulario de siempre. */
+const comoCrear_f6 = () => page.evaluate(() => [...document.querySelectorAll('[data-mis-horarios-crear-como]')].map((b) => b.getAttribute('data-mis-horarios-crear-como')).join());
+const elegirComo_f6 = (id) => page.evaluate((x) => { const b = document.querySelector(`[data-mis-horarios-crear-como="${x}"]`); if (!b) return false; b.click(); return true; }, id);
+const crearAMano_f6 = async () => (await pulsar('Crear un horario')) && (await esperarQue_abis(async () => (await comoCrear_f6()) !== '', 5000)) && (await elegirComo_f6('mano'));
 
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
@@ -20262,6 +20301,9 @@ const clasesInstituto_mh5 = formaClases_mh5();
 /* 1 · Cancelar no deja nada. */
 const intentos1_mh5 = intentosProtegidos.length;
 ok(await pulsar('Crear un horario'), 'MH5 — «Crear un horario» (la acción principal de Mis horarios)');
+ok(await esperarQue_abis(async () => (await comoCrear_f6()) === 'mano,asistente,importar', 5000) && !(await formulario_mh5()),
+  `🔄 F6 · MH5 — …pregunta antes cómo: «Crear a mano» primero, «Con el Asistente» e «Importar» (${await comoCrear_f6()})`);
+ok(await elegirComo_f6('mano'), 'MH5 — «Crear a mano»');
 ok(await esperarQue_abis(formulario_mh5, 5000) && /Nuevo horario/.test(await ver()), 'MH5 — …abre el formulario de siempre («Nuevo horario»)');
 ok(/Nace desactivado: no sale en tu agenda hasta que lo actives/.test(await ver()), 'MH5 — …y dice que nace desactivado');
 await page.fill('[data-mis-horarios-formulario] input', 'Borrador MH5');
@@ -20273,7 +20315,7 @@ ok(intentosProtegidos.length === intentos1_mh5 && (almacen.horarioTop?.horarios 
 
 /* 2 · Crear: desactivado, por el escritor protegido, ids nuevos, el otro igual; y entonces se abre el editor. */
 const intentos2_mh5 = intentosProtegidos.length;
-ok(await pulsar('Crear un horario'), 'MH5 — «Crear un horario» otra vez');
+ok(await crearAMano_f6(), 'MH5 — «Crear un horario» → «Crear a mano» otra vez');
 await esperarQue_abis(formulario_mh5, 5000);
 await page.fill('[data-mis-horarios-formulario] input', 'Academia MH5');
 ok(await pulsar('Crear'), 'MH5 — «Crear»');
@@ -20289,21 +20331,26 @@ ok(forma_mh5() === instituto_mh5 && formaClases_mh5() === clasesInstituto_mh5 &&
 ok(await esperarQue_abis(async () => (await enEditor_mh5()) === nuevo_mh5?.id, 8000), '🚨 MH5 — se abre el editor sobre ESE horario');
 {
   const t = await ver();
-  ok(/Editar «Academia MH5»/.test(t) && /Se ha creado «Academia MH5», desactivado/.test(t), 'MH5 — …«Editar «Academia MH5»», y dice que se ha creado desactivado');
-  ok(/Añadir día/.test(t), 'MH5 — …y es el editor de siempre (la semana en edición, «Añadir día»)');
+  ok(/Borrador · Academia MH5/.test(t) && /Se ha creado «Academia MH5», desactivado/.test(t), '🔄 MH5 — …«Borrador · Academia MH5», y dice que se ha creado desactivado');
+  ok(/Añadir actividad/.test(t) && /Revisar y guardar/.test(t) && !/Añadir día/.test(t), '🔄 MH5 — …y es el editor del borrador («Añadir actividad», «Revisar y guardar»), no el de siempre');
 }
 
 /* 3 · Lo que se añade en el editor no sale en la agenda mientras siga desactivado. */
-ok(await pulsar('Añadir en Lunes a las 08:00'), 'MH5 — en el editor, una franja vacía');
-await page.fill('input[placeholder="Matemáticas"]', 'Dibujo MH5');
-await page.press('input[placeholder="Matemáticas"]', 'Enter');
+ok(await pulsar('Añadir actividad el lunes'), '🔄 MH5 — en el editor del borrador, «Añadir» en el lunes');
+ok(await page.evaluate(() => document.querySelector('[data-borrador-campo="inicio"]')?.value) === '08:00', '🔄 MH5 — …propone las horas de la primera franja libre (08:00)');
+await page.fill('[data-borrador-campo="nombre"]', 'Dibujo MH5');
+ok(await pulsar('Añadir'), 'MH5 — «Añadir»');
+await page.waitForTimeout(600);
+ok(!(almacen.horarioTop?.actividades || []).some((a) => a && a.nombre === 'Dibujo MH5'), '🔄 MH5 — en el borrador todavía no llega nada a la cuenta');
+ok(await pulsar('Revisar y guardar') && !!(await esperarTexto(/Revisar cambios · Academia MH5/)), '🔄 MH5 — «Revisar y guardar»');
+ok(await pulsar('Guardar en mi horario'), '🔄 MH5 — «Guardar en mi horario»');
 /* Crear rápido guarda el nombre como ACTIVIDAD («Dibujo MH5») y la clase apunta a ella (HT F3). */
 ok(await esperarQue_abis(() => {
   const act = (almacen.horarioTop?.actividades || []).find((a) => a && a.nombre === 'Dibujo MH5');
   return !!act && bloquesDe_mh4(nuevo_mh5?.id).some((b) => b.actividadId === act.id);
 }, 10000), 'MH5 — la clase llega a la cuenta, en el horario nuevo (con su actividad «Dibujo MH5»)');
 ok(g_mh4(nuevo_mh5?.id)?.activo === false, '🚨 MH5 — …y el horario sigue desactivado (editar no lo activa)');
-ok(await pulsar('Volver a Mis horarios'), 'MH5 — «← Mis horarios»');
+ok(!!(await esperarTexto(/Guardado en tu agenda/)), '🔄 MH5 — tras guardar, vuelve a Mis horarios');
 await esperarTexto(/Instituto MH5/);
 await abrirTodo_mh4();
 eqReal(await grupos_mh3(), { activos: 1, desactivados: 1, archivados: 0 }, 'MH5 — en la lista: 1 activo y el nuevo en Desactivados');
@@ -20323,7 +20370,7 @@ await esperarTexto(/Instituto MH5/);
 await page.waitForTimeout(800);
 ABORTAR_ESCRITURA.add('horarioTop');
 await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-ok(await pulsar('Crear un horario'), 'MH5 — sin red, «Crear un horario»');
+ok(await crearAMano_f6(), 'MH5 — sin red, «Crear un horario» → «Crear a mano»');
 await esperarQue_abis(formulario_mh5, 5000);
 await page.fill('[data-mis-horarios-formulario] input', 'Sinred MH5');
 ok(await pulsar('Crear'), 'MH5 — …«Crear»');
@@ -20585,7 +20632,13 @@ ok(await esperarQue_abis(async () => (await semanaVista_mh7()) === lunes_mh7, 50
   ok(await page.evaluate(() => !document.querySelector('[data-horario-semana-columna], [data-horario-semana-rejilla]')), 'MH7 — sin rejilla de siete columnas comprimidas');
   ok(await page.evaluate(([s, d]) => [s, d].every((f) => /sin actividades/.test(document.querySelector(`[data-horario-semana-dia="${f}"]`)?.innerText || '')),
     [sumar_mh7(lunes_mh7, 5), sumar_mh7(lunes_mh7, 6)]), 'MH7 — sábado y domingo dicen «sin actividades»');
-  ok(/^Semana del /.test(await page.evaluate(() => document.querySelector('[data-horario-semana-titulo]')?.innerText || '')), 'MH7 — la cabecera dice «Semana del …»');
+  /* C-99 da la vuelta a «la cabecera dice "Semana del …"»: dice de qué horarios es, con sus nombres reales (ni el
+     desactivado, ni el archivado, ni el de otra semana), y no el rango de fechas. */
+  {
+    const tit = await page.evaluate(() => document.querySelector('[data-horario-semana-titulo]')?.innerText || '');
+    ok(/^Horarios: /.test(tit) && tit.includes('Instituto MH7') && tit.includes('Conservatorio MH7') && !/Semana del|Desactivado|Archivado|Curso MH7/.test(tit),
+      `🚨 MH7 — la cabecera dice «Horarios: …» con los suyos, sin el rango de la semana (${tit})`);
+  }
   ok(!(await hayBoton_mh7('Volver a esta semana')), 'MH7 — mirando esta semana no hay «Esta semana» (no haría nada)');
   const ch = await page.evaluate(() => [...document.querySelectorAll('[data-horario-chapa]')].filter((e) => e.getClientRects().length > 0).map((e) => [e.getAttribute('data-horario-chapa'), e.innerText.trim()]));
   const porHorario = new Map(ch);
@@ -21133,7 +21186,7 @@ for (const [k, v] of Object.entries(deAntes_mh11)) { if (v === undefined) delete
        de la lista; la confirmación dice que es permanente y no pasa por «Eliminados recientemente»;
      · un guardado que falla no se da por hecho;
      · ni un error en la consola.
-   ⚠️ Sufijo `_mh12`. Es la última sección: deja `almacen` como estaba (también las filas del historial). */
+   ⚠️ Sufijo `_mh12`. Deja `almacen` como estaba (también las filas del historial). */
 const deAntes_mh12 = Object.fromEntries(Object.keys(almacen).filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 const erroresAntes_mh12 = errores.length;
@@ -21287,5 +21340,1889 @@ ok(nuevos_mh12.length === 0, `MH12 — ni un error en la consola${nuevos_mh12.le
 errores.splice(erroresAntes_mh12);
 for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
 for (const [k, v] of Object.entries(deAntes_mh12)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+
+/* ── Horarios F4 · el editor del borrador (constructor manual), tocándolo ─────────────────────────────────────────────────
+   Fase 4 (`docs/21`, `docs/20` §11.2 y §11.3), decisión A de Josué del 2026-12-04: el borrador vive en memoria. Dos
+   horarios activos: Instituto (Mates el lunes 10–11) y Conservatorio (Piano el lunes 12–13). Lo que se comprueba:
+     · «Editar» abre el borrador con su franja; lo que se hace en él NO escribe nada (ni un intento) hasta guardar;
+     · añadir una actividad en dos días a la vez; deshacer y rehacer del borrador;
+     · editar una (la hora de fin), copiar un día a otro;
+     · N-1: una actividad que coincide con el OTRO horario no se puede guardar (botón apagado, se dice con qué, nada se
+       escribe); al quitarla, «No coincide con nada» y se guarda;
+     · guardar: la copia automática «confirmacion» llega antes al historial; llega ESE horario con lo editado, el otro
+       intacto; vuelve a Mis horarios con «Ver la versión anterior», que abre las versiones;
+     · salir con cambios pregunta; «Salir sin guardar» no escribe nada;
+     · a 320, 768 y 1280 px nada se sale de lado; ni un error en la consola.
+   ⚠️ Sufijo `_mh13`. Es la última sección: deja `almacen` como estaba (también las filas del historial). */
+const deAntes_mh13 = Object.fromEntries([...new Set(['estudios', ...Object.keys(almacen)])].filter((k) => k === 'horarioTop' || k === 'estudios' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+/* Una asignatura de Estudios para «Vincular con…» (F4-6). */
+almacen.estudios = { ...(almacen.estudios || {}), programas: (almacen.estudios && almacen.estudios.programas) || [], asignaturas: [{ id: 'mh13-as-fq', nombre: 'Física y Química MH13' }] };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh13 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh13-i', 'Instituto MH13', { tipo: 'otro' }), hor_mh4('mh13-c', 'Conservatorio MH13', { tipo: 'otro' })],
+  actividades: [],
+  bloques: [
+    { id: 'm13', horarioId: 'mh13-i', columnaId: 'mh13-i-c1', inicio: '10:00', fin: '11:00', titulo: 'Mates MH13' },
+    { id: 'p13', horarioId: 'mh13-c', columnaId: 'mh13-c-c1', inicio: '12:00', fin: '13:00', titulo: 'Piano MH13' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const foto_mh13 = () => JSON.stringify(almacen.horarioTop);
+const opsVersiones_mh13 = () => Object.keys(almacen).filter((k) => k.startsWith('horarioVersiones:')).flatMap((k) => (almacen[k] && almacen[k].operaciones) || []);
+const clasesDia_mh13 = (dia) => page.evaluate((d) => [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-clase]`)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), dia);
+const tocarClase_mh13 = (dia, texto) => page.evaluate(([d, t]) => {
+  const c = [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-clase]`)].find((e) => e.innerText.includes(t));
+  if (!c) return false; c.click(); return true;
+}, [dia, texto]);
+const marcarDia_mh13 = (d) => page.evaluate((x) => { const b = document.querySelector(`[data-borrador-dia-boton="${x}"]`); if (!b) return false; b.click(); return true; }, d);
+const guardarApagado_mh13 = () => page.evaluate(() => !!document.querySelector('[data-borrador-guardar] button')?.disabled);
+const cuenta_mh13 = () => page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText.trim() || '');
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'MH13 — Mis horarios, con dos activos');
+await page.waitForTimeout(800);
+const guardado0_mh13 = foto_mh13();
+const intentos0_mh13 = intentosProtegidos.length;
+
+/* 1 · Abrir el borrador. */
+ok(await pulsar('Editar «Instituto MH13»'), 'MH13 — «Editar «Instituto MH13»»');
+const ed_mh13 = await esperarTexto(/Borrador · Instituto MH13/);
+ok(/Los cambios no se ven en tu agenda hasta que los guardes/.test(ed_mh13) && /Sin cambios/.test(ed_mh13), 'MH13 — el borrador, con su franja y «Sin cambios»');
+ok((await clasesDia_mh13(1)).some((t) => /Mates MH13/.test(t)) && !/Piano MH13/.test(ed_mh13), 'MH13 — solo las actividades de ESTE horario');
+ok(await page.evaluate(() => [...document.querySelectorAll('[data-borrador-dia]')].map((d) => d.getAttribute('data-borrador-dia')).join()) === 'dia-1,dia-2,dia-3,dia-4,dia-5,dia-6,dia-7', 'MH13 — los siete días, de lunes a domingo');
+
+/* 2 · Añadir en dos días a la vez. */
+ok(await pulsar('Añadir actividad'), 'MH13 — «Añadir actividad»');
+await page.fill('[data-borrador-campo="nombre"]', 'Física MH13');
+ok(await marcarDia_mh13(3) && await marcarDia_mh13(5), 'MH13 — se marcan el miércoles y el viernes');
+await page.fill('[data-borrador-campo="inicio"]', '11:00');
+await page.fill('[data-borrador-campo="fin"]', '12:00');
+ok(await pulsar('Añadir'), 'MH13 — «Añadir»');
+await page.waitForTimeout(500);
+ok((await clasesDia_mh13(3)).some((t) => /Física MH13.*11:00–12:00/.test(t)) && (await clasesDia_mh13(5)).some((t) => /Física MH13/.test(t)), 'MH13 — sale el miércoles y el viernes');
+ok(/2 cambios/.test(await cuenta_mh13()), `MH13 — «2 cambios» (${await cuenta_mh13()})`);
+
+/* 3 · Deshacer y rehacer del borrador. */
+ok(await pulsar('Deshacer en el borrador'), 'MH13 — «Deshacer»');
+await page.waitForTimeout(300);
+ok(!(await clasesDia_mh13(3)).length && /Sin cambios/.test(await cuenta_mh13()), 'MH13 — …se va de los dos días de una vez');
+ok(await pulsar('Rehacer en el borrador'), 'MH13 — «Rehacer»');
+await page.waitForTimeout(300);
+ok((await clasesDia_mh13(3)).length === 1 && (await clasesDia_mh13(5)).length === 1, 'MH13 — …y vuelve');
+
+/* 4 · Editar una (la hora de fin) y copiar un día. */
+ok(await tocarClase_mh13(3, 'Física MH13'), 'MH13 — se toca la del miércoles');
+ok(await page.evaluate(() => document.querySelector('[data-borrador-hoja="editar"]') && document.querySelector('[data-borrador-campo="nombre"]').value) === 'Física MH13', 'MH13 — …abre su hoja con su nombre');
+await page.fill('[data-borrador-campo="fin"]', '12:30');
+ok(await pulsar('Aplicar'), 'MH13 — fin a las 12:30, «Aplicar»');
+await page.waitForTimeout(300);
+ok((await clasesDia_mh13(3)).some((t) => /11:00–12:30/.test(t)) && (await clasesDia_mh13(5)).some((t) => /11:00–12:00/.test(t)), 'MH13 — cambia la del miércoles y no la del viernes');
+ok(await pulsar('Opciones de Lunes'), 'MH13 — el menú del lunes');
+await page.selectOption('[data-borrador-copiar-destino]', '2');
+ok(await pulsar('Copiar'), 'MH13 — «Copiar este día a…» martes');
+await page.waitForTimeout(300);
+ok((await clasesDia_mh13(2)).some((t) => /Mates MH13/.test(t)), 'MH13 — el martes tiene ahora Mates');
+
+/* 4 bis · F4-5: arrastrar el asa mueve la actividad (con la hora nueva en directo) y el borde de abajo cambia su duración;
+   los dos se deshacen y ninguno escribe nada. Con el ratón de Chromium (eventos de puntero de verdad). */
+const asa_mh13 = (dia, texto, modo) => page.evaluate(([d, t, m]) => {
+  const tarjeta = [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-tarjeta]`)].find((e) => e.innerText.includes(t));
+  const a = tarjeta && tarjeta.querySelector(`[data-borrador-asa="${m}"]`);
+  if (!a) return null;
+  /* C-98: la cuadrícula semanal va encima de la lista; el asa se trae a la vista antes de medirla (el ratón de
+     Chromium solo toca lo que está en pantalla). */
+  a.scrollIntoView({ block: 'center' });
+  const r = a.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}, [dia, texto, modo]);
+const horaEnVivo_mh13 = (dia, texto) => page.evaluate(([d, t]) => {
+  const tarjeta = [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-tarjeta]`)].find((e) => e.innerText.includes(t));
+  return tarjeta ? tarjeta.querySelector('[data-borrador-hora]').innerText.trim() : '';
+}, [dia, texto]);
+const cuentaAntesArrastre_mh13 = await cuenta_mh13();
+{
+  const p = await asa_mh13(1, 'Mates MH13', 'mover');
+  ok(!!p, 'MH13 — la actividad tiene su asa para moverla');
+  if (p) {
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x, p.y + 15, { steps: 3 }); await page.mouse.move(p.x, p.y + 30, { steps: 3 });
+    ok(await horaEnVivo_mh13(1, 'Mates MH13') === '10:30–11:30', `MH13 — mientras se arrastra, la hora nueva en directo (${await horaEnVivo_mh13(1, 'Mates MH13')})`);
+    ok(await page.evaluate(() => document.querySelector('[data-borrador-tarjeta][data-arrastre="arrastrando"]') !== null), 'MH13 — …y la tarjeta está «arrastrando» (la máquina de gestos de Motion)');
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  }
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:30–11:30/.test(t)), `MH13 — al soltar, el lunes queda de 10:30 a 11:30 (${(await clasesDia_mh13(1)).join(' | ')})`);
+  ok((await clasesDia_mh13(2)).some((t) => /Mates MH13.*10:00–11:00/.test(t)), 'MH13 — …y la copia del martes no se mueve');
+  ok(await page.evaluate(() => [...document.querySelectorAll('[data-borrador-tarjeta]')].every((e) => !e.style.transform && e.getAttribute('data-arrastre') !== 'arrastrando')), 'MH13 — …sin nada a medias: ni desplazada ni «arrastrando»');
+  ok(await pulsar('Deshacer en el borrador'), 'MH13 — «Deshacer» el arrastre');
+  await page.waitForTimeout(300);
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:00/.test(t)) && await cuenta_mh13() === cuentaAntesArrastre_mh13, 'MH13 — …vuelve a 10:00–11:00 y a la misma cuenta de cambios');
+}
+{
+  const p = await asa_mh13(1, 'Mates MH13', 'duracion');
+  ok(!!p, 'MH13 — la actividad tiene su borde para cambiar la duración');
+  if (p) {
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x, p.y + 30, { steps: 4 });
+    ok(await horaEnVivo_mh13(1, 'Mates MH13') === '10:00–11:30', `MH13 — mientras se estira, la hora de fin en directo (${await horaEnVivo_mh13(1, 'Mates MH13')})`);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  }
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:30/.test(t)), 'MH13 — al soltar, dura hasta las 11:30 (el inicio no se mueve)');
+  ok(await pulsar('Deshacer en el borrador'), 'MH13 — «Deshacer» la duración');
+  await page.waitForTimeout(300);
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:00/.test(t)), 'MH13 — …vuelve a 10:00–11:00');
+}
+{
+  const p = await asa_mh13(1, 'Mates MH13', 'mover');
+  if (p) { await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(p.x, p.y + 1); await page.mouse.up(); await page.waitForTimeout(300); }
+  ok((await clasesDia_mh13(1)).some((t) => /Mates MH13.*10:00–11:00/.test(t)) && await cuenta_mh13() === cuentaAntesArrastre_mh13, 'MH13 — un toque en el asa sin arrastrar no cambia nada ni cuenta como cambio');
+  ok(!(await page.evaluate(() => !!document.querySelector('[data-borrador-hoja]'))), 'MH13 — …ni abre la hoja de la actividad');
+}
+await page.waitForTimeout(600);
+ok(intentosProtegidos.length === intentos0_mh13 && foto_mh13() === guardado0_mh13, `🚨 MH13 — NADA DE ESTO HA ESCRITO NADA (${intentosProtegidos.length - intentos0_mh13} intentos)`);
+
+/* 5 · N-1: algo que coincide con el otro horario no se guarda. */
+ok(await pulsar('Añadir actividad el lunes'), 'MH13 — «Añadir» el lunes');
+await page.fill('[data-borrador-campo="nombre"]', 'Choque MH13');
+await page.fill('[data-borrador-campo="inicio"]', '12:00');
+await page.fill('[data-borrador-campo="fin"]', '13:00');
+ok(await pulsar('Añadir'), 'MH13 — «Choque MH13» el lunes 12:00–13:00 (a la vez que Piano, del otro horario)');
+ok(await pulsar('Revisar y guardar'), 'MH13 — «Revisar y guardar»');
+const rev_mh13 = await esperarTexto(/Revisar cambios · Instituto MH13/);
+ok(/\+ Física MH13 · miércoles 11:00–12:30/.test(rev_mh13) && /\+ Mates MH13 · martes 10:00–11:00/.test(rev_mh13), 'MH13 — el resumen en palabras de lo añadido');
+ok(await page.evaluate(() => !!document.querySelector('[data-borrador-coincide]')) && /Piano MH13|Conservatorio MH13/.test(await page.evaluate(() => document.querySelector('[data-borrador-coincide]').innerText)),
+  '🚨 MH13 — dice que coincidiría, y con qué');
+ok(await guardarApagado_mh13() && !/No coincide con nada/.test(rev_mh13), '🚨 MH13 — «Guardar en mi horario» apagado, sin forma de saltarlo');
+await page.waitForTimeout(600);
+ok(intentosProtegidos.length === intentos0_mh13 && opsVersiones_mh13().length === 0, '🚨 MH13 — …y no se escribe nada (ni la copia)');
+ok(await pulsar('Seguir editando'), 'MH13 — «Seguir editando»');
+ok(await tocarClase_mh13(1, 'Choque MH13') && await pulsar('Quitar esta actividad de este día') && await pulsar('Sí, quitarla'), 'MH13 — se quita «Choque MH13»');
+await page.waitForTimeout(300);
+
+/* 6 · Guardar: copia «confirmacion» y el horario por el guardado protegido. */
+ok(await pulsar('Revisar y guardar'), 'MH13 — «Revisar y guardar» otra vez');
+ok(/No coincide con nada/.test(await esperarTexto(/No coincide con nada/)) && !(await guardarApagado_mh13()), 'MH13 — «No coincide con nada», y se puede guardar');
+ok(await pulsar('Guardar en mi horario'), 'MH13 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => bloquesDe_mh4('mh13-i').length === 4, 10000), `🚨 MH13 — LLEGA A LA CUENTA (${bloquesDe_mh4('mh13-i').length} actividades en Instituto)`);
+{
+  const b = bloquesDe_mh4('mh13-i');
+  const act = (id) => (almacen.horarioTop.actividades || []).find((a) => a.id === id);
+  const nombre = (x) => (x.actividadId && act(x.actividadId) ? act(x.actividadId).nombre : x.titulo);
+  ok(b.some((x) => nombre(x) === 'Física MH13' && x.columnaId === 'mh13-i-c3' && x.fin === '12:30') && b.some((x) => nombre(x) === 'Física MH13' && x.columnaId === 'mh13-i-c5' && x.fin === '12:00')
+    && b.some((x) => nombre(x) === 'Mates MH13' && x.columnaId === 'mh13-i-c2') && !b.some((x) => nombre(x) === 'Choque MH13'),
+  '🚨 MH13 — …con lo editado: Física (mi. hasta 12:30, vi. hasta 12:00), Mates también el martes, y sin el choque');
+}
+ok(JSON.stringify(bloquesDe_mh4('mh13-c').map((x) => [x.id, x.inicio, x.fin, x.titulo])) === JSON.stringify([['p13', '12:00', '13:00', 'Piano MH13']]) && g_mh4('mh13-c')?.activo === true, '🚨 MH13 — …y el otro horario, intacto');
+ok(opsVersiones_mh13().some((o) => JSON.stringify(o).includes('confirmacion')), '🚨 MH13 — …y antes llegó al historial la copia automática «confirmacion»');
+const lista_mh13 = await esperarTexto(/Guardado en tu agenda/);
+ok(/Ver la versión anterior/.test(lista_mh13) && /ACTIVOS \(2\)/i.test(lista_mh13), 'MH13 — vuelve a Mis horarios: «Guardado en tu agenda» · «Ver la versión anterior»');
+ok(await pulsar('Ver la versión anterior') && await esperarQue_abis(() => hay_mh8('[data-versiones-lista]'), 10000), 'MH13 — «Ver la versión anterior» abre las versiones de ese horario');
+ok(/automática/i.test(await texto_mh8('[data-versiones-lista]')), 'MH13 — …con la copia automática');
+ok(await pulsar('Volver a Mis horarios'), 'MH13 — y se vuelve');
+
+/* 7 · Salir con cambios pregunta; «Salir sin guardar» no escribe nada. */
+await esperarTexto(/ACTIVOS \(2\)/i);
+ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — se vuelve a editar');
+const guardado7_mh13 = foto_mh13(); const intentos7_mh13 = intentosProtegidos.length;
+ok(await pulsar('Opciones de Lunes') && await pulsar('Vaciar este día'), 'MH13 — «Vaciar este día» en el lunes');
+ok(/Este día tiene 1 actividad\. ¿La quitas de este horario\?/.test(await ver()), 'MH13 — …pregunta con el recuento');
+ok(await pulsar('Quitar'), 'MH13 — «Quitar»');
+await page.waitForTimeout(300);
+ok(!(await clasesDia_mh13(1)).length, 'MH13 — el lunes queda vacío en el borrador');
+ok(await pulsar('Volver a Mis horarios') && /Tienes 1 cambio sin guardar/.test(await esperarTexto(/Tienes 1 cambio sin guardar/)), 'MH13 — salir con cambios: «Tienes 1 cambio sin guardar»');
+ok(await pulsar('Seguir editando') && !(await page.evaluate(() => !!document.querySelector('[data-borrador-salir]'))), 'MH13 — «Seguir editando» se queda');
+ok(await pulsar('Volver a Mis horarios') && await pulsar('Salir sin guardar'), 'MH13 — «Salir sin guardar»');
+await esperarTexto(/ACTIVOS \(2\)/i);
+await page.waitForTimeout(600);
+ok(foto_mh13() === guardado7_mh13 && intentosProtegidos.length === intentos7_mh13, '🚨 MH13 — …no se escribe nada: el lunes sigue con Mates');
+
+/* 7 bis · F4-6: las franjas horarias dentro del borrador (lista, generar, crear rápido en una libre, editar con horas
+   imposibles, quitar) y que nada se escribe sin guardar. */
+ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — (el borrador, para las franjas)');
+const guardado7b_mh13 = foto_mh13(); const intentos7b_mh13 = intentosProtegidos.length;
+const clic_mh13 = (sel) => page.evaluate((x) => { const b = document.querySelector(x); if (!b) return false; b.click(); return true; }, sel);
+const franjasFilas_mh13 = () => page.evaluate(() => [...document.querySelectorAll('[data-borrador-franja-fila]')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+ok(await clic_mh13('[data-borrador-franjas-abrir]') && !!(await page.waitForSelector('[data-borrador-franjas]', { timeout: 5000 }).catch(() => null)), 'MH13 — «Franjas horarias» abre su panel');
+const antes7b_mh13 = (await franjasFilas_mh13()).length;
+ok(await clic_mh13('[data-borrador-franjas-generar]'), 'MH13 — «Generar franjas»');
+await page.fill('[data-borrador-generar-campo="desde"]', '08:00');
+await page.fill('[data-borrador-generar-campo="hasta"]', '10:00');
+await page.selectOption('[data-borrador-generar-campo="intervalo"]', '60');
+ok(await clic_mh13('[data-borrador-generar-aplicar]'), 'MH13 — 8:00–10:00 cada 60 min, «Crear las franjas»');
+await page.waitForTimeout(300);
+ok(/^4 actividades se quedarían fuera de las franjas nuevas/.test(await texto_mh8('[data-borrador-generar-pregunta]')) && (await franjasFilas_mh13()).length === antes7b_mh13,
+  `MH13 — Mates (lu. y ma.) y Física (mi. y vi.) quedarían fuera: lo dice ANTES de aplicar, y no aplica (${antes7b_mh13} franja de antes)`);
+ok(await clic_mh13('[data-borrador-generar-si]'), 'MH13 — «Generarlas igualmente»');
+await page.waitForTimeout(300);
+ok(JSON.stringify(await franjasFilas_mh13()) === JSON.stringify(['08:00–09:00 60 min Editar Quitar', '09:00–10:00 60 min Editar Quitar']), `MH13 — dos franjas, 8–9 y 9–10 (${(await franjasFilas_mh13()).join(' | ')})`);
+ok(/^1 cambio$/.test(await cuenta_mh13()), `MH13 — cuenta como un cambio del borrador (${await cuenta_mh13()})`);
+/* Editar con horas imposibles: lo dice y no cambia (P15). */
+ok(await pulsar('Editar la franja 09:00–10:00'), 'MH13 — editar la de 9');
+await page.fill('[data-borrador-franja-campo="inicio"]', '11:00');
+ok(await clic_mh13('[data-borrador-franja-aplicar]'), 'MH13 — inicio a las 11 (después del fin), «Aplicar»');
+ok(/La franja tiene que acabar después de empezar/.test(await texto_mh8('[data-borrador-franjas]')) && !!(await page.evaluate(() => document.querySelector('[data-borrador-franja-editar]'))), '🐛 MH13 — P15: lo dice, y sigue abierta para corregirla');
+await page.fill('[data-borrador-franja-campo="inicio"]', '09:00');
+await page.fill('[data-borrador-franja-campo="etiqueta"]', 'Tutoría');
+ok(await clic_mh13('[data-borrador-franja-aplicar]') && (await franjasFilas_mh13()).some((t) => /09:00–10:00 Tutoría/.test(t)), 'MH13 — con un nombre, «Tutoría»');
+ok(await clic_mh13('[data-borrador-franjas-cerrar]'), 'MH13 — se cierra el panel');
+/* Crear rápido: el miércoles (vacío) ofrece las dos libres; tocar una abre la hoja con sus horas. */
+ok(await page.evaluate(() => [...document.querySelectorAll('[data-borrador-libres="dia-3"] [data-borrador-libre]')].map((e) => e.innerText.trim()).join('|')) === '08:00–09:00|Tutoría 09:00', 'MH13 — el miércoles: «Libre: 08:00–09:00 · Tutoría 09:00»');
+ok(await pulsar('Añadir actividad el miércoles de 09:00 a 10:00 (Tutoría)'), 'MH13 — se toca «Tutoría 09:00»');
+ok(await page.evaluate(() => document.querySelector('[data-borrador-campo="inicio"]').value === '09:00' && document.querySelector('[data-borrador-campo="fin"]').value === '10:00' && document.querySelector('[data-borrador-dia-boton="3"]').getAttribute('aria-pressed') === 'true'), 'MH13 — …la hoja nueva llega con 9:00–10:00 y el miércoles marcado');
+ok(await pulsar('Cancelar'), 'MH13 — (se cancela)');
+/* Quitar una franja. */
+ok(await clic_mh13('[data-borrador-franjas-abrir]') && await pulsar('Quitar la franja 08:00–09:00') && await clic_mh13('[data-borrador-franja-quitar-si]'), 'MH13 — quitar la de 8');
+await page.waitForTimeout(300);
+ok((await franjasFilas_mh13()).length === 1, 'MH13 — …queda una');
+ok(await pulsar('Deshacer en el borrador') && (await franjasFilas_mh13()).length === 2, 'MH13 — y «Deshacer» la devuelve');
+ok(await clic_mh13('[data-borrador-franjas-cerrar]'), 'MH13 — se cierra el panel');
+/* F4-6 · Duplicar una actividad: al mismo día, justo detrás. */
+ok(await tocarClase_mh13(1, 'Mates MH13') && await clic_mh13('[data-borrador-duplicar]'), 'MH13 — Mates del lunes: «Duplicar en este día»');
+ok(/Duplicada en el mismo día, de 11:00 a 12:00/.test(await texto_mh8('[data-borrador-aviso]')), 'MH13 — …dice dónde ha quedado (11:00–12:00)');
+ok(JSON.stringify((await clasesDia_mh13(1)).map((t) => (t.match(/\d\d:\d\d–\d\d:\d\d/) || [''])[0])) === JSON.stringify(['10:00–11:00', '11:00–12:00']) && (await clasesDia_mh13(1)).every((t) => /Mates MH13/.test(t)), 'MH13 — …el lunes tiene Mates de 10 a 11 y su copia de 11 a 12');
+/* F4-6 · «Vincular con…» una asignatura de Estudios, desde «Más opciones» (solo al elegirla). */
+ok(await tocarClase_mh13(3, 'Física MH13') && await clic_mh13('[data-borrador-mas]'), 'MH13 — Física del miércoles: «Más opciones»');
+const opciones_mh13 = await page.evaluate(() => [...(document.querySelector('[data-borrador-campo="vinculo"]')?.options || [])].map((o) => [o.value, o.text]));
+ok(opciones_mh13.length === 2 && opciones_mh13[1][1] === 'Física y Química MH13 · de Estudios' && opciones_mh13[0][1] === 'Nada (actividad independiente)' && opciones_mh13[0][0] === '', `MH13 — «Vincular con…»: sin vincular por defecto, y las asignaturas de Estudios (${opciones_mh13.length - 1})`);
+{
+  const [id_mh13, texto_mh13] = opciones_mh13[1] || ['', ''];
+  const nombreAsig_mh13 = texto_mh13.replace(/ · de Estudios$/, '');
+  await page.selectOption('[data-borrador-campo="vinculo"]', id_mh13);
+  ok(/El nombre lo pone Estudios/.test(await texto_mh8('[data-borrador-hoja]')), 'MH13 — …elegida una: «El nombre lo pone Estudios»');
+  ok(await pulsar('Aplicar'), 'MH13 — «Aplicar»');
+  await page.waitForTimeout(300);
+  ok((await clasesDia_mh13(3)).some((t) => t.includes(nombreAsig_mh13)) && (await clasesDia_mh13(5)).some((t) => t.includes(nombreAsig_mh13)), `MH13 — …la actividad pasa a llamarse «${nombreAsig_mh13}» (miércoles y viernes: es la misma actividad)`);
+  ok(await pulsar('Deshacer en el borrador') && (await clasesDia_mh13(3)).some((t) => /Física MH13/.test(t)), 'MH13 — y «Deshacer» la deja como estaba');
+}
+ok(await pulsar('Volver a Mis horarios') && await pulsar('Salir sin guardar'), 'MH13 — «Salir sin guardar»');
+await esperarTexto(/ACTIVOS \(2\)/i);
+await page.waitForTimeout(600);
+ok(foto_mh13() === guardado7b_mh13 && intentosProtegidos.length === intentos7b_mh13, '🚨 MH13 — las franjas no han escrito nada');
+
+/* 7 ter · F4-6 — el primer paso de «Crear a mano» (`docs/20` §8.2): «¿Desde dónde?» con las plantillas como botones y
+   «Copiar uno de mis horarios». La copia llega desactivada, con ids nuevos y las mismas clases; el original no cambia. */
+{
+  const original_mh13 = (almacen.horarioTop?.horarios || []).find((x) => x && x.nombre === 'Instituto MH13');
+  const forma_mh13 = () => JSON.stringify(original_mh13 && [(almacen.horarioTop?.horarios || []).find((x) => x && x.id === original_mh13.id), bloquesDe_mh4(original_mh13.id)]);
+  const formaAntes_mh13 = forma_mh13();
+  const clasesOriginal_mh13 = bloquesDe_mh4(original_mh13?.id).map((b) => [b.inicio, b.fin, b.titulo]).sort().join('|');
+  ok(await crearAMano_f6() && await esperarQue_abis(formulario_mh5, 5000), 'MH13 — «Crear un horario» → «Crear a mano» abre el primer paso');
+  const plantillas_mh13 = await page.evaluate(() => [...document.querySelectorAll('[data-crear-plantilla]')].map((b) => [b.getAttribute('data-crear-plantilla'), b.getAttribute('aria-pressed')]));
+  ok(plantillas_mh13.map((x) => x[0]).join(',') === 'colegio,semana,tarde,vacio' && plantillas_mh13.filter((x) => x[1] === 'true').map((x) => x[0]).join() === 'colegio',
+    `MH13 — «¿Desde dónde?»: las cuatro plantillas como botones, Colegio elegida (${JSON.stringify(plantillas_mh13)})`);
+  ok(/Desde cero/.test(await ver()) && !/Una plantilla tuya/.test(await ver()), 'MH13 — …«Desde cero» está; «Una plantilla tuya» no (todavía no se pueden guardar)');
+  ok(await page.evaluate(() => !!document.querySelector('[data-crear-copiar]')), 'MH13 — …y «Copiar uno de mis horarios»');
+  await page.click('[data-crear-plantilla="tarde"]');
+  ok(await page.evaluate(() => document.querySelector('[data-crear-plantilla="tarde"]')?.getAttribute('aria-pressed')) === 'true', 'MH13 — tocar «Tardes» la elige');
+  await page.click('[data-crear-copiar]');
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => !!document.querySelector('[data-crear-copiar-de]') && !document.querySelector('[data-crear-plantilla][aria-pressed="true"]')),
+    'MH13 — «Copiar uno de mis horarios» enseña cuál copiar y ninguna plantilla queda elegida');
+  ok(!/De qué es/.test(await texto_mh8('[data-mis-horarios-formulario]')) && /el que copias no cambia/.test(await ver()), 'MH13 — …sin «De qué es» (es el del copiado) y dice que el original no cambia');
+  await page.selectOption('[data-crear-copiar-de]', original_mh13?.id || '');
+  await page.fill('[data-mis-horarios-formulario] input', 'Copia MH13');
+  const intentos_mh13c = intentosProtegidos.length;
+  ok(await pulsar('Crear'), 'MH13 — «Crear»');
+  ok(await esperarQue_abis(() => !!porNombre_mh5('Copia MH13'), 10000), '🚨 MH13 — la copia LLEGA A LA CUENTA');
+  const copia_mh13 = porNombre_mh5('Copia MH13');
+  ok(copia_mh13 && copia_mh13.activo === false && copia_mh13.archivado === false && !copia_mh13.desde && !copia_mh13.hasta, '🚨 MH13 — …DESACTIVADA y sin fechas (C-92 punto 4)');
+  ok(intentosProtegidos.slice(intentos_mh13c).some((i) => i.llegada), 'MH13 — …por el escritor protegido');
+  ok(copia_mh13 && copia_mh13.id !== original_mh13?.id && bloquesDe_mh4(copia_mh13.id).map((b) => [b.inicio, b.fin, b.titulo]).sort().join('|') === clasesOriginal_mh13
+    && bloquesDe_mh4(copia_mh13.id).every((b) => !bloquesDe_mh4(original_mh13.id).some((o) => o.id === b.id)),
+    'MH13 — …con las mismas clases (ids nuevos)');
+  ok(forma_mh13() === formaAntes_mh13, '🚨 MH13 — el original no ha cambiado');
+  ok(await esperarQue_abis(async () => (await enEditor_mh5()) === copia_mh13?.id, 8000) && /Borrador · Copia MH13/.test(await ver()), 'MH13 — se abre el editor del borrador sobre la copia');
+  ok(await pulsar('Volver a Mis horarios') && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'MH13 — vuelve a Mis horarios (los activos, los mismos)');
+  await page.waitForTimeout(400);
+}
+
+/* 8 · Tamaños de pantalla. */
+ok(await pulsar('Editar «Instituto MH13»') && !!(await esperarTexto(/Borrador · Instituto MH13/)), 'MH13 — (el borrador, para medirlo)');
+ok(await pulsar('Añadir actividad'), 'MH13 — (con la hoja abierta)');
+for (const [w, h] of [[320, 640], [768, 1024], [1280, 800]]) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.waitForTimeout(400);
+  const d = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(d <= 1, `MH13 — a ${w} px nada se sale de lado (${d} px de más)`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await pulsar('Cancelar') && await pulsar('Volver a Mis horarios'), 'MH13 — se cierra sin cambios');
+
+const nuevos_mh13 = errores.slice(erroresAntes_mh13).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh13.length === 0, `MH13 — ni un error en la consola${nuevos_mh13.length ? `: ${nuevos_mh13.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh13);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh13)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   🗂 Horarios F4-7 — exportar este día o esta semana en imagen o PDF (`docs/20` §5.6, D-H7)
+   ═══════════════════════════════════════════════════════════════════════════
+   · «Exportar» en las cabeceras de Día y Semana abre la hoja: Qué, Formato, Horarios (dos activos: «Todos los activos»
+     y cada uno) y la vista previa (el mismo lienzo que se exporta, A4 vertical u horizontal, con algo dibujado);
+   · sin compartir (Chromium de escritorio): «Guardar» descarga un PNG de verdad y un PDF de verdad (cabecera, DCTDecode,
+     %%EOF), con su nombre (sin nombres de horarios);
+   · con compartir (como Safari en el iPhone, simulado): «Compartir o guardar» entrega el archivo a `navigator.share`;
+     cerrar la hoja de compartir (AbortError) no dice nada;
+   · 🚨 exportar no escribe nada; a 320 px no se sale nada; ni un error en la consola.
+   ⚠️ Sufijo `_mh14`. Deja `almacen` como estaba. */
+console.log('\n── Horarios F4-7 · exportar este día o esta semana (imagen y PDF) ──');
+const deAntes_mh14 = { horarioTop: almacen.horarioTop };
+const erroresAntes_mh14 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh14-i', 'Instituto MH14'), hor_mh4('mh14-g', 'Gimnasio MH14'), hor_mh4('mh14-d', 'Desactivado MH14', { activo: false })],
+  actividades: [],
+  bloques: [
+    ...cl_mh4('mh14-i', 'e1', '08:00', '09:00', 'Lengua MH14'),
+    ...cl_mh4('mh14-i', 'e2', '10:00', '11:00', 'Mates MH14'),
+    ...cl_mh4('mh14-g', 'e3', '10:30', '11:30', 'Pesas MH14'),
+    ...cl_mh4('mh14-d', 'e4', '08:00', '09:00', 'Oculta MH14'),
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const guardado_mh14 = JSON.stringify(almacen.horarioTop);
+const intentos_mh14 = intentosProtegidos.length;
+const hoja_mh14 = () => page.evaluate(() => !!document.querySelector('[data-exportar-hoja]'));
+const vista_mh14 = () => page.evaluate(() => {
+  const c = document.querySelector('[data-exportar-vista]');
+  if (!c || !c.width) return null;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let distintos = 0;
+  for (let i = 0; i < d.length; i += 4 * 97) if (d[i] !== d[0] || d[i + 1] !== d[1] || d[i + 2] !== d[2]) distintos++;
+  return { ancho: c.width, alto: c.height, distintos, cual: c.getAttribute('data-exportar-vista') };
+});
+/* La acción es un `PrimaryButton` con estado (Motion F9): su texto de reposo es la capa «texto». */
+const accion_mh14 = () => page.evaluate(() => { const b = document.querySelector('[data-exportar-accion] button'); return ((b && (b.querySelector('[data-capa-boton="texto"]') || b).textContent) || '').trim(); });
+
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH14 — se abre Horario');
+await esperarTexto(/Lengua MH14|Mates MH14|Instituto MH14/);
+ok(await pulsar('Día'), 'MH14 — la vista Día');
+await page.waitForTimeout(600);
+ok(await page.evaluate(() => !!document.querySelector('[data-horario-exportar="dia"]')), 'MH14 — la cabecera del día tiene «Exportar»');
+await page.click('[data-horario-exportar="dia"]');
+ok(await esperarQue_abis(hoja_mh14, 5000), 'MH14 — abre la hoja «Exportar»');
+{
+  const t = await texto_mh8('[data-exportar-hoja]');
+  ok(/Qué/.test(t) && /Este día/.test(t) && /Esta semana/.test(t) && /Formato/.test(t) && /Imagen/.test(t) && /PDF/.test(t), 'MH14 — Qué (Este día · Esta semana) y Formato (Imagen · PDF), §5.6');
+  const op = await page.evaluate(() => [...(document.querySelector('[data-exportar-horario]')?.options || [])].map((o) => o.text));
+  ok(JSON.stringify(op) === JSON.stringify(['Todos los activos', 'Instituto MH14', 'Gimnasio MH14']), `MH14 — Horarios: todos los activos o uno de ellos, sin el desactivado (${op.join(', ')})`);
+  ok(await page.evaluate(() => document.querySelector('[data-exportar-alcance="dia"]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-exportar-formato="png"]')?.getAttribute('aria-pressed') === 'true'),
+    'MH14 — empieza en «Este día» (desde donde se abrió) e «Imagen»');
+}
+await page.waitForTimeout(300);
+{
+  const v = await vista_mh14();
+  ok(v && v.ancho === 1240 && v.alto === 1754 && v.distintos > 50, `MH14 — la vista previa: A4 vertical (1240×1754) y con el día dibujado (${JSON.stringify(v)})`);
+}
+ok((await accion_mh14()) === 'Guardar', `MH14 — sin compartir archivos (Chromium de escritorio), la acción es «Guardar» («${await accion_mh14()}»)`);
+{
+  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.click('[data-exportar-accion] button')]);
+  const ruta = descarga ? await descarga.path() : null;
+  const bytes = ruta ? (await import('node:fs')).readFileSync(ruta) : null;
+  ok(descarga && /^horario-\d{4}-\d{2}-\d{2}\.png$/.test(descarga.suggestedFilename()), `MH14 — «Guardar» descarga «horario-AAAA-MM-DD.png» (${descarga && descarga.suggestedFilename()})`);
+  ok(bytes && bytes.length > 5000 && bytes.slice(0, 8).toString('hex') === '89504e470d0a1a0a', `🚨 MH14 — …y es un PNG de verdad (${bytes ? bytes.length : 0} bytes)`);
+  ok(/Guardado como «horario-/.test(await ver()), 'MH14 — …y lo dice');
+}
+await page.click('[data-exportar-alcance="semana"]');
+await page.click('[data-exportar-formato="pdf"]');
+await page.waitForTimeout(400);
+{
+  const v = await vista_mh14();
+  ok(v && v.ancho === 1754 && v.alto === 1240 && v.cual === 'semana' && v.distintos > 50, `MH14 — «Esta semana»: A4 apaisado, con la semana dibujada (${JSON.stringify(v)})`);
+  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.click('[data-exportar-accion] button')]);
+  const ruta = descarga ? await descarga.path() : null;
+  const b = ruta ? (await import('node:fs')).readFileSync(ruta) : null;
+  const t = b ? b.toString('latin1') : '';
+  ok(descarga && /^horario-semana-\d{4}-\d{2}-\d{2}\.pdf$/.test(descarga.suggestedFilename()), `MH14 — PDF de la semana: «horario-semana-AAAA-MM-DD.pdf» (${descarga && descarga.suggestedFilename()})`);
+  ok(t.startsWith('%PDF-1.4') && /\/Filter \/DCTDecode/.test(t) && /\/MediaBox \[0 0 841\.89 595\.28\]/.test(t) && t.trimEnd().endsWith('%%EOF') && b.length > 5000,
+    `🚨 MH14 — …y es un PDF de verdad: A4 apaisado con la imagen en JPEG (${b ? b.length : 0} bytes)`);
+  ok(!/MH14/.test(t.replace(/stream[\s\S]*?endstream/g, '')), 'MH14 — …sin nombres de horarios en el texto del PDF (solo la imagen)');
+}
+await page.selectOption('[data-exportar-horario]', 'mh14-g');
+await page.waitForTimeout(400);
+{
+  const v = await vista_mh14();
+  ok(v && v.distintos > 20, 'MH14 — elegir un horario (Gimnasio) vuelve a dibujar la vista previa');
+}
+for (const w of [320, 1280]) {
+  await page.setViewportSize({ width: w, height: w === 320 ? 640 : 800 });
+  await page.waitForTimeout(300);
+  const d = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(d <= 1, `MH14 — a ${w} px, con la hoja abierta, nada se sale de lado (${d} px de más)`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+await page.keyboard.press('Escape');
+ok(await esperarQue_abis(async () => !(await hoja_mh14()), 3000), 'MH14 — Escape cierra la hoja');
+
+/* Con compartir archivos (como Safari en el iPhone): se simula `navigator.share`, que es lo que Chromium no tiene. */
+await page.evaluate(() => {
+  window.__compartido_mh14 = null;
+  navigator.canShare = () => true;
+  navigator.share = async (d) => { window.__compartido_mh14 = d.files.map((f) => [f.name, f.type, f.size]); };
+});
+await page.click('[data-horario-exportar="dia"]');
+await esperarQue_abis(hoja_mh14, 5000);
+ok((await accion_mh14()) === 'Compartir o guardar', `MH14 — si el navegador puede compartir archivos, la acción es «Compartir o guardar» («${await accion_mh14()}»)`);
+await page.click('[data-exportar-formato="pdf"]');
+await page.click('[data-exportar-accion] button');
+ok(await esperarQue_abis(() => page.evaluate(() => !!window.__compartido_mh14), 8000), 'MH14 — …y entrega el archivo a la hoja de compartir');
+{
+  const c = await page.evaluate(() => window.__compartido_mh14);
+  ok(c && c.length === 1 && /^horario-\d{4}-\d{2}-\d{2}\.pdf$/.test(c[0][0]) && c[0][1] === 'application/pdf' && c[0][2] > 5000, `🚨 MH14 — …un PDF del día (${JSON.stringify(c)})`);
+  ok(/Listo\./.test(await ver()), 'MH14 — …y dice «Listo.»');
+}
+await page.evaluate(() => { navigator.share = async () => { throw new DOMException('cerrada', 'AbortError'); }; });
+await page.click('[data-exportar-formato="png"]');
+await page.click('[data-exportar-accion] button');
+await page.waitForTimeout(800);
+ok(await page.evaluate(() => !document.querySelector('[data-exportar-aviso]')), 'MH14 — cerrar la hoja de compartir (AbortError) no dice nada');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+
+ok(await pulsar('Semana'), 'MH14 — la vista Semana');
+await page.waitForTimeout(500);
+ok(await page.evaluate(() => !!document.querySelector('[data-horario-exportar="semana"]')), 'MH14 — la cabecera de la semana también tiene «Exportar»');
+await page.click('[data-horario-exportar="semana"]');
+await esperarQue_abis(hoja_mh14, 5000);
+ok(await page.evaluate(() => document.querySelector('[data-exportar-alcance="semana"]')?.getAttribute('aria-pressed') === 'true'), 'MH14 — …y abre en «Esta semana»');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+
+ok(JSON.stringify(almacen.horarioTop) === guardado_mh14 && intentosProtegidos.length === intentos_mh14, `🚨 MH14 — exportar no ha escrito nada (${intentosProtegidos.length - intentos_mh14} intentos)`);
+const nuevos_mh14 = errores.slice(erroresAntes_mh14).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh14.length === 0, `MH14 — ni un error en la consola${nuevos_mh14.length ? `: ${nuevos_mh14.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh14);
+await page.reload({ waitUntil: 'networkidle' });
+for (const [k, v] of Object.entries(deAntes_mh14)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   🗂 Horarios F5 — importar un horario (`docs/22`, D-I1 a D-I5 de Josué, 2026-12-05)
+   ═══════════════════════════════════════════════════════════════════════════
+   · D-I2: «Importar un horario» de Mis horarios pregunta primero EN QUÉ horario y abre su borrador en la importación;
+   · pegar una tabla: lo válido, «Listas para añadir»; lo que ya está en el horario, «Repetidas» (D-I4); dos filas que se
+     pisan entre sí, «Coinciden entre sí» y NINGUNA entra hasta decidir (D-I5); la que coincide con otro horario activo,
+     «No se pueden añadir» con su motivo (N-1, C-94); una hora que no se lee, a corregir;
+   · resolver (corregir, «No importar») y «Añadir N al borrador»: UN paso (Deshacer lo quita entero), lo que falta sigue
+     en «Importar»; 🚨 nada se escribe hasta «Guardar en mi horario», que llega por el escritor protegido;
+   · D-I1: una foto leída DE VERDAD con el OCR en el navegador, con sus archivos servidos por la app (`/ocr/`), y 🚨 ni
+     una petición fuera de la app mientras lee;
+   · ni un error en la consola. ⚠️ Sufijo `_mh15`. Deja `almacen` como estaba. */
+console.log('\n── Horarios F5 · importar un horario (texto pegado y foto) ──');
+const deAntes_mh15 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh15 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh15-i', 'Instituto MH15', { tipo: 'otro' }), hor_mh4('mh15-c', 'Conservatorio MH15', { tipo: 'otro' })],
+  actividades: [],
+  bloques: [
+    { id: 'm15', horarioId: 'mh15-i', columnaId: 'mh15-i-c1', inicio: '10:00', fin: '11:00', titulo: 'Mates MH15' },
+    { id: 'p15', horarioId: 'mh15-c', columnaId: 'mh15-c-c1', inicio: '12:00', fin: '13:00', titulo: 'Piano MH15' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const foto_mh15 = () => JSON.stringify(almacen.horarioTop);
+const filas_mh15 = () => page.evaluate(() => [...document.querySelectorAll('[data-importar-fila]')].map((e) => ({
+  nombre: e.querySelector('p').innerText.trim(), estado: e.getAttribute('data-importar-estado'), motivo: e.getAttribute('data-importar-motivo'),
+  grupo: e.closest('[data-importar-grupo]')?.getAttribute('data-importar-grupo') || '', texto: e.innerText,
+})));
+const fila_mh15 = async (nombre) => (await filas_mh15()).find((f) => f.nombre === nombre) || null;
+const enFila_mh15 = (nombre, sel) => page.evaluate(([n, s]) => {
+  const f = [...document.querySelectorAll('[data-importar-fila]')].find((e) => e.querySelector('p').innerText.trim() === n);
+  const b = f && f.querySelector(s); if (!b) return false; b.click(); return true;
+}, [nombre, sel]);
+const botonAnadir_mh15 = () => page.evaluate(() => { const b = document.querySelector('[data-importar-anadir] button'); return b ? { texto: (b.querySelector('[data-capa-boton="texto"]') || b).textContent.trim(), apagado: b.disabled } : null; });
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'MH15 — Mis horarios, con dos activos');
+await page.waitForTimeout(600);
+const guardado0_mh15 = foto_mh15();
+const intentos0_mh15 = intentosProtegidos.length;
+
+/* 1 · D-I2: primero, el destino. */
+ok(await pulsar('Importar un horario'), 'MH15 — «Importar un horario»');
+ok(/¿En qué horario quieres importar\?/.test(await esperarTexto(/En qué horario/)), 'MH15 — pregunta primero en qué horario (D-I2)');
+ok(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[data-mis-horarios-destino-opcion]')].map((b) => b.getAttribute('data-mis-horarios-destino-opcion'))))
+  === JSON.stringify(['mh15-i', 'mh15-c']), 'MH15 — …entre los horarios que se pueden editar');
+await page.click('[data-mis-horarios-destino-opcion="mh15-i"]');
+const pant_mh15 = await esperarTexto(/Importar un horario/);
+ok(/Se añade al borrador de «Instituto MH15»/.test(pant_mh15) && /Tu agenda no cambia hasta que lo guardes/.test(pant_mh15), 'MH15 — la pantalla dice el destino y que la agenda no cambia');
+ok(/Desde una foto o un PDF/.test(pant_mh15) && /Se lee en tu móvil: no se envía a ningún sitio/.test(pant_mh15) && /Pegar una tabla o un texto/.test(pant_mh15), 'MH15 — foto o PDF (se lee en el móvil) y pegar texto');
+
+/* 2 · Pegar una tabla con todos los casos. */
+ok(await pulsar('Pegar una tabla o un texto'), 'MH15 — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', [
+  'Hora\tLunes\tMartes\tMiércoles',
+  '8:00-9:00\tLengua MH15\tInglés MH15\t',
+  '9:00-10:00\t\tFrancés MH15\tHistoria MH15',
+  '10:00-11:00\tMates MH15\t\t',
+  '12:00-13:00\tDibujo MH15\t\t',
+  '8:30-9:00\t\tAlemán MH15\t',
+  'por la tarde\t\t\tTaller MH15',
+].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH15 — «Leer el texto»');
+await esperarTexto(/Listas para añadir/);
+{
+  const f = await filas_mh15();
+  const g = (n) => (f.find((x) => x.nombre === n) || {}).grupo;
+  ok(['Lengua MH15', 'Francés MH15', 'Historia MH15'].every((n) => g(n) === 'listas'), `MH15 — Lengua, Francés e Historia: listas (${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+  ok(g('Mates MH15') === 'duplicadas' && /Ya está en tu horario/.test((f.find((x) => x.nombre === 'Mates MH15') || {}).texto), '🚨 MH15 — Mates, que ya está: «Repetidas», con su motivo (D-I4)');
+  ok(g('Inglés MH15') === 'interna' && g('Alemán MH15') === 'interna', '🚨 MH15 — Inglés y Alemán se pisan entre sí: «Coinciden entre sí», ninguna lista (D-I5)');
+  ok(/Se pisa con: Alemán MH15/.test((f.find((x) => x.nombre === 'Inglés MH15') || {}).texto), 'MH15 — …y cada una dice con cuál');
+  ok(g('Dibujo MH15') === 'no' && /Coincidiría con otra actividad de tu horario/.test((f.find((x) => x.nombre === 'Dibujo MH15') || {}).texto) && /Piano MH15/.test((f.find((x) => x.nombre === 'Dibujo MH15') || {}).texto),
+    '🚨 MH15 — Dibujo, a la vez que Piano (otro horario activo): no se puede añadir, y dice con qué (N-1)');
+  const t = f.find((x) => x.nombre === 'Taller MH15') || {};
+  ok(t.grupo === 'no' && t.motivo === 'hora' && /Revisa la hora/.test(t.texto), 'MH15 — Taller, sin una hora que se entienda: «Revisa la hora»');
+}
+ok(JSON.stringify(await botonAnadir_mh15()) === JSON.stringify({ texto: 'Añadir 3 al borrador', apagado: false }), `MH15 — «Añadir 3 al borrador» (${JSON.stringify(await botonAnadir_mh15())})`);
+
+/* 3 · Resolver: Alemán, «No importar» (lo decide él); Taller, su hora. */
+ok(await enFila_mh15('Alemán MH15', '[data-importar-descartar]'), 'MH15 — «No importar» Alemán');
+await page.waitForTimeout(300);
+ok((await fila_mh15('Inglés MH15'))?.grupo === 'listas' && (await fila_mh15('Alemán MH15'))?.grupo === 'descartadas', 'MH15 — …Inglés queda lista y Alemán, «No se importan»');
+ok(await enFila_mh15('Taller MH15', '[data-importar-corregir]'), 'MH15 — «Corregir» Taller');
+await page.fill('[data-importar-campo="inicio"]', '16:00');
+await page.fill('[data-importar-campo="fin"]', '17:00');
+await page.click('[data-importar-aplicar]');
+await page.waitForTimeout(300);
+ok((await fila_mh15('Taller MH15'))?.grupo === 'listas', 'MH15 — con su hora, Taller queda lista');
+ok((await botonAnadir_mh15())?.texto === 'Añadir 5 al borrador', 'MH15 — «Añadir 5 al borrador»');
+ok(foto_mh15() === guardado0_mh15 && intentosProtegidos.length === intentos0_mh15, '🚨 MH15 — revisar no ha escrito nada');
+
+/* 4 · Añadir al borrador: un paso, reversible; lo que falta sigue en «Importar». */
+await page.click('[data-importar-anadir] button');
+const ed_mh15 = await esperarTexto(/Borrador · Instituto MH15/);
+ok(/Añadidas 5 actividades al borrador\. «Deshacer» las quita todas\. Lo que falta sigue en «Importar»\./.test(ed_mh15), 'MH15 — vuelve al borrador: «Añadidas 5…», cómo deshacerlo y que lo que falta sigue');
+ok(/Importar \(3 sin añadir\)/.test(ed_mh15), 'MH15 — «Importar (3 sin añadir)»: Mates, Dibujo y Alemán se conservan');
+ok(/5 cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 'MH15 — «5 cambios»');
+ok(await pulsar('Deshacer en el borrador'), 'MH15 — «Deshacer»');
+await page.waitForTimeout(300);
+ok(/Sin cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 'MH15 — …quita la importación entera de una vez');
+ok(await pulsar('Rehacer en el borrador'), 'MH15 — «Rehacer»');
+await page.waitForTimeout(300);
+ok(foto_mh15() === guardado0_mh15 && intentosProtegidos.length === intentos0_mh15, '🚨 MH15 — el borrador con lo importado no ha escrito nada');
+ok(await pulsar('Importar (3 sin añadir)'), 'MH15 — volver a «Importar»');
+{
+  const f = await filas_mh15();
+  ok(f.length === 3 && f.some((x) => x.nombre === 'Mates MH15') && f.some((x) => x.nombre === 'Dibujo MH15') && f.some((x) => x.nombre === 'Alemán MH15'), 'MH15 — …están las tres que faltaban, con su estado');
+}
+ok(await pulsar('Volver al borrador'), 'MH15 — «Borrador»');
+
+/* 5 · Guardar: por el camino de siempre (N-1 sobre todo, copia «confirmacion», escritor protegido). */
+ok(await pulsar('Revisar y guardar'), 'MH15 — «Revisar y guardar»');
+ok(/No coincide con nada/.test(await esperarTexto(/No coincide con nada/)), 'MH15 — «No coincide con nada»');
+ok(await pulsar('Guardar en mi horario'), 'MH15 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => bloquesDe_mh4('mh15-i').length === 6, 10000), `🚨 MH15 — LLEGA A LA CUENTA (${bloquesDe_mh4('mh15-i').length} actividades en Instituto)`);
+{
+  const b = bloquesDe_mh4('mh15-i');
+  const act = (id) => (almacen.horarioTop.actividades || []).find((a) => a.id === id);
+  const nombre = (x) => (x.actividadId && act(x.actividadId) ? act(x.actividadId).nombre : x.titulo);
+  const n = b.map(nombre);
+  ok(['Lengua MH15', 'Inglés MH15', 'Francés MH15', 'Historia MH15', 'Taller MH15'].every((x) => n.includes(x)) && n.filter((x) => x === 'Mates MH15').length === 1
+    && !n.includes('Dibujo MH15') && !n.includes('Alemán MH15'), `🚨 MH15 — …las cinco, sin Mates repetida, ni Dibujo, ni Alemán (${n.join(', ')})`);
+  ok(b.some((x) => nombre(x) === 'Taller MH15' && x.columnaId === 'mh15-i-c3' && x.inicio === '16:00'), 'MH15 — …Taller, el miércoles a las 16:00 (como se corrigió)');
+}
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => [x.id, x.inicio, x.fin])) === JSON.stringify([['p15', '12:00', '13:00']]), '🚨 MH15 — …y el otro horario, intacto');
+ok(intentosProtegidos.slice(intentos0_mh15).some((i) => i.llegada), 'MH15 — …por el escritor protegido');
+await esperarTexto(/Guardado en tu agenda/);
+
+/* 6 · D-I1: una foto, leída de verdad en el navegador. La imagen se dibuja aquí (datos de prueba). */
+const fotoBuf_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 900, height: 400 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:1px solid #333;padding:10px 14px;font-size:20px}table{border-collapse:collapse}</style>
+    <table><tr><th>Hora</th><th>Lunes</th><th>Martes</th><th>Jueves</th></tr>
+    <tr><td>16:00-17:00</td><td>Solfeo</td><td>Coro</td><td>Armonía</td></tr>
+    <tr><td>17:00-18:00</td><td>Orquesta</td><td></td><td>Solfeo</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Importar un horario'), 'MH15 — otra vez «Importar un horario»');
+await page.click('[data-mis-horarios-destino-opcion="mh15-c"]');
+await esperarTexto(/Se añade al borrador de «Conservatorio MH15»/);
+const fuera_mh15 = [];
+const oirFuera_mh15 = (r) => { const u = r.url(); if (!u.startsWith(`http://127.0.0.1:${PUERTO}/`) && !u.startsWith(SUPA) && !u.startsWith('data:') && !u.startsWith('blob:')) fuera_mh15.push(u); };
+const ocr_mh15 = [];
+const oirOcr_mh15 = (r) => { const m = r.url().match(/\/ocr\/([\w.-]+)/); if (m) ocr_mh15.push(m[1]); };
+page.on('request', oirFuera_mh15);
+page.on('request', oirOcr_mh15);
+const t0_mh15 = Date.now();
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horario-prueba.png', mimeType: 'image/png', buffer: fotoBuf_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="leyendo"]')), 3000)
+  && /Se lee en tu móvil: no se envía a ningún sitio/.test(await ver()), 'MH15 — «Leyendo…» con «Se lee en tu móvil: no se envía a ningún sitio»');
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), `MH15 — la foto se ha leído (${Math.round((Date.now() - t0_mh15) / 100) / 10} s en este Chromium)`);
+page.off('request', oirFuera_mh15);
+page.off('request', oirOcr_mh15);
+{
+  const f = await filas_mh15();
+  const listas = f.filter((x) => x.grupo === 'listas').map((x) => x.nombre);
+  ok(['Solfeo', 'Coro', 'Armonía', 'Orquesta'].every((n) => listas.includes(n)) && f.length === 5, `🚨 MH15 — de la foto salen las cinco actividades, listas (${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+}
+ok(fuera_mh15.length === 0, `🚨 MH15 — ni una petición fuera de la app mientras lee (${fuera_mh15.slice(0, 3).join(' | ')})`);
+ok(ocr_mh15.includes('worker.min.js') && ocr_mh15.includes('spa.traineddata.gz') && ocr_mh15.includes('cat.traineddata.gz') && ocr_mh15.some((x) => /^tesseract-core-(simd-)?lstm\.wasm\.js$/.test(x)), `MH15 — …lo que necesita el OCR lo sirve la propia app, en /ocr/ (${[...new Set(ocr_mh15)].join(', ')})`);
+/* PDF (I-4) — de verdad, generados aquí por Chromium (datos de prueba): uno malformado y uno en blanco dan su aviso y no
+   cambian nada; uno con texto se lee con pdf.js SIN cargar el OCR; uno escaneado (solo una imagen) se lee con el OCR. */
+const pdf_mh15 = async (html) => {
+  const pg = await browser.newPage();
+  await pg.setContent(html);
+  const b = await pg.pdf({ format: 'A4', printBackground: true });
+  await pg.close();
+  return b;
+};
+const subirPdf_mh15 = async (nombre, buffer) => {
+  ocr_mh15.length = 0;
+  page.on('request', oirFuera_mh15); page.on('request', oirOcr_mh15);
+  await page.setInputFiles('[data-importar] input[type="file"]', { name: nombre, mimeType: 'application/pdf', buffer });
+  const llego = await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]') || !!document.querySelector('[data-importar-error]')), 90000);
+  page.off('request', oirFuera_mh15); page.off('request', oirOcr_mh15);
+  return llego ? page.evaluate(() => ({ revision: !!document.querySelector('[data-importar="revision"]'), error: document.querySelector('[data-importar-error]')?.innerText.trim() || '' })) : null;
+};
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · PDF — «Empezar con otra foto o texto»');
+{
+  const r = await subirPdf_mh15('roto.pdf', Buffer.from('%PDF-1.4\nesto no es un PDF de verdad\n%%EOF'));
+  ok(r && !r.revision && r.error === 'No se ha podido abrir ese PDF.', `MH15 · PDF — uno malformado: «No se ha podido abrir ese PDF.», sin revisión (${JSON.stringify(r)})`);
+  const v = await subirPdf_mh15('vacio.pdf', Buffer.alloc(0));
+  ok(v && !v.revision && v.error === 'No se ha podido abrir ese PDF.', `MH15 · PDF — un archivo vacío: el mismo aviso (${JSON.stringify(v)})`);
+}
+{
+  const r = await subirPdf_mh15('en-blanco.pdf', await pdf_mh15('<html><body></body></html>'));
+  ok(r && !r.revision && /No se ha encontrado la fila de los días/.test(r.error), `MH15 · PDF — una página en blanco: se intenta con el OCR y dice que no encuentra los días (${JSON.stringify(r)})`);
+}
+{
+  const t0 = Date.now();
+  const r = await subirPdf_mh15('horario-texto.pdf', await pdf_mh15(`<style>body{font-family:Arial}td,th{border:1px solid #333;padding:8px 12px;font-size:14px}table{border-collapse:collapse}</style>
+    <h3>Horario de prueba</h3><table><tr><th>Hora</th><th>Lunes</th><th>Miércoles</th><th>Viernes</th></tr>
+    <tr><td>8:00-9:00</td><td>Química</td><td>Latín</td><td>Física</td></tr>
+    <tr><td>9:00-10:00</td><td>Geografía</td><td></td><td>Educación física</td></tr></table>`));
+  const f = await filas_mh15();
+  /* Química (lunes 8–9) coincide con Lengua MH15, guardada antes en Instituto (activo): N-1 también para un PDF. */
+  ok(r && r.revision && JSON.stringify(f.map((x) => [x.nombre, x.grupo])) === JSON.stringify([['Química', 'no'], ['Latín', 'listas'], ['Física', 'listas'], ['Geografía', 'listas'], ['Educación física', 'listas']])
+    && /Lengua MH15/.test((f.find((x) => x.nombre === 'Química') || {}).texto),
+    `🚨 MH15 · PDF — uno con texto: sus cinco actividades; Química, a la vez que Lengua (otro horario activo), no se puede añadir (N-1) (${Math.round((Date.now() - t0) / 100) / 10} s; ${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+  ok(ocr_mh15.length === 0, `MH15 · PDF — …leído con su texto, sin cargar el OCR (${ocr_mh15.join(', ')})`);
+}
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · PDF — otra vez');
+{
+  const t0 = Date.now();
+  const r = await subirPdf_mh15('horario-escaneado.pdf', await pdf_mh15(`<body style="margin:0"><img src="data:image/png;base64,${fotoBuf_mh15.toString('base64')}"></body>`));
+  const f = await filas_mh15();
+  const listas = f.filter((x) => x.grupo === 'listas').map((x) => x.nombre);
+  ok(r && r.revision && ['Solfeo', 'Coro', 'Armonía', 'Orquesta'].every((n) => listas.includes(n)) && f.length === 5,
+    `🚨 MH15 · PDF — uno escaneado (solo una imagen): se lee con el OCR y salen las cinco (${Math.round((Date.now() - t0) / 100) / 10} s; ${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+  ok(ocr_mh15.includes('spa.traineddata.gz'), 'MH15 · PDF — …con el OCR servido por la app');
+}
+ok(fuera_mh15.length === 0, `🚨 MH15 · PDF — ni una petición fuera de la app leyendo los PDF (${fuera_mh15.slice(0, 3).join(' | ')})`);
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 · PDF — leer los PDF no ha escrito nada');
+/* Horarios F5 · horario real (2026-12-06) — una foto de un horario como el de un instituto catalán (datos de prueba,
+   dibujados aquí): días en catalán, la franja doble «8:00-8:55 / (8:00-8:45)», una celda alta con cuatro optativas
+   (la franja queda centrada y la primera optativa, encima), optativas con barra, recreos (PATI) y celdas vacías. Se lee
+   con el OCR de verdad. Nada se añade solo: lo dudoso queda por revisar, y elegir la opción es corregir la fila. */
+const catalan_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 1200, height: 700 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:1px solid #333;padding:8px 12px;font-size:18px;vertical-align:middle;text-align:center}table{border-collapse:collapse}</style>
+    <table><tr><th></th><th>DILLUNS</th><th>DIMARTS</th><th>DIMECRES</th><th>DIJOUS</th><th>DIVENDRES</th></tr>
+    <tr><td>20:00-20:55<br>(20:00-20:45)</td><td>MATES CCSS (PAULA)<br>LLATÍ (GRACIELA)<br>GREC (KARINA)<br>ECONOMIA (LOLES)</td><td>FRANCÉS (CRISTINA)</td><td></td><td>HISTÒRIA (BORJA)</td><td>GREC (KARINA) /<br>ECONOMIA (LOLES)</td></tr>
+    <tr><td>20:55-21:50</td><td>LITERAT.UNIV (GONZALO)</td><td>Educación física</td><td>Matemàtiques</td><td></td><td>Lengua castellana</td></tr>
+    <tr><td>22:00-22:30</td><td>PATI</td><td>PATI</td><td>PATI</td><td>PATI</td><td>PATI</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · catalán — «Empezar con otra foto o texto»');
+fuera_mh15.length = 0;
+page.on('request', oirFuera_mh15);
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horari-1r-batx.png', mimeType: 'image/png', buffer: catalan_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), 'MH15 · catalán — la foto se ha leído (cabecera DILLUNS…DIVENDRES reconocida)');
+page.off('request', oirFuera_mh15);
+{
+  const f = await filas_mh15();
+  const resumen = JSON.stringify(f.map((x) => [x.nombre, x.estado, x.motivo]));
+  /* El OCR puede estropear alguna línea de las optativas (depende mucho de la escala, con cualquier idioma: `docs/22`
+     §10): lo que se exige es la estructura. Las letras catalanas se comprueban aparte, con la foto siguiente. */
+  const lunes = f.find((x) => /MATES/.test(x.nombre));
+  ok(lunes && lunes.estado === 'por_revisar' && /Optativa: elige la tuya arriba/.test(lunes.texto) && /En el documento: 20:00-20:55 \(20:00-20:45\)/.test(lunes.texto),
+    `🚨 MH15 · catalán — el lunes a primera hora: UNA fila con las optativas, por revisar, con la franja doble a la vista (${resumen})`);
+  ok(f.filter((x) => /MATES|LLAT|RACINDO/.test(x.nombre)).length === 1, 'MH15 · catalán — …las optativas no se parten en varias actividades (ni la primera se va a otra fila)');
+  /* C-102 — la optativa se elige en su tarjeta de «Por decidir» (una por grupo de celdas), no en la fila. */
+  const tarjeta = await page.evaluate(() => [...document.querySelectorAll('[data-importar-optativa="pregunta"]')].map((e) => e.innerText).find((t) => /MATES/.test(t)) || '');
+  ok((tarjeta.match(/profesor\/a, probablemente/g) || []).length >= 2, 'MH15 · catalán — …y en su tarjeta se dice qué parece cada paréntesis (profesor/a, probablemente), sin decidirlo');
+  const listas = f.filter((x) => x.estado === 'lista').map((x) => x.nombre);
+  ok(listas.length >= 3 && listas.every((n) => /LITERAT|Educaci|Matem|Lengua/.test(n)),
+    `🚨 MH15 · catalán — listas solo celdas claras de la franja clara: nada de la franja doble, de las optativas ni de los recreos (${JSON.stringify(listas)})`);
+  ok(f.filter((x) => x.nombre === 'PATI').length === 5 && f.filter((x) => x.nombre === 'PATI').every((x) => x.estado === 'por_revisar' && /parece un descanso/.test(x.texto)),
+    'MH15 · catalán — los cinco PATI, por revisar como recreo');
+  ok(f.every((x) => x.estado !== 'rechazada'), `MH15 · catalán — ninguna rechazada: ni coincidencias falsas entre optativas ni internas (${resumen})`);
+  ok(f.filter((x) => /ECONOM/.test(x.nombre) && !/MATES/.test(x.nombre)).every((x) => x.estado === 'por_revisar'), 'MH15 · catalán — la celda del viernes (optativas) no queda lista aunque el OCR pierda una opción');
+  ok(f.length >= 12 && f.length <= 13, `MH15 · catalán — una fila por celda con texto (${f.length})`);
+  /* D-I7 b (Josué, 2026-12-06): «Es la mía» → la fila es esa optativa; las demás, a sus notas (no son actividades). Elegir
+     NO da por buena la franja doble: la fila sigue por revisar hasta mirarla. */
+  ok(await page.evaluate(() => { const t = [...document.querySelectorAll('[data-importar-optativa="pregunta"]')].find((e) => /MATES/.test(e.innerText)); const b = t && t.querySelector('[data-importar-elegir="0"]'); if (!b) return false; b.click(); return true; }), 'MH15 · catalán — «Es la mía» en la primera opción (en su tarjeta)');
+  await page.waitForTimeout(300);
+  const despues = await filas_mh15();
+  const elegida = despues.find((x) => /^MATES CCSS/.test(x.nombre) && !/\//.test(x.nombre));
+  ok(elegida && elegida.nombre === 'MATES CCSS (PAULA)' && /Notas: Otras opciones en esta franja: /.test(elegida.texto)
+    && await page.evaluate(() => [...document.querySelectorAll('[data-importar-optativa="elegida"]')].some((e) => /MATES CCSS[^\n]*\n?[^\n]*La tuya/.test(e.innerText))),
+    `🚨 MH15 · catalán — …la fila pasa a ser esa opción y las demás van a sus notas (${elegida ? JSON.stringify(elegida.texto) : JSON.stringify(despues.map((x) => x.nombre))})`);
+  ok(elegida && elegida.estado === 'por_revisar' && /Revisa la hora/.test(elegida.texto), '🚨 MH15 · catalán — …y sigue por revisar por la franja doble (elegir no la da por buena)');
+  /* D-I8 b: el profesor se PROPONE; solo con «Sí» va aparte. */
+  ok(elegida && /Profesor\/a reconocido: PAULA/.test(elegida.texto) && !/Profesor\/a: PAULA/.test(elegida.texto)
+    && await page.evaluate(() => /MATES CCSS: PAULA/.test(document.querySelector('[data-importar-profesores-pregunta]')?.innerText || '')), 'MH15 · catalán — se propone «PAULA» como profesor/a (en «Por decidir»), sin guardarlo');
+  ok(await page.evaluate(() => { const b = document.querySelector('[data-importar-profesores="guardar"]'); if (!b) return false; b.click(); return true; }), 'MH15 · catalán — «Guardar como profesor/a» (una vez, para todo el documento)');
+  await page.waitForTimeout(300);
+  const conProfe = await fila_mh15('MATES CCSS');
+  ok(conProfe && /Profesor\/a: PAULA/.test(conProfe.texto) && !/reconocido/.test(conProfe.texto), `🚨 MH15 · catalán — …la actividad se llama «MATES CCSS» y el profesor va aparte (${JSON.stringify((await filas_mh15()).map((x) => x.nombre))})`);
+  const enAsignatura = (sel) => page.evaluate((q) => { const t = [...document.querySelectorAll('[data-importar-asignatura]')].find((e) => e.querySelector('[data-importar-asignatura-nombre]').innerText.trim() === 'MATES CCSS'); const b = t && t.querySelector(q); if (!b) return false; b.click(); return true; }, sel);
+  ok(await enAsignatura('[data-importar-asignatura-quitar-profesor]') && (await page.waitForTimeout(300), !!(await fila_mh15('MATES CCSS (PAULA)'))), 'MH15 · catalán — «Quitar profesor/a» (en la asignatura) lo deja como venía');
+  ok(await enAsignatura('[data-importar-asignatura-cambiar-profesor]'), 'MH15 · catalán — se vuelve a poner desde la asignatura');
+  await page.fill('[data-importar-asignatura] [data-importar-campo="asignatura-profesor"]', 'PAULA');
+  ok(await enAsignatura('[data-importar-asignatura-aplicar]') && (await page.waitForTimeout(300), /Profesor\/a: PAULA/.test((await fila_mh15('MATES CCSS'))?.texto || '')), 'MH15 · catalán — …PAULA otra vez');
+  ok(await enFila_mh15('MATES CCSS', '[data-importar-bien]') && (await fila_mh15('MATES CCSS'))?.estado === 'lista', 'MH15 · catalán — mirada la franja («Está bien»), queda lista');
+}
+ok(fuera_mh15.length === 0, '🚨 MH15 · catalán — leída sin ninguna petición fuera de la app');
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 · catalán — leer y revisar no ha escrito nada');
+/* Letras catalanas (`IDIOMAS_OCR` = catalán + castellano, `docs/22` §10): solo con los datos del castellano salían
+   «Matematiques», «Angles» y «Ciéncies». Ahora se conservan tal cual vienen; nada se traduce. */
+const acentos_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 1200, height: 600 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:1px solid #333;padding:10px 14px;font-size:20px}table{border-collapse:collapse}</style>
+    <table><tr><th></th><th>DILLUNS</th><th>DIMARTS</th><th>DIMECRES</th></tr>
+    <tr><td>21:00-21:55</td><td>Matemàtiques</td><td>Història</td><td>Anglès</td></tr>
+    <tr><td>21:55-22:50</td><td>Ciències naturals</td><td>Llengua catalana</td><td>Educació física</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · acentos — «Empezar con otra foto o texto»');
+fuera_mh15.length = 0;
+page.on('request', oirFuera_mh15);
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horari-accents.png', mimeType: 'image/png', buffer: acentos_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), 'MH15 · acentos — la foto se ha leído');
+page.off('request', oirFuera_mh15);
+{
+  const f = await filas_mh15();
+  const nombres = f.map((x) => x.nombre);
+  ok(['Matemàtiques', 'Anglès', 'Ciències naturals', 'Llengua catalana'].every((n) => nombres.includes(n)),
+    `🚨 MH15 · acentos — las letras catalanas se conservan: Matemàtiques, Anglès, Ciències (${JSON.stringify(nombres)})`);
+  ok(f.length === 6, `MH15 · acentos — una fila por celda (${f.length})`);
+}
+ok(fuera_mh15.length === 0, '🚨 MH15 · acentos — sin ninguna petición fuera de la app');
+/* Horarios F5 · el documento (Josué, 2026-12-07, con su horario real): el título «1HCS» de la esquina, qué horario es (se
+   pregunta: el título no lo dice), las dos versiones horarias (la principal y la del paréntesis: se dice UNA vez qué
+   significan y no se duplica ninguna clase), los descansos (huecos de 20 min entre franjas) y las celdas vacías (sin
+   clase, no son actividades). Datos de prueba con la forma del horario real, pegados como texto. */
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 · documento — «Empezar con otra foto o texto»');
+ok(await pulsar('Pegar una tabla o un texto'), 'MH15 · documento — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', [
+  '1HCS\tDILLUNS\tDIMARTS\tDIMECRES',
+  '"4:00-4:55\n(4:00-4:45)"\t"ANGLÉS\n(GRACIELA)"\t"GREC (KARINA)\nECONOMIA (LOLES)"\t"HISTÒRIA\n(BORJA)"',
+  '"4:55-5:50\n(4:45-5:30)"\t"CASTELLÀ\n(GONZALO)"\t"RELIGIÓ\n(PEP)"\t',
+  '"6:10-7:05\n(5:30-6:15)"\t"FILOSOFIA\n(JOSE T)"\t"VALENCIÀ\n(KARINA)"\t"TUTORIA\n(GONZALO)"',
+].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH15 · documento — «Leer el texto»');
+await page.waitForSelector('[data-importar-documento]', { timeout: 10000 }).catch(() => {});
+const doc_mh15 = () => page.evaluate(() => {
+  const d = document.querySelector('[data-importar-documento]');
+  if (!d) return null;
+  const q = (s) => d.querySelector(s);
+  return {
+    titulo: q('[data-importar-titulo]')?.getAttribute('data-importar-titulo'),
+    grupo: q('[data-importar-grupo]')?.getAttribute('data-importar-grupo') || null,
+    nombre: q('[data-importar-nombre]')?.getAttribute('data-importar-nombre') || null,
+    contexto: q('[data-importar-contexto]')?.getAttribute('data-importar-contexto'),
+    confirmado: q('[data-importar-contexto]')?.getAttribute('data-importar-contexto-confirmado'),
+    versiones: q('[data-importar-versiones]')?.getAttribute('data-importar-versiones') || null,
+    descansos: [...d.querySelectorAll('[data-importar-descanso]')].map((x) => [x.getAttribute('data-importar-descanso'), x.getAttribute('data-clase'), x.innerText.trim(), x.getAttribute('data-incluido')]),
+    vacias: q('[data-importar-vacias]')?.innerText || '',
+    texto: d.innerText,
+  };
+});
+const pulsarDoc_mh15 = (sel) => page.evaluate((s) => { const b = document.querySelector(`[data-importar-documento] ${s}`); if (!b) return false; b.click(); return true; }, sel);
+{
+  const d = await doc_mh15();
+  const f = await filas_mh15();
+  /* D-I11 (Josué, 2026-12-07): «1HCS» es el grupo o clase, no el título (antes se tomaba como título: se da la vuelta). */
+  ok(d && d.titulo === '' && /El documento no trae un título claro/.test(d.texto), `🚨 MH15 · documento — «1HCS» NO es el título: el documento no trae uno claro (${d && d.titulo})`);
+  ok(d && d.grupo === '1HCS' && /Grupo o clase: 1HCS/.test(d.texto), `🚨 MH15 · documento — «1HCS» se conserva como grupo o clase (${d && d.grupo})`);
+  ok(d && d.nombre === 'no' && /ya tiene actividades: su nombre y su tipo no cambian/.test(d.texto), 'MH15 · documento — el horario de destino ya tiene actividades: su nombre no se toca');
+  ok(!f.some((x) => /1HCS/.test(x.nombre)), 'MH15 · documento — «1HCS» no es ninguna asignatura');
+  ok(d && d.contexto === '' && d.confirmado === 'no' && /¿Qué horario es\?/.test(d.texto) && /Elige qué es/.test(d.texto), 'MH15 · documento — el título no dice qué horario es: se pregunta, sin elegir nada');
+  ok(d && d.versiones === 'pregunta' && /Cada franja trae dos horas/.test(d.texto), 'MH15 · documento — se ven las dos horas de cada franja y se pregunta UNA vez qué significan');
+  ok(d && d.descansos.length === 1 && d.descansos[0][1] === 'revisar' && /Hueco de 20 min · 05:50–06:10/.test(d.descansos[0][2]), `MH15 · documento — sin contexto, el hueco de 20 min se enseña como posible descanso, sin darlo por seguro (${JSON.stringify(d && d.descansos)})`);
+  ok(d && /Sin clase \(1\)/.test(d.vacias) && /miércoles 04:55–05:50/.test(d.vacias), `MH15 · documento — la celda vacía: «sin clase», no se importa (${d && d.vacias})`);
+  ok(f.length === 8 && !f.some((x) => x.estado === 'lista'), `MH15 · documento — 8 filas (una por celda con algo), ninguna lista hasta decir qué es la otra hora (${JSON.stringify(f.map((x) => [x.nombre, x.estado]))})`);
+  ok(f.filter((x) => /GREC/.test(x.nombre)).length === 1, 'MH15 · documento — GREC / ECONOMIA: UNA fila (optativas, no dos clases a la vez)');
+}
+ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="colegio"]'), 'MH15 · documento — «Colegio»');
+{
+  const d = await doc_mh15();
+  ok(d && d.contexto === 'colegio' && d.confirmado === 'si', 'MH15 · documento — confirmado: colegio');
+  ok(d && d.descansos.length === 1 && d.descansos[0][1] === 'descanso' && d.descansos[0][3] === 'si' && /Descanso · 05:50–06:10 · 20 min/.test(d.descansos[0][2]), `🚨 MH15 · documento — en un colegio, el hueco de 20 min es un descanso, y se añadirá como franja (${JSON.stringify(d && d.descansos)})`);
+  ok(d && /franjas «Descanso»/.test(d.texto) && !/patio/i.test(d.texto), 'MH15 · documento — se dice «Descanso» (nunca «patio») y que va como franja');
+  const dias_mh15 = await page.evaluate(() => [...document.querySelectorAll('[data-importar-descanso-dias]')].map((x) => x.getAttribute('data-importar-descanso-dias')));
+  ok(JSON.stringify(dias_mh15) === '["1,2"]' && /Descanso · 05:50–06:10 · 20 min\s*· lun, mar$/m.test(d.descansos[0][2]), `🚨 MH15 · documento — el descanso, solo lunes y martes: el miércoles no hay clase justo antes (${JSON.stringify(dias_mh15)} ${d.descansos[0][2]})`);
+}
+ok(await pulsarDoc_mh15('[data-importar-version="sep_jun"]'), 'MH15 · documento — «de octubre a mayo / septiembre y junio»');
+{
+  const d = await doc_mh15();
+  const f = await filas_mh15();
+  ok(d && d.versiones === 'sep_jun', 'MH15 · documento — decidido una vez para todo el horario');
+  const angles = f.find((x) => x.nombre === 'ANGLÉS (GRACIELA)');
+  ok(angles && angles.estado === 'lista' && /Septiembre y junio: 04:00–04:45/.test(angles.texto) && !/Revisa la hora/.test(angles.texto), `🚨 MH15 · documento — cada fila conserva su otra hora y queda lista, sin elegir fila a fila (${angles && JSON.stringify(angles.texto)})`);
+  ok(f.filter((x) => x.estado === 'lista').length === 7 && (f.find((x) => /GREC/.test(x.nombre)) || {}).estado === 'por_revisar', `MH15 · documento — 7 listas; la de optativas sigue por revisar (${JSON.stringify(f.map((x) => [x.nombre, x.estado]))})`);
+  ok(f.length === 8, 'MH15 · documento — ninguna clase duplicada');
+  ok(/Profesor\/a reconocido: GRACIELA/.test(angles ? angles.texto : '') && await page.evaluate(() => /Guardar como profesor\/a/.test(document.querySelector('[data-importar-profesores-pregunta]')?.innerText || '')), 'MH15 · documento — en un colegio, el paréntesis es el profesor/a');
+  const filo = f.find((x) => /FILOSOFIA/.test(x.nombre));
+  ok(filo && /Profesor\/a reconocido: JOSE T/.test(filo.texto) && !/Profesor\/a: JOSE T/.test(filo.texto), 'MH15 · documento — «JOSE T» se propone como profesor/a (sin guardarlo)');
+}
+ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="trabajo"]'), 'MH15 · documento — se cambia a «Trabajo»');
+{
+  const d = await doc_mh15();
+  const f = await filas_mh15();
+  ok(d && d.versiones === 'pregunta' && !/septiembre y junio/i.test(d.texto.split('¿Qué significa?')[1] || ''), 'MH15 · documento — en un trabajo no se ofrece «septiembre y junio» y la decisión se vuelve a preguntar');
+  ok(d && d.descansos.every((x) => x[1] === 'revisar'), 'MH15 · documento — …y no se aplican las reglas del colegio a los huecos');
+  ok(/Responsable reconocido: GRACIELA/.test((f.find((x) => x.nombre === 'ANGLÉS (GRACIELA)') || {}).texto || ''), 'MH15 · documento — …y la persona del paréntesis es «responsable»');
+}
+ok(await pulsarDoc_mh15('[data-importar-contexto-elegir="colegio"]') && await pulsarDoc_mh15('[data-importar-version="sep_jun"]'), 'MH15 · documento — de vuelta: colegio y septiembre y junio');
+ok(((await filas_mh15()).filter((x) => x.estado === 'lista').length === 7), 'MH15 · documento — otra vez 7 listas');
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 · documento — revisar el documento no ha escrito nada');
+{
+  /* D-I9 y D-I10 en la app: añadir al borrador crea las temporadas y el descanso; el editor deja ver cada temporada y
+     elegirla a mano; un Deshacer lo quita todo. Nada se escribe (es el borrador). */
+  const sep_mh15 = await page.evaluate(() => (document.querySelector('[data-importar-documento]')?.innerText || '').includes('Sin clase'));
+  ok(sep_mh15, 'MH15 · temporadas — en la revisión');
+  ok(await pulsar('Añadir 7 al borrador'), 'MH15 · temporadas — «Añadir 7 al borrador»');
+  await page.waitForSelector('[data-borrador-temporadas]', { timeout: 10000 }).catch(() => {});
+  const aviso = await ver();
+  ok(/Añadidas 7 actividades al borrador \(y grupo 1HCS, temporadas Octubre a mayo y Septiembre y junio, 1 descanso\)/.test(aviso), `🚨 MH15 · temporadas — el aviso dice lo que cambia del horario (${(aviso.match(/Añadidas[^.]*\./) || [''])[0]})`);
+  const temporadas = () => page.evaluate(() => {
+    const t = document.querySelector('[data-borrador-temporadas]');
+    const angles = [...document.querySelectorAll('[data-borrador-tarjeta]')].find((x) => /ANGLÉS/.test(x.innerText));
+    return {
+      usar: t?.getAttribute('data-borrador-temporadas') || null,
+      hoy: t?.querySelector('[data-borrador-temporada-hoy]')?.innerText || '',
+      ver: [...(t?.querySelectorAll('[data-borrador-temporada-ver]') || [])].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('data-borrador-temporada-ver')),
+      angles: angles ? angles.querySelector('[data-borrador-hora]')?.innerText : null,
+      tarjetas: document.querySelectorAll('[data-borrador-tarjeta]').length,
+    };
+  });
+  const clic = (sel) => page.evaluate((s2) => { const b = document.querySelector(s2); if (!b) return false; b.click(); return true; }, sel);
+  let t = await temporadas();
+  ok(t.usar === 'auto' && /Ahora se usa: (Octubre a mayo|Septiembre y junio) \(por la fecha\)/.test(t.hoy), `🚨 MH15 · temporadas — el editor tiene las dos temporadas, en automático, y dice cuál toca hoy (${t.hoy})`);
+  const tarjetasPrincipal = (await clic('[data-borrador-temporada-ver="principal"]')) && (await temporadas());
+  ok(tarjetasPrincipal && tarjetasPrincipal.angles === '04:00–04:55', `MH15 · temporadas — viendo octubre a mayo, ANGLÉS 04:00–04:55 (${tarjetasPrincipal && tarjetasPrincipal.angles})`);
+  const tarjetasSep = (await clic('[data-borrador-temporada-ver="sep_jun"]')) && (await temporadas());
+  ok(tarjetasSep && tarjetasSep.angles === '04:00–04:45' && JSON.stringify(tarjetasSep.ver) === '["sep_jun"]', `🚨 MH15 · temporadas — viendo septiembre y junio, la MISMA clase a 04:00–04:45 (${tarjetasSep && tarjetasSep.angles})`);
+  ok(tarjetasSep && tarjetasPrincipal && tarjetasSep.tarjetas === tarjetasPrincipal.tarjetas, 'MH15 · temporadas — las mismas actividades en las dos temporadas: nada duplicado');
+  ok(await clic('[data-borrador-temporada-usar="sep_jun"]'), 'MH15 · temporadas — «Septiembre y junio» a mano');
+  t = await temporadas();
+  ok(t.usar === 'sep_jun' && /Ahora se usa: Septiembre y junio \(elegida a mano\)/.test(t.hoy), `🚨 MH15 · temporadas — elegida a mano, y se dice (${t.hoy})`);
+  ok(await clic('[data-borrador-temporada-usar=""]'), 'MH15 · temporadas — «Automática, según la fecha»');
+  ok((await temporadas()).usar === 'auto', 'MH15 · temporadas — de vuelta en automático');
+  ok(await clic('[data-borrador-franjas-abrir]'), 'MH15 · temporadas — «Franjas horarias»');
+  const descansoFranja = await page.evaluate(() => [...document.querySelectorAll('[data-borrador-franja-etiqueta="descanso"]')].map((x) => x.closest('[data-borrador-franja-fila]').innerText.replace(/\s+/g, ' ')));
+  ok(descansoFranja.length === 0, `MH15 · temporadas — viendo septiembre y junio, el descanso de octubre a mayo no está (${JSON.stringify(descansoFranja)})`);
+  await clic('[data-borrador-franjas-cerrar]');
+  await clic('[data-borrador-temporada-ver="principal"]');
+  await clic('[data-borrador-franjas-abrir]');
+  const descansoP = await page.evaluate(() => [...document.querySelectorAll('[data-borrador-franja-etiqueta="descanso"]')].map((x) => x.closest('[data-borrador-franja-fila]').innerText.replace(/\s+/g, ' ')));
+  ok(descansoP.length === 1 && /05:50–06:10 Descanso Solo Octubre a mayo · lun, mar 20 min/.test(descansoP[0])
+    && (await page.evaluate(() => document.querySelector('[data-borrador-franja-alcance]')?.getAttribute('data-borrador-franja-alcance'))) === '1,2', `🚨 MH15 · temporadas — viendo octubre a mayo, la franja «Descanso» 05:50–06:10, que dice de qué temporada y de qué días es (lunes y martes) (${JSON.stringify(descansoP)})`);
+  await clic('[data-borrador-franjas-cerrar]');
+  /* Elegir a mano y volver a automática son dos pasos del borrador: se deshacen antes, uno a uno. */
+  ok(await clic('[data-borrador-deshacer]') && await clic('[data-borrador-deshacer]'), 'MH15 · temporadas — «Deshacer» dos veces (las dos elecciones de temporada)');
+  ok((await temporadas()).usar === 'auto', 'MH15 · temporadas — …y vuelve a como quedó al importar');
+  ok(await clic('[data-borrador-deshacer]'), 'MH15 · temporadas — «Deshacer» una vez más');
+  const despues = await page.evaluate(() => ({ temporadas: !!document.querySelector('[data-borrador-temporadas]'), cuenta: document.querySelector('[data-borrador-cuenta]')?.innerText || '' }));
+  ok(!despues.temporadas && /Sin cambios/.test(despues.cuenta), `🚨 MH15 · temporadas — UN Deshacer quita la importación entera: clases, temporadas y descanso (${JSON.stringify(despues)})`);
+  ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']) && !(almacen.horarioTop.horarios || []).some((h) => h && h.temporadas), '🚨 MH15 · temporadas — nada se ha escrito (todo era el borrador)');
+  ok(await pulsar('Importar (1 sin añadir)'), 'MH15 · temporadas — se vuelve a «Importar» (queda la fila de optativas)');
+}
+/* Una foto con la letra MUY grande (como una foto de cerca hecha con el móvil): leída de una vez salía basura; con la
+   segunda lectura a la escala buena (`ladoParaReleer`), sale la tabla. */
+const grande_mh15 = await (async () => {
+  const pg = await browser.newPage();
+  await pg.setViewportSize({ width: 1400, height: 700 });
+  await pg.setContent(`<style>body{font-family:Arial;margin:20px;background:#fff}td,th{border:4px solid #333;padding:24px 30px;font-size:64px}table{border-collapse:collapse}</style>
+    <table><tr><th>Hora</th><th>Lunes</th><th>Martes</th></tr><tr><td>18:00-19:00</td><td>Violín</td><td>Canto</td></tr></table>`);
+  const b = await pg.locator('table').screenshot();
+  await pg.close();
+  return b;
+})();
+ok(await pulsar('Empezar con otra foto o texto'), 'MH15 — «Empezar con otra foto o texto»');
+page.on('request', oirFuera_mh15);
+await page.setInputFiles('[data-importar] input[type="file"]', { name: 'horario-grande.png', mimeType: 'image/png', buffer: grande_mh15 });
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-importar="revision"]')), 90000), 'MH15 — la foto con letra grande se ha leído');
+page.off('request', oirFuera_mh15);
+{
+  const f = await filas_mh15();
+  ok(JSON.stringify(f.map((x) => [x.nombre, x.grupo])) === JSON.stringify([['Violín', 'listas'], ['Canto', 'listas']]), `🚨 MH15 — …y salen sus dos actividades (${JSON.stringify(f.map((x) => [x.nombre, x.grupo]))})`);
+}
+ok(fuera_mh15.length === 0, '🚨 MH15 — …también sin ninguna petición fuera de la app');
+ok(await pulsar('Volver al borrador'), 'MH15 — se vuelve al borrador sin añadir nada');
+ok(/Importar \(2 sin añadir\)/.test(await ver()) && /Sin cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 'MH15 — …el borrador sin cambios y la importación conservada');
+ok(await pulsar('Volver a Mis horarios'), 'MH15 — se sale');
+ok(JSON.stringify(bloquesDe_mh4('mh15-c').map((x) => x.id)) === JSON.stringify(['p15']), '🚨 MH15 — leer la foto no ha escrito nada');
+
+const nuevos_mh15 = errores.slice(erroresAntes_mh15).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh15.length === 0, `MH15 — ni un error en la consola${nuevos_mh15.length ? `: ${nuevos_mh15.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh15);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh15)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios · temporadas y descansos en el editor de siempre (Josué, 2026-12-07, `docs/22` §13) ──────────────────
+   Antes de la Preview: la hoja de una clase abierta desde la agenda dice de qué temporada son las horas que enseña y,
+   con «Todos los días iguales», cambia SOLO esas (antes las escribía en silencio como horas de octubre a mayo). La
+   cuadrícula dice que enseña la temporada principal y pinta cada descanso solo en sus días. Sufijo `_mh16`. Deja
+   `almacen` como estaba. */
+console.log('\n── Horarios · temporadas y descansos en el editor de siempre ──');
+const deAntes_mh16 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh16 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh16', 'Colegio MH16', {
+    tipo: 'escolar', temporadaManual: 'sep_jun',
+    temporadas: [{ id: 'principal', nombre: 'Octubre a mayo', meses: [10, 11, 12, 1, 2, 3, 4, 5], principal: true }, { id: 'sep_jun', nombre: 'Septiembre y junio', meses: [9, 6], principal: false }],
+    filas: [
+      { id: 'mh16-f1', inicio: '08:00', fin: '09:00', posicion: 0 },
+      { id: 'mh16-d', tipo: 'separador', etiqueta: 'Descanso', inicio: '09:00', fin: '09:20', posicion: 1, enTemporadas: ['principal'], enDias: [1, 2] },
+      { id: 'mh16-f2', inicio: '09:20', fin: '10:20', posicion: 2 },
+      { id: 'mh16-ds', tipo: 'separador', etiqueta: 'Descanso', inicio: '08:45', fin: '09:15', posicion: 3, enTemporadas: ['sep_jun'] },
+    ],
+  })],
+  actividades: [],
+  bloques: D7_mh4.map((d) => ({ id: `mh16-l-${d}`, horarioId: 'mh16', columnaId: `mh16-c${d}`, inicio: '08:00', fin: '09:00', titulo: 'Lengua MH16', horasTemporada: { sep_jun: { inicio: '08:00', fin: '08:45' } } })),
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH16 — se abre Horario');
+await esperarTexto(/Lengua MH16|Colegio MH16/);
+ok(await pulsar('Semana'), 'MH16 — la vista Semana');
+ok(await esperarQue_abis(() => tocarSel_mh7('button[data-horario-semana-actividad="Lengua MH16"]'), 8000), 'MH16 — tocar Lengua (con la temporada «Septiembre y junio» elegida a mano)');
+ok(await esperarQue_abis(async () => /Cambiar hora/.test(await ver()), 5000), 'MH16 — …abre su detalle');
+{
+  const h = await page.evaluate(() => ({ t: document.querySelector('[data-bloque-temporada]')?.getAttribute('data-bloque-temporada') || '', texto: document.querySelector('[data-bloque-temporada]')?.closest('div')?.innerText || '' }));
+  ok(h.t === 'sep_jun' && /08:00 – 08:45/.test(h.texto) && /Horas de Septiembre y junio/.test(h.texto), `🚨 MH16 — el detalle dice de qué temporada son las horas que enseña (${JSON.stringify(h)})`);
+}
+ok(await pulsar('Cambiar hora'), 'MH16 — «Cambiar hora»');
+ok(/Cambias las horas de Septiembre y junio\. Las de las demás temporadas no cambian\./.test(await ver()), 'MH16 — …y avisa de qué temporada cambia');
+await page.fill('[data-bloque-campo="fin"]', '08:50');
+ok(await pulsar('Todos los días iguales'), 'MH16 — «Todos los días iguales» con 08:00–08:50');
+ok(await esperarQue_abis(async () => bloquesDe_mh4('mh16').some((b) => b.horasTemporada && b.horasTemporada.sep_jun && b.horasTemporada.sep_jun.fin === '08:50'), 8000), 'MH16 — …se guarda');
+{
+  const bs = bloquesDe_mh4('mh16');
+  const cambiado = bs.filter((b) => b.horasTemporada.sep_jun.fin === '08:50');
+  ok(cambiado.length === 1 && cambiado[0].inicio === '08:00' && cambiado[0].fin === '09:00', `🚨 MH16 — cambia SOLO la hora de septiembre y junio; la de octubre a mayo sigue 08:00–09:00 (${JSON.stringify(cambiado.map((b) => [b.inicio, b.fin, b.horasTemporada]))})`);
+  ok(bs.filter((b) => b.horasTemporada.sep_jun.fin === '08:45' && b.fin === '09:00').length === 6, 'MH16 — …y las otras seis clases, intactas');
+  const h = (almacen.horarioTop.horarios || []).find((x) => x.id === 'mh16');
+  ok(h && h.temporadaManual === 'sep_jun' && h.temporadas.length === 2 && h.filas.find((f) => f.id === 'mh16-d').enDias.join(',') === '1,2', 'MH16 — al guardar, las temporadas y los días del descanso siguen ahí');
+}
+ok(await pulsar('Cerrar'), 'MH16 — se cierra el detalle');
+ok(await pulsar('Editar horario'), 'MH16 — «Editar horario»');
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-rejilla-temporada]')), 6000), 'MH16 — …sale la cuadrícula');
+{
+  const g = await page.evaluate(() => ({
+    t: document.querySelector('[data-rejilla-temporada]')?.getAttribute('data-rejilla-temporada') || '',
+    texto: document.querySelector('[data-rejilla-temporada]')?.innerText || '',
+    descansos: [...document.querySelectorAll('[data-rejilla-descanso]')].map((x) => x.getAttribute('data-rejilla-descanso')),
+  }));
+  ok(g.t === 'principal' && /Horas de Octubre a mayo/.test(g.texto), `🚨 MH16 — la cuadrícula dice que enseña y cambia las horas de Octubre a mayo (${g.texto})`);
+  ok(JSON.stringify(g.descansos) === '["1","2"]', `🚨 MH16 — el descanso solo se pinta lunes y martes, y el de septiembre y junio no sale aquí (${JSON.stringify(g.descansos)})`);
+}
+ok(await pulsar('Terminar de editar'), 'MH16 — «Terminar de editar»');
+const nuevos_mh16 = errores.slice(erroresAntes_mh16).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh16.length === 0, `MH16 — ni un error en la consola${nuevos_mh16.length ? `: ${nuevos_mh16.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh16);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh16)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios · la cuadrícula semanal del horario importado (Josué, 2026-12-08, `docs/22` §14, C-98) ───────────────
+   En un iPhone (390 px): la Semana enseña la cuadrícula (días arriba, horas en punto a la izquierda, cada actividad en
+   su día y con su duración, nombre ENTERO y «(profesor)» solo si lo tiene, sin horas dentro, sin «…», el descanso solo
+   donde existe); al importar se elige «Oscuro», el borrador lo enseña y Deshacer lo quita; guardado por el camino
+   protegido, el horario conserva su tema y nada se duplica; el tema de la app no cambia; exportar abre la semana.
+   Sufijo `_mh17`. Deja `almacen` como estaba. */
+console.log('\n── Horarios · cuadrícula semanal y tema del horario ──');
+const deAntes_mh17 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh17 = errores.length;
+const LARGO_mh17 = 'MATEMÁTICAS APLICADAS A LAS CIENCIAS SOCIALES';
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh17', 'Colegio MH17', {
+    tipo: 'otro',
+    filas: [
+      { id: 'mh17-f1', inicio: '08:00', fin: '09:00', posicion: 0 },
+      { id: 'mh17-d', tipo: 'separador', etiqueta: 'Descanso', inicio: '09:00', fin: '09:20', posicion: 1, enDias: [1, 2] },
+      { id: 'mh17-f2', inicio: '09:20', fin: '10:50', posicion: 2 },
+    ],
+  })],
+  actividades: [
+    { id: 'mh17-a1', nombre: LARGO_mh17, persona: 'Paula' },
+    { id: 'mh17-a2', nombre: 'Inglés MH17' },
+  ],
+  bloques: [
+    { id: 'mh17-b1', horarioId: 'mh17', columnaId: 'mh17-c1', actividadId: 'mh17-a1', inicio: '08:00', fin: '09:00' },
+    { id: 'mh17-b2', horarioId: 'mh17', columnaId: 'mh17-c1', actividadId: 'mh17-a2', inicio: '09:20', fin: '10:50' },
+    { id: 'mh17-b3', horarioId: 'mh17', columnaId: 'mh17-c2', actividadId: 'mh17-a1', inicio: '08:00', fin: '09:00' },
+    { id: 'mh17-b4', horarioId: 'mh17', columnaId: 'mh17-c2', actividadId: 'mh17-a2', inicio: '09:20', fin: '09:50' },
+    { id: 'mh17-b5', horarioId: 'mh17', columnaId: 'mh17-c3', actividadId: 'mh17-a2', inicio: '11:00', fin: '12:00' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const cuad_mh17 = (raiz) => page.evaluate((r) => {
+  const g = document.querySelector(`${r} [data-cuadricula-horario]`);
+  if (!g) return null;
+  const gr = g.getBoundingClientRect();
+  const piezas = [...g.querySelectorAll('[data-cuadricula-pieza]')].map((e) => {
+    const b = e.getBoundingClientRect();
+    const sale = [...e.children].some((c) => { const q = c.getBoundingClientRect(); return q.left < b.left - 0.5 || q.right > b.right + 0.5 || q.top < b.top - 0.5 || q.bottom > b.bottom + 0.5; });
+    return { t: e.getAttribute('data-cuadricula-pieza'), dia: e.getAttribute('data-cuadricula-pieza-dia'), texto: e.innerText.replace(/\s*-\n/g, '').replace(/\s+/g, ' ').trim(), top: b.top, alto: b.height, sale,
+      profesores: e.querySelectorAll('[data-cuadricula-profesor]').length, filas: e.getAttribute('data-cuadricula-filas'), bajo: b.bottom };
+  });
+  /* C-99 — las horas del eje son los límites reales, y cada uno tiene su línea (`data-cuadricula-limite`). */
+  const limites = Object.fromEntries([...g.querySelectorAll('[data-cuadricula-limite]')].map((l) => [l.getAttribute('data-cuadricula-limite'), l.getBoundingClientRect().top]));
+  return {
+    tema: g.getAttribute('data-cuadricula-horario'), piezas, horas: [...g.querySelectorAll('[data-cuadricula-hora]')].map((h) => h.getAttribute('data-cuadricula-hora')),
+    limites, linea08: limites['08:00'] ?? null,
+    descansos: [...g.querySelectorAll('[data-cuadricula-descanso]')].map((d) => d.getAttribute('data-cuadricula-descanso')),
+    dias: [...g.querySelectorAll('[data-cuadricula-dia]')].map((d) => d.getAttribute('data-cuadricula-dia')),
+    dentro: gr.right <= window.innerWidth + 0.5 && gr.left >= -0.5, scroll: document.documentElement.scrollWidth > window.innerWidth,
+    puntos: g.innerText.includes('…'),
+  };
+}, raiz);
+const fondoApp_mh17 = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+const fondo0_mh17 = await fondoApp_mh17();
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH17 — se abre Horario');
+await esperarTexto(/Inglés MH17|Colegio MH17/);
+ok(await pulsar('Semana'), 'MH17 — la vista Semana');
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-horario-semana-cuadricula] [data-cuadricula-horario]')), 8000), 'MH17 — sale la cuadrícula de la semana');
+{
+  const g = await cuad_mh17('[data-horario-semana-cuadricula]');
+  ok(g && g.tema === 'claro', `MH17 — tema claro por defecto (${g && g.tema})`);
+  ok((await page.evaluate(() => document.querySelector('[data-horario-semana-titulo]')?.innerText || '')) === 'Horario: Colegio MH17', '🚨 MH17 — la cabecera: «Horario: Colegio MH17» (su nombre, sin el rango de la semana)');
+  ok(g && JSON.stringify(g.dias) === '["1","2","3","4","5","6","7"]', 'MH17 — los días, de lunes a domingo');
+  /* C-99 da la vuelta a «las horas en punto»: a la izquierda, los límites reales de la semana. */
+  ok(g && g.horas.join(' ') === '08:00 09:00 09:20 09:50 10:50 11:00 12:00', `🚨 MH17 — a la izquierda, las horas reales donde empieza o acaba algo (${g && g.horas.join(' ')})`);
+  ok(g && Object.keys(g.limites).join(' ') === g.horas.join(' '), 'MH17 — …cada una con su línea');
+  ok(g && g.piezas.length === 5, `🚨 MH17 — una celda por actividad, ni una más ni una menos (${g && g.piezas.length})`);
+  const largas = g ? g.piezas.filter((x) => x.t === LARGO_mh17) : [];
+  ok(largas.length === 2 && largas.every((x) => x.texto.startsWith(LARGO_mh17)), `🚨 MH17 — el nombre largo, entero (${largas.map((x) => x.texto).join(' | ')})`);
+  ok(largas.every((x) => /\(Paula\)$/.test(x.texto) && x.profesores >= 1), 'MH17 — …y debajo «(Paula)», su profesora');
+  ok(g && g.piezas.filter((x) => x.t === 'Inglés MH17').every((x) => x.profesores === 0 && !/\(/.test(x.texto)), 'MH17 — sin profesor, no se inventa ninguno');
+  ok(g && g.piezas.every((x) => !/\d{1,2}:\d{2}/.test(x.texto)), 'MH17 — ninguna celda lleva sus horas: lo dice su sitio');
+  ok(g && !g.puntos && g.piezas.every((x) => !x.sale), `🚨 MH17 — nada cortado ni con «…», todo el texto dentro de su celda (${g && JSON.stringify(g.piezas.filter((x) => x.sale).map((x) => x.t))})`);
+  ok(g && g.dentro && !g.scroll, 'MH17 — cabe en el iPhone, sin desplazamiento lateral');
+  ok(g && JSON.stringify(g.descansos) === '["1","2"]', `🚨 MH17 — el descanso, solo lunes y martes (${g && JSON.stringify(g.descansos)})`);
+  const lun8 = g && g.piezas.find((x) => x.t === LARGO_mh17 && x.dia === '1');
+  ok(lun8 && g.linea08 !== null && Math.abs(lun8.top - g.linea08) <= 2, `MH17 — la clase de las 08:00 empieza en la línea de las 08:00 (${lun8 && lun8.top} / ${g && g.linea08})`);
+  const larga = g && g.piezas.find((x) => x.t === 'Inglés MH17' && x.dia === '1');
+  const corta = g && g.piezas.find((x) => x.t === 'Inglés MH17' && x.dia === '2');
+  ok(larga && corta && Math.abs((larga.alto + 2) / (corta.alto + 2) - 3) < 0.15, `🚨 MH17 — la duración se respeta: 90 min miden el triple que 30 (${larga && larga.alto} / ${corta && corta.alto})`);
+  /* C-99 — la celda fusionada: el inglés del lunes (09:20–10:50) cruza el límite de las 09:50 que pone el martes. */
+  ok(larga && larga.filas === '2' && g.piezas.filter((x) => x.dia === '1' && x.t === 'Inglés MH17').length === 1, `🚨 MH17 — una actividad que cruza un límite de otro día es UNA celda que ocupa sus dos intervalos (${larga && larga.filas})`);
+  ok(larga && (larga.texto.match(/Inglés MH17/g) || []).length === 1, 'MH17 — …con su nombre una sola vez');
+  ok(larga && corta && Math.abs(larga.top - corta.top) <= 1 && Math.abs(corta.bajo - g.limites['09:50']) <= 2 && Math.abs(larga.bajo - g.limites['10:50']) <= 2,
+    `🚨 MH17 — los días, alineados: las dos empiezan a la misma altura y cada una acaba en la línea de su hora (${larga && larga.top}/${corta && corta.top})`);
+}
+await page.locator('[data-horario-semana-cuadricula]').screenshot({ path: `${process.env.HV_CAPTURAS || '/tmp'}/mh17-semana-claro.png` }).catch(() => {});
+
+/* Importar eligiendo «Oscuro»: lo enseña el borrador, Deshacer lo quita y guardar lo conserva. */
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')), 'MH17 — Mis horarios');
+await esperarTexto(/ACTIVOS \(1\)/i);
+ok(await pulsar('Importar un horario'), 'MH17 — «Importar un horario»');
+await page.click('[data-mis-horarios-destino-opcion="mh17"]');
+await esperarTexto(/Importar un horario/);
+ok(await pulsar('Pegar una tabla o un texto'), 'MH17 — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', ['Hora\tLunes\tMartes', '15:00-16:00\tTaller MH17\t'].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH17 — «Leer el texto»');
+await esperarTexto(/Listas para añadir/);
+ok(await page.evaluate(() => document.querySelector('[data-importar-tema]')?.getAttribute('data-importar-tema') === 'claro'), 'MH17 — la revisión pregunta cómo se verá (claro, por defecto)');
+await page.click('[data-importar-tema] [data-cuadricula-tema="oscuro"]');
+ok(await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-importar-tema]')?.getAttribute('data-importar-tema') === 'oscuro'), 3000), 'MH17 — se elige «Oscuro»');
+await page.click('[data-importar-anadir] button');
+const ed_mh17 = await esperarTexto(/Borrador · Colegio MH17/);
+ok(await page.evaluate(() => (document.querySelector('[data-borrador-cuadricula]')?.innerText || '').startsWith('Horario: Colegio MH17')), 'MH17 — el borrador titula su cuadrícula «Horario: Colegio MH17»');
+ok(/Añadida 1 actividad al borrador \(y tema oscuro\)/.test(ed_mh17), `MH17 — el aviso lo dice (${(ed_mh17.match(/Añadida[^.]*\./) || [''])[0]})`);
+ok(await esperarQue_abis(async () => (await cuad_mh17('[data-borrador-cuadricula]'))?.tema === 'oscuro', 4000), '🚨 MH17 — el borrador enseña su cuadrícula en oscuro');
+{
+  const g = await cuad_mh17('[data-borrador-cuadricula]');
+  ok(g && g.piezas.length === 6 && g.piezas.some((x) => x.t === 'Taller MH17'), `MH17 — …con lo importado (${g && g.piezas.length})`);
+  ok(g && JSON.stringify(g.descansos) === '["1","2"]' && g.piezas.every((x) => !x.sale) && !g.puntos, 'MH17 — …con el descanso en sus días y nada cortado');
+}
+ok((await fondoApp_mh17()) === fondo0_mh17, 'MH17 — el tema de la aplicación no cambia');
+ok(await pulsar('Deshacer en el borrador'), 'MH17 — «Deshacer»');
+ok(await esperarQue_abis(async () => (await cuad_mh17('[data-borrador-cuadricula]'))?.tema === 'claro' && /Sin cambios/.test(await page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText || '')), 4000),
+  '🚨 MH17 — un Deshacer quita la importación y el tema a la vez');
+ok(await pulsar('Rehacer en el borrador'), 'MH17 — «Rehacer»');
+await page.waitForTimeout(300);
+ok(await pulsar('Revisar y guardar'), 'MH17 — «Revisar y guardar»');
+ok(/El horario se verá en tema oscuro/.test(await esperarTexto(/Guardar en mi horario/)), 'MH17 — la revisión dice el cambio de tema');
+ok(await pulsar('Guardar en mi horario'), 'MH17 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => ((almacen.horarioTop.horarios || []).find((h) => h.id === 'mh17') || {}).presentacion?.tema === 'oscuro', 10000), '🚨 MH17 — LLEGA A LA CUENTA: el horario guarda su tema');
+{
+  const h = (almacen.horarioTop.horarios || []).find((x) => x.id === 'mh17');
+  const bs = bloquesDe_mh4('mh17');
+  ok(bs.length === 6 && new Set(bs.map((b) => b.id)).size === 6, `🚨 MH17 — nada duplicado por el tema (${bs.length} actividades)`);
+  ok((almacen.horarioTop.horarios || []).length === 1, 'MH17 — …ni un segundo horario');
+  ok(h && h.filas.find((f) => f.id === 'mh17-d')?.enDias.join(',') === '1,2' && (almacen.horarioTop.actividades || []).find((a) => a.id === 'mh17-a1')?.persona === 'Paula',
+    'MH17 — los días del descanso y el profesor, intactos');
+}
+await esperarTexto(/Guardado en tu agenda/);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'MH17 — de vuelta a Horario');
+ok(await pulsar('Semana'), 'MH17 — la Semana');
+ok(await esperarQue_abis(async () => (await cuad_mh17('[data-horario-semana-cuadricula]'))?.tema === 'oscuro', 8000), '🚨 MH17 — la Semana enseña el horario en su tema oscuro');
+ok((await fondoApp_mh17()) === fondo0_mh17, 'MH17 — …y la aplicación sigue en su tema');
+await page.locator('[data-horario-semana-cuadricula]').screenshot({ path: `${process.env.HV_CAPTURAS || '/tmp'}/mh17-semana-oscuro.png` }).catch(() => {});
+{
+  const guardado = JSON.stringify(almacen.horarioTop);
+  await page.click('[data-horario-exportar="semana"]');
+  ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('canvas[data-exportar-vista="semana"]')), 5000), 'MH17 — «Exportar» la semana: la vista previa de la cuadrícula');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(JSON.stringify(almacen.horarioTop) === guardado, 'MH17 — exportar no escribe nada');
+}
+const nuevos_mh17 = errores.slice(erroresAntes_mh17).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh17.length === 0, `MH17 — ni un error en la consola${nuevos_mh17.length ? `: ${nuevos_mh17.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh17);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh17)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios · C-100: el ⋯ de Mis horarios por grupos y las optativas una vez en la exportación (2026-12-10) ─────
+   En un iPhone (390 px) y a 320 px: «Editar» fuera del ⋯ (en un desactivado, junto a «Activar»); el ⋯ en cuatro grupos,
+   en su orden, con una línea fina entre ellos y «Eliminar» aparte, en el color de lo destructivo; cada acción sigue
+   haciendo lo suyo (y «Eliminar» pide su confirmación). En la Semana, «Exportar» pinta cada optativa sin elegir una vez
+   (las opciones, en «Optativas») y sus cuatro clases en su sitio. Sufijo `_mh18`. Deja `almacen` como estaba. */
+console.log('\n── Horarios · C-100: el ⋯ por grupos y las optativas en la exportación ──');
+const deAntes_mh18 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh18 = errores.length;
+const GREC_mh18 = 'GREC (KARINA) / ECONOMIA (LOLES)';
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh18-i', 'Instituto MH18'), hor_mh4('mh18-t', 'Taller MH18', { activo: false })],
+  actividades: [{ id: 'mh18-gre', nombre: GREC_mh18 }, { id: 'mh18-ing', nombre: 'Inglés MH18', persona: 'Graciela' }],
+  bloques: [
+    ...[1, 2, 3, 4].map((d) => ({ id: `mh18-g${d}`, horarioId: 'mh18-i', columnaId: `mh18-i-c${d}`, actividadId: 'mh18-gre', inicio: d === 2 ? '09:00' : '08:00', fin: d === 2 ? '10:30' : '09:00' })),
+    { id: 'mh18-e1', horarioId: 'mh18-i', columnaId: 'mh18-i-c5', actividadId: 'mh18-ing', inicio: '08:00', fin: '09:00' },
+    { id: 'mh18-t1', horarioId: 'mh18-t', columnaId: 'mh18-t-c6', inicio: '17:00', fin: '18:00', titulo: 'Cerámica MH18' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+};
+const h_mh18 = (id) => horarioGuardado_mh3(id);
+const menu_mh18 = (nombre) => page.evaluate((n) => {
+  const t = [...document.querySelectorAll('[data-mis-horarios-tarjeta]')].find((x) => x.innerText.includes(n));
+  if (!t) return null;
+  const fuera = [...t.querySelectorAll('button')].filter((b) => !b.closest('[data-mis-horarios-menu]') && !b.closest('[inert]')).map((b) => b.getAttribute('aria-label') || b.innerText.trim());
+  const m = t.querySelector('[data-mis-horarios-menu]');
+  if (!m) return { fuera, grupos: null };
+  const grupos = [...m.querySelectorAll('[data-mis-horarios-menu-grupo]')].map((g) => ({
+    acciones: [...g.querySelectorAll('button')].map((b) => b.innerText.trim()),
+    raya: getComputedStyle(g).borderTopWidth, destructiva: [...g.querySelectorAll('button')].map((b) => b.getAttribute('data-destructiva') === 'si'),
+    colores: [...g.querySelectorAll('button')].map((b) => getComputedStyle(b).color),
+  }));
+  const rects = [...m.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+  const solapan = rects.some((a, i) => rects.some((b, j) => j > i && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
+  const r = m.getBoundingClientRect();
+  const recortado = [...m.querySelectorAll('button')].some((b) => b.scrollWidth > b.clientWidth + 1);
+  return { fuera, grupos, solapan, izq: r.left, der: r.right, altos: rects.map((x) => Math.round(x.height)), recortado, scrollPropio: m.scrollHeight > m.clientHeight + 1 };
+}, nombre);
+/* Abre el ⋯ de una tarjeta solo si está cerrado (pulsarlo otra vez lo cierra). */
+const abrirMenu_mh18 = async (nombre) => {
+  const abierto = await page.evaluate((n) => document.querySelector(`button[aria-label="Más acciones de «${n}»"]`)?.getAttribute('aria-expanded') === 'true', nombre);
+  if (!abierto && !(await pulsar(`Más acciones de «${nombre}»`))) return false;
+  await page.waitForTimeout(350);
+  return true;
+};
+const abrirMis_mh18 = async () => {
+  await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  return (await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(1\)/i));
+};
+const GRUPOS_ACTIVO_mh18 = [['Cambiar nombre y fechas', 'Duplicar'], ['Guardar una versión', 'Versiones anteriores'], ['Desactivar', 'Archivar'], ['Eliminar']];
+
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await abrirMis_mh18(), 'MH18 — Mis horarios');
+await abrirTodo_mh4();
+{
+  const cerrado = await menu_mh18('Instituto MH18');
+  eqReal(cerrado && cerrado.fuera, ['Editar «Instituto MH18»', 'Más acciones de «Instituto MH18»'], '🚨 MH18 — activo: «Editar» es la acción principal, fuera del ⋯');
+  ok(await pulsar('Más acciones de «Instituto MH18»'), 'MH18 — se abre su ⋯');
+  await page.waitForTimeout(450);
+  const m = await menu_mh18('Instituto MH18');
+  eqReal(m && m.grupos && m.grupos.map((g) => g.acciones), GRUPOS_ACTIVO_mh18, '🚨 MH18 — el ⋯ en cuatro grupos y en su orden: nombre y fechas, duplicar · versiones · desactivar, archivar · eliminar');
+  ok(m && m.grupos && m.grupos[0].raya === '0px' && m.grupos.slice(1).every((g) => g.raya === '1px'), `MH18 — una línea fina entre grupos (y ninguna encima del primero) (${m && m.grupos && m.grupos.map((g) => g.raya)})`);
+  const el = m && m.grupos && m.grupos[3];
+  ok(el && el.destructiva[0] && m.grupos.slice(0, 3).every((g) => g.destructiva.every((x) => !x)), 'MH18 — «Eliminar», aparte y marcado como destructivo (solo él)');
+  ok(el && m.grupos.slice(0, 3).every((g) => g.colores.every((c) => c !== el.colores[0])), `MH18 — …en otro color que el resto (${el && el.colores[0]})`);
+  ok(m && !m.grupos.flat().some((g) => g.acciones.includes('Editar')), 'MH18 — «Editar» no está dentro del ⋯');
+  await page.locator('[data-mis-horarios-tarjeta="mh18-i"]').screenshot({ path: `${process.env.HV_CAPTURAS || '/tmp'}/mh18-menu.png` }).catch(() => {});
+  ok(m && !m.solapan && !m.recortado && !m.scrollPropio && m.altos.every((a) => a >= 44), `MH18 — en el iPhone: nada se pisa ni se corta, sin desplazamiento propio y cada línea de 44 px o más (${m && m.altos})`);
+}
+{
+  const t = await menu_mh18('Taller MH18');
+  eqReal(t && t.fuera, ['Activar «Taller MH18»', 'Editar «Taller MH18»', 'Más acciones de «Taller MH18»'], '🚨 MH18 — desactivado: «Activar» (reactivar), y «Editar» fuera del ⋯, a su lado');
+  ok(await pulsar('Más acciones de «Taller MH18»'), 'MH18 — el ⋯ del desactivado');
+  await page.waitForTimeout(450);
+  const m = await menu_mh18('Taller MH18');
+  eqReal(m && m.grupos && m.grupos.map((g) => g.acciones), [['Cambiar nombre y fechas', 'Duplicar'], ['Guardar una versión', 'Versiones anteriores'], ['Archivar'], ['Eliminar']],
+    'MH18 — desactivado: los mismos grupos, sin «Desactivar» (ya lo está) ni «Editar»');
+}
+/* 320 px: el ⋯ abierto cabe entero. */
+await page.setViewportSize({ width: 320, height: 640 });
+await page.waitForTimeout(400);
+{
+  const d = await desborda_mh3();
+  const m = await menu_mh18('Instituto MH18');
+  ok(d.pagina <= d.ventana && d.fuera === 0 && m && m.grupos && m.izq >= 0 && m.der <= 321 && !m.solapan && !m.recortado && !m.scrollPropio,
+    `⚠️ MH18 — a 320 px, con los dos ⋯ abiertos, nada se sale, se pisa ni se corta (${JSON.stringify({ ...d, izq: m && m.izq, der: m && m.der })})`);
+  await page.evaluate(() => document.querySelector('[data-mis-horarios-tarjeta="mh18-i"] [data-accion="eliminar"]')?.scrollIntoView({ block: 'center' }));
+  const vis = await page.evaluate(() => { const b = document.querySelector('[data-mis-horarios-tarjeta="mh18-i"] [data-accion="eliminar"]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === b; });
+  ok(vis, 'MH18 — a 320 px, «Eliminar» se puede tocar (nada lo tapa)');
+}
+await page.setViewportSize({ width: 390, height: 844 });
+
+/* Cada acción hace lo de siempre. */
+ok(await pulsar('Eliminar «Instituto MH18»'), 'MH18 — «Eliminar»');
+{
+  const t = await esperarTexto(/¿Eliminar «Instituto MH18»\?/);
+  ok(/permanente/.test(t), '🚨 MH18 — …pide su confirmación (permanente)');
+  const antes = JSON.stringify(almacen.horarioTop);
+  ok(await pulsar('Cancelar') && JSON.stringify(almacen.horarioTop) === antes && !!h_mh18('mh18-i'), 'MH18 — «Cancelar» no borra nada');
+}
+ok(await abrirMenu_mh18('Instituto MH18') && await pulsar('Cambiar nombre y fechas «Instituto MH18»'), 'MH18 — «Cambiar nombre y fechas»');
+ok(await esperarQue_abis(() => hay_mh8('[data-mis-horarios-tarjeta="mh18-i"] input'), 5000), 'MH18 — …abre su formulario');
+ok(await pulsar('Cancelar'), 'MH18 — …y se cancela');
+ok(await abrirMenu_mh18('Instituto MH18') && await pulsar('Duplicar «Instituto MH18»'), 'MH18 — «Duplicar»');
+ok(await esperarQue_abis(() => (almacen.horarioTop?.horarios || []).some((x) => x && x.nombre === 'Instituto MH18 (copia)' && x.activo === false), 10000), 'MH18 — …la copia llega a la cuenta, desactivada');
+ok(await abrirMenu_mh18('Instituto MH18') && await pulsar('Desactivar «Instituto MH18»'), 'MH18 — «Desactivar»');
+ok(await esperarQue_abis(() => h_mh18('mh18-i')?.activo === false, 10000), 'MH18 — …se desactiva en la cuenta');
+ok(await pulsar('Activar «Instituto MH18»'), 'MH18 — y «Activar» (reactivar)');
+ok(await esperarQue_abis(() => h_mh18('mh18-i')?.activo === true, 10000), 'MH18 — …vuelve a estar activo');
+ok(await abrirMenu_mh18('Taller MH18') && await pulsar('Archivar «Taller MH18»'), 'MH18 — «Archivar»');
+ok(await esperarQue_abis(() => h_mh18('mh18-t')?.archivado === true, 10000), 'MH18 — …se archiva');
+await abrirTodo_mh4();
+ok(await pulsar('Recuperar «Taller MH18»'), 'MH18 — y «Recuperar»');
+ok(await esperarQue_abis(() => h_mh18('mh18-t')?.archivado === false && h_mh18('mh18-t')?.activo === false, 10000), 'MH18 — …vuelve, desactivado');
+ok(await abrirMenu_mh18('Instituto MH18') && await pulsar('Guardar una versión «Instituto MH18»'), 'MH18 — «Guardar una versión»');
+ok(await esperarQue_abis(() => hay_mh8('[data-versiones-formulario]'), 10000), 'MH18 — …abre las versiones con su formulario');
+ok(await pulsar('Volver a Mis horarios'), 'MH18 — vuelta');
+ok(await abrirMenu_mh18('Instituto MH18') && await pulsar('Versiones anteriores «Instituto MH18»'), 'MH18 — «Versiones anteriores»');
+ok(/Versiones anteriores/.test(await esperarTexto(/Versiones anteriores/)), 'MH18 — …abre sus versiones');
+ok(await pulsar('Volver a Mis horarios'), 'MH18 — vuelta');
+{
+  const copia = (almacen.horarioTop?.horarios || []).find((x) => x && x.nombre === 'Instituto MH18 (copia)');
+  await abrirTodo_mh4();
+  ok(copia && await abrirMenu_mh18('Instituto MH18 (copia)') && await pulsar('Eliminar «Instituto MH18 (copia)»') && await pulsar('Eliminar horario'), 'MH18 — «Eliminar» la copia, confirmando');
+  ok(await esperarQue_abis(() => copia && !h_mh18(copia.id) && !!h_mh18('mh18-i'), 10000), 'MH18 — …se va esa, y solo esa');
+}
+ok(await pulsar('Editar «Instituto MH18»'), 'MH18 — «Editar»');
+ok(/Borrador · Instituto MH18/.test(await esperarTexto(/Borrador · Instituto MH18/)), 'MH18 — …abre el editor del borrador, como siempre');
+
+/* La semana exportada: cada opción una vez; las cuatro clases en su sitio. */
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1200);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')) && (await pulsar('Semana')), 'MH18 — Horario · Semana');
+ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-horario-semana-cuadricula] [data-cuadricula-horario]')), 8000), 'MH18 — la cuadrícula');
+await page.evaluate(() => {
+  window.__textos_mh18 = [];
+  const P = CanvasRenderingContext2D.prototype;
+  window.__fillText_mh18 = P.fillText;
+  P.fillText = function (t, ...r) { window.__textos_mh18.push(String(t)); return window.__fillText_mh18.call(this, t, ...r); };
+});
+{
+  const guardado = JSON.stringify(almacen.horarioTop);
+  await page.click('[data-horario-exportar="semana"]');
+  ok(await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('canvas[data-exportar-vista="semana"]') && window.__textos_mh18.length > 0), 6000), 'MH18 — «Exportar»: la vista previa de la semana');
+  /* La vista previa puede pintarse más de una vez (cada efecto repinta el lienzo entero): se cuenta el último pintado,
+     desde el último título. */
+  const t = await page.evaluate(() => { const x = window.__textos_mh18; const i = x.lastIndexOf('Horario: Instituto MH18'); return i >= 0 ? x.slice(i) : x.slice(); });
+  ok(t[0] === 'Horario: Instituto MH18', `MH18 — el lienzo se pinta con el título del horario (${t[0]})`);
+  ok(t.filter((x) => x.includes('ECONOMIA (LOLES)')).length === 1 && t.filter((x) => x.includes('GREC (KARINA)')).length === 1,
+    `🚨 MH18 — en el lienzo, cada opción de la optativa sale UNA vez (${t.filter((x) => /LOLES|KARINA/.test(x)).join(' | ')})`);
+  ok(t.includes('Optativas') && t.includes('Optativa: GREC (KARINA) · ECONOMIA (LOLES)'), 'MH18 — …en «Optativas», debajo');
+  ok(t.filter((x) => x === 'Optativa').length === 4, `🚨 MH18 — …y las cuatro clases siguen ahí (${t.filter((x) => x === 'Optativa').length})`);
+  ok(t.includes('Inglés MH18') && t.includes('(Graciela)'), 'MH18 — lo demás, igual (Inglés, con su profesora)');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(JSON.stringify(almacen.horarioTop) === guardado, 'MH18 — exportar no escribe nada');
+}
+await page.evaluate(() => { CanvasRenderingContext2D.prototype.fillText = window.__fillText_mh18; delete window.__textos_mh18; });
+const nuevos_mh18 = errores.slice(erroresAntes_mh18).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh18.length === 0, `MH18 — ni un error en la consola${nuevos_mh18.length ? `: ${nuevos_mh18.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh18);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh18)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios · C-101: en la revisión de una importación, una pregunta por decisión (2026-12-10) ─────────────────────
+   El vídeo de Josué: la misma optativa y el mismo profesor se preguntaban en cada sesión de la semana. Ahora, en un
+   iPhone (390 px): la optativa de cuatro sesiones se elige UNA vez (en una fila; las otras tres lo dicen y no repiten
+   los botones) y vale para las cuatro; el profesor de ANGLÉS con GRACIELA se confirma una vez para sus tres sesiones; el
+   de ANGLÉS con ROSER, que es otra decisión, se pregunta aparte. Cada sesión sigue siendo su fila, con su día y su hora,
+   y nada se escribe. Sufijo `_mh19`. Deja `almacen` como estaba. */
+console.log('\n── Horarios · C-101 y C-102: una decisión por asunto al importar (asignaturas y profesores agrupados) ──');
+const deAntes_mh19 = { horarioTop: almacen.horarioTop };
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_mh19 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('mh19-i', 'Instituto MH19')],
+  actividades: [], bloques: [], excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const GREC_mh19 = 'GREC (KARINA) / ECONOMIA (LOLES)';
+/* C-102 — las clases (filas) que se ven, y lo que queda por decidir arriba. Ninguna fila pregunta: las decisiones son
+   de la asignatura o del documento, una tarjeta por asunto. */
+const preguntas_mh19 = () => page.evaluate(() => [...document.querySelectorAll('[data-importar-fila]')].map((e) => ({
+  nombre: e.querySelector('p').innerText.trim(),
+  elegir: e.querySelectorAll('[data-importar-elegir]').length,
+  si: e.querySelectorAll('[data-importar-profesor], [data-importar-profesores]').length,
+  bien: e.querySelectorAll('[data-importar-bien]').length,
+  texto: e.innerText,
+})));
+const decidir_mh19 = () => page.evaluate(() => ({
+  total: Number(document.querySelector('[data-importar-decidir]')?.getAttribute('data-importar-decidir')),
+  optativas: [...document.querySelectorAll('[data-importar-optativa="pregunta"]')].map((e) => [Number(e.getAttribute('data-importar-pregunta-cuantas')), e.querySelectorAll('[data-importar-elegir]').length]),
+  profesores: !!document.querySelector('[data-importar-profesores="guardar"]'),
+  contradicciones: [...document.querySelectorAll('[data-importar-contradiccion]')].map((e) => e.getAttribute('data-importar-contradiccion')),
+  asignaturas: [...document.querySelectorAll('[data-importar-asignatura]')].map((e) => ({
+    nombre: e.querySelector('[data-importar-asignatura-nombre]').innerText.trim(), clases: Number(e.getAttribute('data-importar-asignatura-clases')),
+    profesor: e.querySelector('[data-importar-asignatura-profesor]').getAttribute('data-importar-asignatura-profesor'),
+    excepciones: Number(e.querySelector('[data-importar-excepciones]')?.getAttribute('data-importar-excepciones') || 0), texto: e.innerText,
+  })),
+}));
+let toques_mh19 = 0;
+const tocar_mh19 = async (sel) => { const b = await page.$(sel); if (!b) return false; await b.click(); toques_mh19 += 1; await page.waitForTimeout(350); return true; };
+const asignatura_mh19 = (re) => page.evaluate((r) => [...document.querySelectorAll('[data-importar-asignatura]')].find((e) => new RegExp(r).test(e.querySelector('[data-importar-asignatura-nombre]').innerText.trim()))?.getAttribute('data-importar-asignatura'), re);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1200);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(1\)/i)), 'MH19 — Mis horarios');
+const guardado_mh19 = JSON.stringify(almacen.horarioTop);
+const intentos0_mh19 = intentosProtegidos.length;
+ok(await pulsar('Importar un horario'), 'MH19 — «Importar un horario»');
+await esperarTexto(/En qué horario|Importar un horario/);
+if (await page.$('[data-mis-horarios-destino-opcion="mh19-i"]')) await page.click('[data-mis-horarios-destino-opcion="mh19-i"]');
+await esperarTexto(/Pegar una tabla o un texto/);
+ok(await pulsar('Pegar una tabla o un texto'), 'MH19 — «Pegar una tabla o un texto»');
+await page.fill('[data-importar-campo="texto"]', [
+  'Hora\tLunes\tMartes\tMiércoles\tJueves',
+  `8:00-9:00\t${GREC_mh19}\tANGLÉS (GRACIELA)\t${GREC_mh19}\tANGLÉS (ROSER)`,
+  `9:00-10:00\tANGLÉS (GRACIELA)\t${GREC_mh19}\tANGLÉS (GRACIELA)\t${GREC_mh19}`,
+].join('\n'));
+ok(await pulsar('Leer el texto'), 'MH19 — «Leer el texto»');
+await esperarTexto(/Por revisar|Listas para añadir/);
+await page.waitForTimeout(400);
+{
+  const f = await preguntas_mh19();
+  const grec = f.filter((x) => x.nombre === GREC_mh19);
+  const gra = f.filter((x) => x.nombre === 'ANGLÉS (GRACIELA)');
+  const ros = f.filter((x) => x.nombre === 'ANGLÉS (ROSER)');
+  ok(f.length === 8 && grec.length === 4 && gra.length === 3 && ros.length === 1, `🚨 MH19 — las 8 sesiones, cada una su fila (${JSON.stringify(f.map((x) => x.nombre))})`);
+  ok(f.every((x) => x.elegir === 0 && x.si === 0 && x.bien === 0), `🚨 MH19 — ninguna clase pregunta nada por su cuenta: ni «Es la mía», ni el profesor, ni «Está bien» (${JSON.stringify(f.map((x) => [x.elegir, x.si, x.bien]))})`);
+  ok(grec.every((x) => /Optativa: elige la tuya arriba/.test(x.texto)), 'MH19 — …las de la optativa dicen dónde se elige');
+  const d = await decidir_mh19();
+  ok(d.total === 2 && JSON.stringify(d.optativas) === '[[4,2]]' && !d.profesores && d.contradicciones.length === 1,
+    `🚨 MH19 — «Por decidir (2)»: la optativa de sus 4 clases (una tarjeta) y la incidencia de ANGLÉS (GRACIELA y ROSER) (${JSON.stringify(d)})`);
+  const ang = d.asignaturas.find((x) => x.nombre === 'ANGLÉS');
+  ok(d.asignaturas.length === 1 && ang && ang.clases === 4 && ang.profesor === 'GRACIELA', `🚨 MH19 — ANGLÉS: UNA asignatura con sus 4 clases, de GRACIELA (la de la mayoría) (${JSON.stringify(d.asignaturas.map((x) => [x.nombre, x.clases, x.profesor]))})`);
+  ok(await page.evaluate(() => /8 clases · 1 asignatura · 2 profesores/.test(document.querySelector('[data-importar-resumen]')?.innerText || '')), 'MH19 — el resumen: «8 clases · 1 asignatura · 2 profesores»');
+}
+ok(await tocar_mh19('[data-importar-optativa="pregunta"] [data-importar-elegir="0"]'), 'MH19 — «Es la mía» (GREC), una vez');
+{
+  const f = await preguntas_mh19();
+  const grec = f.filter((x) => x.nombre === 'GREC (KARINA)');
+  ok(grec.length === 4 && !f.some((x) => x.nombre === GREC_mh19), `🚨 MH19 — …las cuatro sesiones quedan con GREC (${JSON.stringify(f.map((x) => x.nombre))})`);
+  ok(grec.every((x) => /Notas: Otras opciones en esta franja: ECONOMIA \(LOLES\)/.test(x.texto)), 'MH19 — …cada una con la otra opción en sus notas');
+  ok(grec.every((x) => /Leído en el documento: «GREC \(KARINA\) \/ ECONOMIA \(LOLES\)»/.test(x.texto)), 'MH19 — …y con lo leído en el documento');
+  const d = await decidir_mh19();
+  ok(d.total === 2 && d.optativas.length === 0 && d.profesores && d.contradicciones.length === 1, `🚨 MH19 — queda: guardar los profesores (KARINA, una vez para sus 4 clases) y ANGLÉS (${JSON.stringify(d)})`);
+  ok(await page.evaluate(() => document.querySelectorAll('[data-importar-optativa="elegida"] [data-importar-elegir]').length === 1), 'MH19 — la optativa elegida se puede cambiar, en una sola tarjeta');
+}
+ok(await tocar_mh19('[data-importar-profesores="guardar"]'), 'MH19 — «Guardar como profesor/a», una vez');
+{
+  const f = await preguntas_mh19();
+  const grec = f.filter((x) => x.nombre === 'GREC');
+  ok(grec.length === 4 && grec.every((x) => /Profesor\/a: KARINA/.test(x.texto)), `🚨 MH19 — …las 4 de GREC con KARINA guardada (${JSON.stringify(f.map((x) => x.nombre))})`);
+  ok(f.filter((x) => /ANGLÉS/.test(x.nombre)).every((x) => !/Profesor\/a: /.test(x.texto)), 'MH19 — …y ANGLÉS no se ha decidido por él (sigue su incidencia)');
+}
+ok(await tocar_mh19('[data-importar-contradiccion] [data-importar-resolver="cada"]'), 'MH19 — ANGLÉS: «Cada clase con el suyo»');
+{
+  const d = await decidir_mh19();
+  const ang = d.asignaturas.find((x) => x.nombre === 'ANGLÉS');
+  ok(d.total === 0 && ang && ang.profesor === 'GRACIELA' && ang.excepciones === 1, `🚨 MH19 — «Nada por decidir»: ANGLÉS de GRACIELA, con la clase de ROSER como excepción (${JSON.stringify(d)})`);
+  const f = await preguntas_mh19();
+  ok(f.length === 8 && f.filter((x) => /ROSER \(solo esta clase\)/.test(x.texto)).length === 1, 'MH19 — la clase de ROSER lo dice («solo esta clase»)');
+  ok(toques_mh19 === 3, `🚨 MH19 — 3 toques en total (antes de C-101: 12; con C-101: 4) (${toques_mh19})`);
+  ok((await botonAnadir_mh15())?.texto === 'Añadir 8 al borrador', `🚨 MH19 — «Añadir 8 al borrador»: ninguna sesión se junta ni se pierde (${JSON.stringify(await botonAnadir_mh15())})`);
+}
+/* Editar después: el profesor de la asignatura (la excepción se conserva y se avisa) y su nombre. */
+{
+  const id = await asignatura_mh19('^ANGLÉS$');
+  ok(await tocar_mh19(`[data-importar-asignatura="${id}"] [data-importar-asignatura-cambiar-profesor]`), 'MH19 — ANGLÉS: «Cambiar profesor/a»');
+  await page.fill(`[data-importar-asignatura="${id}"] [data-importar-campo="asignatura-profesor"]`, 'PEP');
+  ok(await tocar_mh19(`[data-importar-asignatura="${id}"] [data-importar-asignatura-aplicar]`), 'MH19 — …PEP, «Aplicar»');
+  const d = await decidir_mh19();
+  const ang = d.asignaturas.find((x) => x.nombre === 'ANGLÉS');
+  ok(ang && ang.profesor === 'PEP' && ang.excepciones === 1 && /Se mantiene la clase con su propio profesor\/a: jueves 08:00–09:00/.test(ang.texto),
+    `🚨 MH19 — …las clases de la asignatura pasan a PEP; la de ROSER se conserva, y se avisa (${JSON.stringify(ang)})`);
+  const gid = await asignatura_mh19('^GREC$');
+  ok(await tocar_mh19(`[data-importar-asignatura="${gid}"] [data-importar-asignatura-renombrar]`), 'MH19 — GREC: «Cambiar nombre»');
+  await page.fill(`[data-importar-asignatura="${gid}"] [data-importar-campo="asignatura-nombre"]`, 'Griego');
+  ok(await tocar_mh19(`[data-importar-asignatura="${gid}"] [data-importar-asignatura-aplicar]`), 'MH19 — …«Griego», «Aplicar»');
+  const d2 = await decidir_mh19();
+  const gr = d2.asignaturas.find((x) => x.nombre === 'Griego');
+  ok(gr && gr.clases === 4 && /Leído: «GREC»/.test(gr.texto), `MH19 — …sus 4 clases se llaman Griego, y dice lo leído (${JSON.stringify(d2.asignaturas.map((x) => [x.nombre, x.clases]))})`);
+  ok((await botonAnadir_mh15())?.texto === 'Añadir 8 al borrador', 'MH19 — …y siguen las 8 listas');
+}
+ok(JSON.stringify(almacen.horarioTop) === guardado_mh19 && intentosProtegidos.length === intentos0_mh19, '🚨 MH19 — revisar no ha escrito nada');
+const nuevos_mh19 = errores.slice(erroresAntes_mh19).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_mh19.length === 0, `MH19 — ni un error en la consola${nuevos_mh19.length ? `: ${nuevos_mh19.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_mh19);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_mh19)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios F6 · el Asistente y «Organizar» en el borrador, tocándolo (`docs/23`) ──────────────────────────────────
+   Fase 6 (Josué, 2026-12-12; C-103: por reglas, sin IA generativa). Dos horarios activos: Instituto (Mates lunes y
+   miércoles 08–09) y Conservatorio (Piano jueves 17–18). Lo que se comprueba, TOCÁNDOLO:
+     · «Asistente» abre su pantalla dentro del borrador; una orden completa da UNA línea de propuesta; «Añadir al
+       borrador» la mete en el borrador (no en la cuenta: ni un intento de escritura);
+     · una orden que coincide con el OTRO horario: la línea dice «coincide» y con qué, y no se puede añadir (N-1);
+     · una orden incompleta pregunta con botones (días) y por escrito (la hora); «Quitar» y «Volver a poner» una línea;
+       al salir y volver, la conversación sigue;
+     · «Organizar»: sin nombre lo pide; con lunes y miércoles, 2 horas de 1 h por la tarde, propone 16–17 los dos días;
+       añadido en UN paso (un Deshacer lo quita todo);
+     · «Revisar y guardar» lo lleva a la cuenta por el guardado protegido;
+     · «Crear un horario» → «Con el Asistente» crea el horario y abre su borrador directamente en el Asistente;
+     · a 320 y 390 px nada se sale de lado; ni un error en la consola.
+   ⚠️ Sufijo `_f6`. Deja `almacen` como estaba. */
+const deAntes_f6 = Object.fromEntries([...new Set(Object.keys(almacen))].filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+if (!('horarioTop' in deAntes_f6)) deAntes_f6.horarioTop = undefined;
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_f6 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('f6-i', 'Instituto F6', { tipo: 'otro' }), hor_mh4('f6-c', 'Conservatorio F6', { tipo: 'otro' })],
+  actividades: [],
+  bloques: [
+    { id: 'f6m1', horarioId: 'f6-i', columnaId: 'f6-i-c1', inicio: '08:00', fin: '09:00', titulo: 'Mates F6' },
+    { id: 'f6m3', horarioId: 'f6-i', columnaId: 'f6-i-c3', inicio: '08:00', fin: '09:00', titulo: 'Mates F6' },
+    { id: 'f6p4', horarioId: 'f6-c', columnaId: 'f6-c-c4', inicio: '17:00', fin: '18:00', titulo: 'Piano F6' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const toca_f6 = (sel) => page.evaluate((x) => { const e = document.querySelector(x); if (!e || e.disabled) return false; e.click(); return true; }, sel);
+const lineas_f6 = () => page.evaluate(() => [...document.querySelectorAll('[data-asistente-linea]')].map((l) => ({ estado: l.getAttribute('data-asistente-linea'), texto: l.innerText.replace(/\s+/g, ' ').trim() })));
+const anadirApagado_f6 = () => page.evaluate(() => { const b = document.querySelector('[data-asistente-anadir] button'); return b ? b.disabled : null; });
+const decir_f6 = async (t) => { await page.fill('[data-asistente-entrada]', t); const r = await toca_f6('[data-asistente-enviar]'); await page.waitForTimeout(350); return r; };
+const botonCon_f6 = (campo, texto) => page.evaluate(([c, t]) => {
+  const b = [...document.querySelectorAll(`[data-asistente-boton="${c}"]`)].find((x) => x.innerText.trim() === t);
+  if (!b) return false; b.click(); return true;
+}, [campo, texto]);
+const clasesDia_f6 = (dia) => page.evaluate((d) => [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-clase]`)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), dia);
+const cuenta_f6 = () => page.evaluate(() => document.querySelector('[data-borrador-cuenta]')?.innerText.trim() || '');
+const deLado_f6 = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(2\)/i)), 'F6 — Mis horarios, con dos activos');
+await page.waitForTimeout(800);
+const guardado0_f6 = JSON.stringify(almacen.horarioTop);
+const intentos0_f6 = intentosProtegidos.length;
+ok(await pulsar('Editar «Instituto F6»') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — el borrador de Instituto F6');
+
+/* 1 · Una orden completa → una línea → al borrador. */
+ok(await toca_f6('[data-borrador-asistente]'), 'F6 — «Asistente» en el borrador');
+ok(await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-asistente-horario]')?.getAttribute('data-asistente-horario') === 'asistente'), 5000)
+  && /En «Instituto F6»/.test(await ver()) && /Dime qué quieres cambiar en este horario/.test(await ver()), 'F6 — …abre el Asistente de ESTE horario, con su saludo y ejemplos');
+ok(!/\bIA\b|inteligencia artificial/i.test(await page.evaluate(() => document.querySelector('[data-asistente-horario]').innerText)), 'F6 — …y no dice «IA» (Anexo §1: «Asistente»)');
+ok(await decir_f6('Pon Robótica F6 el sábado de 10 a 11'), 'F6 — «Pon Robótica F6 el sábado de 10 a 11»');
+{
+  const l = await lineas_f6();
+  ok(l.length === 1 && l[0].estado === 'ok' && /\+ Robótica F6 · sábado 10:00–11:00/.test(l[0].texto), `F6 — …UNA línea, que vale (${JSON.stringify(l)})`);
+}
+ok(await anadirApagado_f6() === false && /Añadir al borrador \(1\)/.test(await ver()), 'F6 — «Añadir al borrador (1)»');
+ok(await toca_f6('[data-asistente-anadir] button'), 'F6 — «Añadir al borrador»');
+ok(!!(await esperarTexto(/Borrador · Instituto F6/)) && /Añadido al borrador/.test(await ver()), 'F6 — …vuelve al borrador y lo dice');
+ok((await clasesDia_f6(6)).some((t) => /Robótica F6.*10:00–11:00/.test(t)) && /1 cambio/.test(await cuenta_f6()), `F6 — …el sábado tiene Robótica F6 y hay «1 cambio» (${await cuenta_f6()})`);
+await page.waitForTimeout(500);
+ok(intentosProtegidos.length === intentos0_f6 && JSON.stringify(almacen.horarioTop) === guardado0_f6, '🚨 F6 — el Asistente NO HA ESCRITO NADA en la cuenta');
+
+/* 2 · N-1: con el otro horario, se enseña y no se añade. */
+ok(await toca_f6('[data-borrador-asistente]') && await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-asistente-entrada]')), 5000), 'F6 — otra vez el Asistente');
+ok(await decir_f6('Pon Ajedrez F6 el jueves de 17 a 18'), 'F6 — «Pon Ajedrez F6 el jueves de 17 a 18» (a la vez que Piano F6, del otro horario)');
+{
+  const l = await lineas_f6();
+  ok(l.length === 1 && l[0].estado === 'coincide' && /Coincidiría con otra actividad/.test(l[0].texto) && /Piano F6|Conservatorio F6/.test(l[0].texto),
+    `🚨 F6 — …la línea dice que coincide, y con qué (${JSON.stringify(l)})`);
+}
+ok(await anadirApagado_f6() === true && /Nada que añadir/.test(await ver()), '🚨 F6 — …y no se puede añadir');
+ok(await toca_f6('[data-asistente-descartar]') && !(await lineas_f6()).length, 'F6 — «Descartar la propuesta»');
+
+/* 3 · Preguntas con botones y por escrito; quitar y volver a poner una línea. */
+ok(await decir_f6('Pon Robótica F6'), 'F6 — «Pon Robótica F6» (sin días ni horas)');
+ok(/¿Qué días\?/.test(await ver()) && await page.evaluate(() => document.querySelectorAll('[data-asistente-boton="dias"]').length) === 8, 'F6 — …pregunta los días, con botones');
+ok(await botonCon_f6('dias', 'Lunes'), 'F6 — botón «Lunes»');
+await page.waitForTimeout(350);
+ok(/¿A qué hora empieza\?/.test(await ver()), 'F6 — …pregunta la hora (no la rellena)');
+ok(await decir_f6('a las 5 de la tarde'), 'F6 — «a las 5 de la tarde»');
+ok(/¿Hasta qué hora, o cuánto dura\?/.test(await ver()), 'F6 — …pregunta hasta cuándo');
+ok(await botonCon_f6('duracion', '1 hora'), 'F6 — botón «1 hora»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_f6();
+  ok(l.length === 1 && l[0].estado === 'ok' && /\+ Robótica F6 · lunes 17:00–18:00/.test(l[0].texto), `F6 — …la propuesta (${JSON.stringify(l)})`);
+}
+ok(await toca_f6('[data-asistente-linea-quitar]'), 'F6 — «Quitar» la línea');
+await page.waitForTimeout(300);
+ok((await lineas_f6())[0]?.estado === 'quitada' && await anadirApagado_f6() === true, 'F6 — …queda tachada y no hay nada que añadir');
+ok(await toca_f6('[data-asistente-linea-devolver]'), 'F6 — «Volver a poner»');
+await page.waitForTimeout(300);
+ok((await lineas_f6())[0]?.estado === 'ok' && await anadirApagado_f6() === false, 'F6 — …vuelve');
+ok(await toca_f6('[data-asistente-volver]') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — volver al borrador sin añadir');
+ok(!(await clasesDia_f6(1)).some((t) => /Robótica/.test(t)), 'F6 — …no se ha añadido nada');
+ok(await toca_f6('[data-borrador-asistente]') && await esperarQue_abis(async () => (await lineas_f6()).length === 1, 5000)
+  && Number(await page.evaluate(() => document.querySelector('[data-asistente-mensajes]')?.getAttribute('data-asistente-mensajes'))) > 0,
+  'F6 — al volver al Asistente, la conversación y la propuesta siguen');
+ok(await deLado_f6() <= 0, `F6 — a 390 px, nada se sale de lado (${await deLado_f6()})`);
+await page.setViewportSize({ width: 320, height: 700 });
+await page.waitForTimeout(400);
+ok(await deLado_f6() <= 0, `F6 — a 320 px, tampoco (${await deLado_f6()})`);
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await toca_f6('[data-asistente-volver]') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — de vuelta al borrador');
+
+/* 4 · Organizar. */
+ok(await toca_f6('[data-borrador-organizar]') && await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-organizar]')), 5000), 'F6 — «Organizar»');
+ok(await toca_f6('[data-organizar-proponer] button') && /Escribe qué quieres organizar/.test(await ver()), 'F6 — sin nombre: lo pide (no inventa nada)');
+await page.fill('[data-organizar-nombre]', 'Estudio F6');
+await page.fill('[data-organizar-cantidad]', '2');
+await page.selectOption('[data-organizar-duracion]', '60');
+ok(await toca_f6('[data-organizar-dia="1"]') && await toca_f6('[data-organizar-dia="3"]'), 'F6 — lunes y miércoles');
+ok(await toca_f6('[data-organizar-proponer] button') && /entre qué horas/i.test(await ver()), 'F6 — sin horas del día: las pide');
+ok(await toca_f6('[data-organizar-parte="tarde"]') && await page.evaluate(() => document.querySelector('[data-organizar-desde]').value) === '16:00', 'F6 — «Tarde · 16:00–20:00» escribe sus horas, a la vista');
+ok(await toca_f6('[data-organizar-proponer] button'), 'F6 — «Buscar huecos»');
+await page.waitForTimeout(400);
+{
+  const l = await lineas_f6();
+  ok(l.length === 2 && l.every((x) => x.estado === 'ok') && /\+ Estudio F6 · lunes 16:00–17:00/.test(l[0].texto) && /\+ Estudio F6 · miércoles 16:00–17:00/.test(l[1].texto),
+    `F6 — …dos sesiones, lunes y miércoles de 16 a 17 (${JSON.stringify(l)})`);
+}
+ok(await toca_f6('[data-asistente-anadir] button') && !!(await esperarTexto(/Borrador · Instituto F6/)), 'F6 — «Añadir al borrador (2)»');
+ok((await clasesDia_f6(1)).some((t) => /Estudio F6/.test(t)) && (await clasesDia_f6(3)).some((t) => /Estudio F6/.test(t)), 'F6 — …en el lunes y el miércoles');
+ok(await pulsar('Deshacer en el borrador'), 'F6 — «Deshacer»');
+await page.waitForTimeout(300);
+ok(!(await clasesDia_f6(1)).some((t) => /Estudio F6/.test(t)) && !(await clasesDia_f6(3)).some((t) => /Estudio F6/.test(t)) && (await clasesDia_f6(6)).some((t) => /Robótica F6/.test(t)),
+  '🚨 F6 — …UN Deshacer quita las dos sesiones (y deja lo de antes)');
+ok(await pulsar('Rehacer en el borrador'), 'F6 — «Rehacer»');
+await page.waitForTimeout(300);
+ok(intentosProtegidos.length === intentos0_f6 && JSON.stringify(almacen.horarioTop) === guardado0_f6, '🚨 F6 — «Organizar» tampoco ha escrito nada');
+
+/* 5 · Guardar por el camino de siempre. */
+ok(await pulsar('Revisar y guardar') && /No coincide con nada/.test(await esperarTexto(/No coincide con nada/)), 'F6 — «Revisar y guardar»: no coincide con nada');
+ok(await pulsar('Guardar en mi horario'), 'F6 — «Guardar en mi horario»');
+ok(await esperarQue_abis(() => bloquesDe_mh4('f6-i').length === 5, 10000), `🚨 F6 — LLEGA A LA CUENTA (${bloquesDe_mh4('f6-i').length} actividades en Instituto F6)`);
+ok(JSON.stringify(bloquesDe_mh4('f6-c').map((b) => [b.id, b.columnaId, b.inicio, b.fin])) === JSON.stringify([['f6p4', 'f6-c-c4', '17:00', '18:00']]), '🚨 F6 — …el otro horario, intacto');
+
+/* 6 · «Crear un horario» → «Con el Asistente». */
+await esperarTexto(/Mis horarios/);
+await page.waitForTimeout(600);
+ok(await pulsar('Crear un horario') && await esperarQue_abis(async () => (await comoCrear_f6()) === 'mano,asistente,importar', 5000), 'F6 — «Crear un horario»: las tres maneras');
+ok(await elegirComo_f6('asistente') && await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-mis-horarios-formulario]')?.getAttribute('data-mis-horarios-formulario') === 'asistente'), 5000)
+  && /se abre su borrador con el Asistente/.test(await ver()), 'F6 — «Con el Asistente»: primero el nombre, y dice lo que viene después');
+await page.fill('[data-mis-horarios-formulario] input', 'Nuevo F6');
+ok(await pulsar('Crear'), 'F6 — «Crear»');
+ok(await esperarQue_abis(() => page.evaluate(() => document.querySelector('[data-asistente-horario]')?.getAttribute('data-asistente-horario') === 'asistente'), 10000)
+  && /En «Nuevo F6»/.test(await ver()), 'F6 — …se crea y se abre su borrador DIRECTAMENTE en el Asistente');
+{
+  const nuevo = (almacen.horarioTop?.horarios || []).find((h) => h && h.nombre === 'Nuevo F6');
+  ok(nuevo && nuevo.activo === false, '🚨 F6 — …el horario nuevo está en la cuenta, desactivado');
+}
+const nuevos_f6 = errores.slice(erroresAntes_f6).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_f6.length === 0, `F6 — ni un error en la consola${nuevos_f6.length ? `: ${nuevos_f6.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+errores.splice(erroresAntes_f6);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_f6)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios E6 · el entendimiento del Asistente, tocándolo (`docs/24`) ────────────────────────────────────────────
+   Rediseño del entendimiento (Josué, 2026-12-12; C-103/C-104: por reglas, sin IA). Un horario activo «Instituto E6»:
+   Matemáticas lunes y miércoles 08–09, Inglés martes y miércoles 18–19, Historia jueves 18–19. Lo que se comprueba,
+   TOCÁNDOLO y escribiendo como lo haría Josué:
+     · «Borra todas las actividades que tengo a las seis»: las tres de las 18:00, ninguna más (nunca un nombre «todas»);
+     · «elimina las de las seis excepto historia»: lo exceptuado no entra;
+     · «Elimina la actividad de las seis»: pregunta cuál con botones (asignatura · día · hora) y «Todas»; se elige una;
+     · «Añadir al borrador» y después «deshaz» escrito: el borrador vuelve a como estaba (lo deshace el borrador);
+     · varias órdenes en un mensaje («Quita Matemáticas y pon Física el lunes a las 8»): una propuesta, UN paso;
+     · una falta («quita imgles»): se entiende y se dice cómo («Entiendo «imgles» como Inglés»);
+     · ni una escritura en la cuenta; a 320 y 390 px nada se sale de lado; ni un error en la consola.
+   ⚠️ Sufijo `_e6`. Deja `almacen` como estaba. */
+const deAntes_e6 = Object.fromEntries([...new Set(Object.keys(almacen))].filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+if (!('horarioTop' in deAntes_e6)) deAntes_e6.horarioTop = undefined;
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_e6 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('e6-i', 'Instituto E6', { tipo: 'otro' })],
+  actividades: [],
+  bloques: [
+    { id: 'e6m1', horarioId: 'e6-i', columnaId: 'e6-i-c1', inicio: '08:00', fin: '09:00', titulo: 'Matemáticas' },
+    { id: 'e6m3', horarioId: 'e6-i', columnaId: 'e6-i-c3', inicio: '08:00', fin: '09:00', titulo: 'Matemáticas' },
+    { id: 'e6i2', horarioId: 'e6-i', columnaId: 'e6-i-c2', inicio: '18:00', fin: '19:00', titulo: 'Inglés' },
+    { id: 'e6i3', horarioId: 'e6-i', columnaId: 'e6-i-c3', inicio: '18:00', fin: '19:00', titulo: 'Inglés' },
+    { id: 'e6h4', horarioId: 'e6-i', columnaId: 'e6-i-c4', inicio: '18:00', fin: '19:00', titulo: 'Historia' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const toca_e6 = (sel) => page.evaluate((x) => { const e = document.querySelector(x); if (!e || e.disabled) return false; e.click(); return true; }, sel);
+const lineas_e6 = () => page.evaluate(() => [...document.querySelectorAll('[data-asistente-linea]')].map((l) => ({ estado: l.getAttribute('data-asistente-linea'), texto: l.innerText.replace(/\s+/g, ' ').trim() })));
+const decir_e6 = async (t) => { await page.fill('[data-asistente-entrada]', t); const r = await toca_e6('[data-asistente-enviar]'); await page.waitForTimeout(350); return r; };
+const clasesDia_e6 = (dia) => page.evaluate((d) => [...document.querySelectorAll(`[data-borrador-dia="dia-${d}"] [data-borrador-clase]`)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), dia);
+const ultimoMensaje_e6 = () => page.evaluate(() => { const xs = [...document.querySelectorAll('[data-asistente-mensaje="asistente"]')]; return xs.length ? xs[xs.length - 1].innerText.trim() : ''; });
+const deLado_e6 = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+const abrirAsistente_e6 = async () => (await toca_e6('[data-borrador-asistente]')) && (await esperarQue_abis(() => page.evaluate(() => !!document.querySelector('[data-asistente-entrada]')), 5000));
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(1\)/i)), 'E6 — Mis horarios, con Instituto E6');
+await page.waitForTimeout(800);
+const guardado0_e6 = JSON.stringify(almacen.horarioTop);
+const intentos0_e6 = intentosProtegidos.length;
+ok(await pulsar('Editar «Instituto E6»') && !!(await esperarTexto(/Borrador · Instituto E6/)), 'E6 — el borrador de Instituto E6');
+ok(await abrirAsistente_e6(), 'E6 — el Asistente');
+
+/* 1 · «todas las de las seis» es un selector por hora (empiezan a las 18:00), nunca una actividad llamada «todas». */
+ok(await decir_e6('Borra todas las actividades que tengo a las seis'), 'E6 — «Borra todas las actividades que tengo a las seis»');
+{
+  const l = await lineas_e6();
+  ok(l.length === 3 && l.every((x) => x.estado === 'ok' && /^− /.test(x.texto)) && /Inglés · martes 18:00–19:00/.test(l[0].texto) && /Inglés · miércoles 18:00–19:00/.test(l[1].texto) && /Historia · jueves 18:00–19:00/.test(l[2].texto),
+    `🚨 E6 — …las tres de las 18:00 y ninguna más (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-descartar]') && !(await lineas_e6()).length, 'E6 — «Descartar la propuesta»');
+
+/* 2 · La excepción no entra nunca. */
+ok(await decir_e6('elimina las de las seis excepto historia'), 'E6 — «elimina las de las seis excepto historia»');
+{
+  const l = await lineas_e6();
+  ok(l.length === 2 && !l.some((x) => /Historia/.test(x.texto)), `🚨 E6 — …Historia no entra (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'E6 — descartar');
+
+/* 3 · Varias posibles: pregunta cuál, con botones que dicen asignatura, día y hora, y «Todas». */
+ok(await decir_e6('Elimina la actividad de las seis'), 'E6 — «Elimina la actividad de las seis»');
+{
+  const b = await page.evaluate(() => [...document.querySelectorAll('[data-asistente-boton]')].map((x) => `${x.getAttribute('data-asistente-boton')}|${x.innerText.trim()}`));
+  ok(/¿Cuál\?/.test(await ultimoMensaje_e6()) && b.includes('bloqueId|Historia · jueves 18:00–19:00') && b.includes('bloqueIds|Todas (3)') && !(await lineas_e6()).length,
+    `E6 — …pregunta cuál (asignatura · día · hora) y ofrece «Todas»; no propone nada todavía (${JSON.stringify(b)})`);
+}
+ok(await page.evaluate(() => { const x = [...document.querySelectorAll('[data-asistente-boton="bloqueId"]')].find((e) => /Historia/.test(e.innerText)); if (!x) return false; x.click(); return true; }), 'E6 — toca «Historia · jueves 18:00–19:00»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_e6();
+  ok(l.length === 1 && /− Historia · jueves 18:00–19:00/.test(l[0].texto), `E6 — …una línea, la elegida (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-anadir] button') && !!(await esperarTexto(/Borrador · Instituto E6/)), 'E6 — «Añadir al borrador»');
+ok(!(await clasesDia_e6(4)).some((t) => /Historia/.test(t)), 'E6 — …el jueves ya no tiene Historia (en el borrador)');
+
+/* 4 · «deshaz» escrito: lo deshace el borrador. */
+ok(await abrirAsistente_e6() && await decir_e6('deshaz'), 'E6 — «deshaz»');
+ok(/Deshago el último cambio del borrador/.test(await ultimoMensaje_e6()), `E6 — …lo dice (${await ultimoMensaje_e6()})`);
+ok(await toca_e6('[data-asistente-volver]') && !!(await esperarTexto(/Borrador · Instituto E6/)), 'E6 — vuelta al borrador');
+ok((await clasesDia_e6(4)).some((t) => /Historia/.test(t)), '🚨 E6 — …Historia ha vuelto (el Deshacer lo ha hecho el borrador)');
+
+/* 5 · Varias órdenes en un mensaje: una propuesta, UN paso del borrador. */
+ok(await abrirAsistente_e6() && await decir_e6('Quita Matemáticas y pon Física el lunes a las 8'), 'E6 — «Quita Matemáticas y pon Física el lunes a las 8»');
+{
+  const l = await lineas_e6();
+  ok(l.length === 3 && l.every((x) => x.estado === 'ok') && /− Matemáticas · lunes/.test(l[0].texto) && /− Matemáticas · miércoles/.test(l[1].texto) && /\+ Física · lunes 08:00–09:00/.test(l[2].texto),
+    `E6 — …quita las dos y pone Física en el hueco que deja (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-anadir] button') && !!(await esperarTexto(/Borrador · Instituto E6/)), 'E6 — «Añadir al borrador (3)»');
+ok((await clasesDia_e6(1)).some((t) => /Física/.test(t)) && !(await clasesDia_e6(1)).some((t) => /Matemáticas/.test(t)), 'E6 — …el lunes tiene Física y no Matemáticas');
+ok(await pulsar('Deshacer en el borrador'), 'E6 — «Deshacer» del borrador');
+await page.waitForTimeout(300);
+ok((await clasesDia_e6(1)).some((t) => /Matemáticas/.test(t)) && (await clasesDia_e6(3)).some((t) => /Matemáticas/.test(t)) && !(await clasesDia_e6(1)).some((t) => /Física/.test(t)),
+  '🚨 E6 — …UN Deshacer quita las tres líneas');
+
+/* 6 · Una falta: se entiende y se dice cómo. */
+ok(await abrirAsistente_e6() && await decir_e6('quita imgles del martes'), 'E6 — «quita imgles del martes»');
+{
+  const l = await lineas_e6();
+  ok(l.length === 1 && /− Inglés · martes 18:00–19:00/.test(l[0].texto) && /Entiendo «imgles» como Inglés/.test(await ver()), `E6 — …Inglés del martes, y lo dice (${JSON.stringify(l)})`);
+}
+ok(await deLado_e6() <= 0, `E6 — a 390 px, nada se sale de lado (${await deLado_e6()})`);
+await page.setViewportSize({ width: 320, height: 700 });
+await page.waitForTimeout(400);
+ok(await deLado_e6() <= 0, `E6 — a 320 px, tampoco (${await deLado_e6()})`);
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await toca_e6('[data-asistente-descartar]') && await toca_e6('[data-asistente-volver]'), 'E6 — descartar y volver');
+await page.waitForTimeout(500);
+ok(intentosProtegidos.length === intentos0_e6 && JSON.stringify(almacen.horarioTop) === guardado0_e6, '🚨 E6 — el Asistente NO HA ESCRITO NADA en la cuenta');
+const nuevos_e6 = errores.slice(erroresAntes_e6).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_e6.length === 0, `E6 — ni un error en la consola${nuevos_e6.length ? `: ${nuevos_e6.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_e6)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────
+   Diagnóstico de `docs/21` §11 (el vídeo del iPhone): con una cuenta SIN las funciones protegidas, la app ofrecía
+   «Editar horario», el primer guardado fallaba y bloqueaba, y al recargar volvía a ofrecerlo. Desde C-1 el escritor
+   pregunta el protocolo al cargar (una lectura). Lo que se comprueba:
+     · con el protocolo: «Editar horario» y ningún aviso; al cargar solo se LEE (ni un `protegido_aplicar`);
+     · sin las funciones (404 PGRST202): el aviso y la solo lectura DESDE EL PRINCIPIO, sin «Editar horario» ni
+       acciones en Mis horarios; al recargar, igual; nada escrito;
+     · una respuesta que no se entiende: solo lectura con su aviso; sin red o un 500 al preguntar: NO se bloquea;
+     · con las funciones de vuelta, al recargar se edita como siempre;
+     · el borrador (Fase 4): si el guardado falla por la protección, el borrador sigue abierto con lo hecho y nada
+       se escribe.
+   ⚠️ Sufijo `_c1`. Es la última sección: deja `almacen`, `SIN_FUNCIONES` y `FALLO_PROTOCOLO` como estaban. */
+console.log('\n── Horarios C-1 · la protección del horario se comprueba al cargar ──');
+const deAntes_c1 = { horarioTop: almacen.horarioTop };
+const erroresAntes_c1 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('c1-i', 'Instituto C1', { tipo: 'otro' })], actividades: [],
+  bloques: [{ id: 'c1-m', horarioId: 'c1-i', columnaId: 'c1-i-c1', inicio: '10:00', fin: '11:00', titulo: 'Mates C1' }],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const foto_c1 = () => JSON.stringify(almacen.horarioTop);
+const guardado0_c1 = foto_c1();
+const rpc_c1 = [];
+page.on('request', (r) => { const m = r.url().match(/rpc\/(protegido_\w+)/); if (m) rpc_c1.push(m[1]); });
+const estado_c1 = () => page.evaluate(() => {
+  const t = document.body.innerText;
+  return {
+    editar: [...document.querySelectorAll('button')].some((b) => /Editar horario/.test(b.innerText)),
+    sinProteccion: /todavía no tiene la protección/.test(t),
+    ilegible: /No se ha podido comprobar la protección del horario/.test(t),
+    soloLectura: /solo lectura/i.test(t),
+  };
+});
+const abrirHorario_c1 = async () => {
+  await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  return (await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')) && !!(await esperarTexto(/Mates C1|Instituto C1/));
+};
+/* La guardia de la A-bis también esconde «Editar horario» un momento al cargar («Comprobando tu horario»): se espera
+   a que el estado deje de cambiar antes de mirar. */
+const estable_c1 = async () => { let a = await estado_c1(); for (let i = 0; i < 20; i += 1) { await page.waitForTimeout(250); const b = await estado_c1(); if (JSON.stringify(a) === JSON.stringify(b) && i > 3) return b; a = b; } return a; };
+await page.setViewportSize({ width: 390, height: 844 });
+
+/* 1 · Con el protocolo instalado. */
+rpc_c1.length = 0;
+ok(await abrirHorario_c1(), 'C-1 — (con la protección) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.editar && !e.sinProteccion && !e.soloLectura, `C-1 — con la protección: «Editar horario» y ningún aviso (${JSON.stringify(e)})`);
+  ok(rpc_c1.includes('protegido_protocolo') && !rpc_c1.includes('protegido_aplicar'), `🚨 C-1 — al cargar se pregunta el protocolo y no se escribe nada (${rpc_c1.join(', ')})`);
+  ok(rpc_c1.filter((f) => f === 'protegido_protocolo').length === 1, 'C-1 — …una sola vez');
+}
+
+/* 2 · Sin las funciones, desde el principio. */
+SIN_FUNCIONES.activo = true;
+rpc_c1.length = 0;
+const intentos2_c1 = intentosProtegidos.length;
+ok(await abrirHorario_c1(), 'C-1 — (sin la protección) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.sinProteccion && !e.editar, `🚨 C-1 — SIN LA PROTECCIÓN: el aviso y la solo lectura DESDE EL PRINCIPIO, sin «Editar horario» (${JSON.stringify(e)})`);
+  ok(rpc_c1.length > 0 && rpc_c1.every((f) => f === 'protegido_protocolo'), `C-1 — …sabido por una lectura, sin intentar guardar (${rpc_c1.join(', ')})`);
+}
+await pulsar('Gestión'); await pulsar('Organización');
+ok(await pulsar('Abrir Mis horarios') && !!(await esperarTexto(/Instituto C1/)), 'C-1 — Mis horarios');
+await page.waitForTimeout(500);
+ok(await page.evaluate(() => ![...document.querySelectorAll('button')].some((b) => /^(Más acciones de|Editar «)/.test(b.getAttribute('aria-label') || b.innerText))),
+  'C-1 — en Mis horarios no se ofrece ni editar ni ninguna acción que no se podría guardar');
+ok(foto_c1() === guardado0_c1 && intentosProtegidos.length === intentos2_c1 && !rpc_c1.includes('protegido_aplicar'), '🚨 C-1 — nada escrito');
+
+/* 3 · Recargar sin las funciones: igual desde el principio (antes, el bloqueo se olvidaba al recargar). */
+rpc_c1.length = 0;
+await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Horario')), 'C-1 — recargar y abrir Horario');
+{
+  const e = await estable_c1();
+  ok(e.sinProteccion && !e.editar, `🚨 C-1 — tras recargar, sigue en solo lectura desde el principio (${JSON.stringify(e)})`);
+}
+
+/* 4 · Una respuesta que no se entiende: solo lectura con su aviso. */
+SIN_FUNCIONES.activo = false; FALLO_PROTOCOLO.modo = 'ilegible';
+ok(await abrirHorario_c1(), 'C-1 — (respuesta ilegible) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.ilegible && !e.editar, `C-1 — una respuesta que no se entiende: «No se ha podido comprobar la protección…» y solo lectura (${JSON.stringify(e)})`);
+}
+
+/* 5 · Sin red, un error del servidor o una respuesta que ni es un objeto: no se bloquea (el guardado volverá a
+   preguntar, como hasta ahora). */
+for (const modo of ['sin_red', 'error', 'incompleta']) {
+  FALLO_PROTOCOLO.modo = modo;
+  ok(await abrirHorario_c1(), `C-1 — (${modo}) se abre Horario`);
+  const e = await estable_c1();
+  ok(e.editar && !e.sinProteccion && !e.ilegible, `C-1 — ${{ sin_red: 'sin red', error: 'un 500', incompleta: 'una respuesta que ni es un objeto' }[modo]} al preguntar: no se bloquea Horarios (${JSON.stringify(e)})`);
+}
+FALLO_PROTOCOLO.modo = null;
+
+/* 6 · Con las funciones de vuelta: al recargar, se edita como siempre. */
+ok(await abrirHorario_c1(), 'C-1 — (de nuevo con la protección) se abre Horario');
+{
+  const e = await estable_c1();
+  ok(e.editar && !e.sinProteccion, `C-1 — con la protección de vuelta, «Editar horario» otra vez (${JSON.stringify(e)})`);
+}
+
+/* 7 · Un borrador abierto NO se pierde si Horarios pasa a solo lectura mientras se edita (antes, el editor se
+   desmontaba). Primero un guardado de verdad (el primero de la sesión pasa por el arranque de la guardia A-bis, que
+   lo deja «en camino» a propósito); después, el borrador, y su guardado choca con una cuenta sin la protección: el
+   escritor bloquea, Horarios pasa a solo lectura, y el borrador sigue abierto con lo hecho. */
+await pulsar('Gestión'); await pulsar('Organización');
+ok(await pulsar('Abrir Mis horarios') && await pulsar('Más acciones de «Instituto C1»') && await pulsar('Cambiar nombre y fechas «Instituto C1»'), 'C-1 — «Cambiar nombre y fechas»');
+await escribir_mh12(0, 'Centro C1');
+ok(await pulsar('Guardar') && await esperarQue_abis(() => (almacen.horarioTop?.horarios || []).some((h) => h.id === 'c1-i' && h.nombre === 'Centro C1'), 10000), 'C-1 — un guardado de verdad (ya con la protección): «Centro C1»');
+await page.waitForTimeout(800);
+ok(await pulsar('Editar «Centro C1»') && !!(await esperarTexto(/Borrador · Centro C1/)), 'C-1 — el borrador de «Centro C1»');
+ok(await pulsar('Añadir actividad'), 'C-1 — «Añadir actividad»');
+await page.fill('[data-borrador-campo="nombre"]', 'Física C1');
+ok(await page.evaluate(() => { const b = document.querySelector('[data-borrador-dia-boton="2"]'); if (!b) return false; b.click(); return true; }), 'C-1 — se marca el martes');
+await page.fill('[data-borrador-campo="inicio"]', '12:00');
+await page.fill('[data-borrador-campo="fin"]', '13:00');
+ok(await pulsar('Añadir'), 'C-1 — «Añadir»');
+await page.waitForTimeout(400);
+const guardado7_c1 = foto_c1();
+SIN_FUNCIONES.activo = true;
+const intentos7_c1 = intentosProtegidos.length;
+ok(await pulsar('Revisar y guardar') && !!(await esperarTexto(/Revisar cambios · Centro C1/)), 'C-1 — «Revisar y guardar»');
+ok(await pulsar('Guardar en mi horario'), 'C-1 — «Guardar en mi horario»');
+await page.waitForTimeout(2500);
+{
+  const t = await page.evaluate(() => document.body.innerText);
+  ok(/Borrador · Centro C1|Revisar cambios · Centro C1/.test(t) && /Física C1/.test(t), `🚨 C-1 — Horarios pasa a solo lectura y EL BORRADOR SIGUE ABIERTO con lo hecho (${t.replace(/\s+/g, ' ').slice(0, 300)})`);
+  ok(/Tu borrador sigue intacto/.test(t) && /todavía no tiene la protección/.test(t), 'C-1 — …y se dice por qué y que el borrador sigue intacto');
+}
+ok(foto_c1() === guardado7_c1 && intentosProtegidos.length === intentos7_c1, '🚨 C-1 — nada escrito');
+SIN_FUNCIONES.activo = false;
+/* Los 404 y 500 que provoca esta sección son el navegador avisando de las respuestas que el doble da a propósito; las
+   excepciones de JavaScript llegan por `pageerror` y no se filtran. */
+{
+  const nuevos = errores.slice(erroresAntes_c1).filter((m) => !/^Failed to load resource: the server responded with a status of (404|500)\b/.test(m));
+  ok(nuevos.length === 0, `C-1 — ni un error en la consola más que los 404/500 provocados${nuevos.length ? `: ${nuevos.join(' | ')}` : ''}`);
+}
+almacen.horarioTop = deAntes_c1.horarioTop;
 
 await salir(browser);

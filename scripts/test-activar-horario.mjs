@@ -461,7 +461,9 @@ console.log('\n── 10. No escribe nada y no hay un segundo detector ──');
 
   const fuente = sinComentarios(leer('src/lib/activarHorario.js'));
   const imports = [...fuente.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort();
-  eq(imports, ['./helpers', './horario'], 'solo importa el motor y helpers');
+  // D-I9 (2026-12-07): también las temporadas horarias, que son puras y no importan nada (se comprueba abajo).
+  eq(imports, ['./helpers', './horario', './temporadasHorario'], 'solo importa el motor, helpers y las temporadas (puras)');
+  eq([...sinComentarios(leer('src/lib/temporadasHorario.js')).matchAll(/from\s+'([^']+)'/g)].length, 0, 'las temporadas no importan nada: no escriben ni llaman a la red');
   ok(/conflictosDelDia\(/.test(fuente), 'usa conflictosDelDia, el detector de la agenda');
   ok(!/seSolapan|minutosDe|conflictosCon|resolverDia\(/.test(fuente), 'no compara horas por su cuenta ni recorre la agenda a su manera: no hay un segundo detector');
   ok(!/supabase|sincronizacion|escritorHorario|escritorOperaciones|guardarOperacionProtegida|saveData|localStorage|indexedDB|fetch\s*\(/.test(fuente),

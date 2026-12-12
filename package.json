@@ -1,7 +1,7 @@
 {
   "name": "josstyle",
   "private": true,
-  "version": "3.165.0",
+  "version": "3.169.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
+    "@tesseract.js-data/cat": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
     "@zxing/library": "^0.21.3",
     "lucide-react": "^0.383.0",
     "papaparse": "^5.4.1",
@@ -17,6 +19,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.12.0",
+    "tesseract.js": "7.0.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

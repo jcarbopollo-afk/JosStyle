@@ -35,22 +35,23 @@
    ⚠️ La fecha llega de `App.jsx` (`hoy`, local): aquí nadie llama a `new Date()`.
    =========================================================================== */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Pencil, Power, ArchiveRestore, MoreHorizontal, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Pencil, Power, ArchiveRestore, MoreHorizontal, Plus, FileUp, MessageCircle } from 'lucide-react';
 import { COLORS } from '../tokens';
 import { hexToRgba, todayISO } from '../lib/helpers';
 import { Card, SectionTitle, PrimaryButton, GhostBtn, Field, TextInput } from '../components/ui';
 import { ChevronDespliegue } from '../components/motion';
 import { Plegable } from '../components/layoutMotion';
 import { normalizarHorarioTop } from '../lib/horario';
-import { gruposDeMisHorarios, estadoDeHorario, accionesDeEstado } from '../lib/estadosHorario';
+import { gruposDeMisHorarios, estadoDeHorario, accionesDeEstado, repartoDelMenu } from '../lib/estadosHorario';
 import {
-  ACCIONES_DE_GESTION, aplicarAccionDeGestion, textoDeHecho, crearHorarioNuevo,
+  ACCIONES_DE_GESTION, aplicarAccionDeGestion, textoDeHecho, crearHorarioNuevo, crearCopiaDeHorario, horariosParaCopiar,
   cambiarNombreYFechas, eliminarDesdeMisHorarios, impactoDeEliminar, fechaParaFormulario,
 } from '../lib/gestionHorarios';
 import { CrearHorario } from './HorarioView';
 import { textoDeFalloAlGuardar } from '../lib/sincronizacion';
 import { diaYMes } from '../lib/fechasFitness';
 import VersionesHorarioView from './VersionesHorarioView';
+import BorradorHorarioView from './BorradorHorarioView';
 
 /* Las acciones del catálogo que ya hacen algo en esta pantalla. Cuando un encargo dé vida a otra, se añade aquí
    (y su prueba) y aparece sola donde `accionesDeEstado` la ponga. */
@@ -89,6 +90,42 @@ const colorDeEstado = (id, accent) => ({
 }[id] || COLORS.textMuted);
 
 const clasesDe = (n) => (n === 0 ? 'Sin clases todavía' : n === 1 ? '1 clase' : `${n} clases`);
+
+/* 🗂 Fase 6 · `docs/20` §8.1 — las maneras de crear un horario, con el mismo peso y «Crear a mano» primero. La pantalla
+   solo existe con más de una (el Asistente y la importación viven en el borrador: sin él, se va directo a «Crear a mano»).
+   Las tres empiezan igual (nombre y de qué es; nace desactivado) y abren el borrador del horario nuevo de una forma. */
+export const MANERAS_DE_CREAR = Object.freeze([
+  Object.freeze({ id: 'mano', titulo: 'Crear a mano', texto: 'Empiezas con el horario vacío y lo rellenas tú, día a día.', icono: Pencil }),
+  Object.freeze({ id: 'asistente', titulo: 'Con el Asistente', texto: 'Le dices lo que quieres («Pon Inglés los lunes de 17 a 18») y te propone los cambios.', icono: MessageCircle }),
+  Object.freeze({ id: 'importar', titulo: 'Importar', texto: 'Desde una foto, un PDF o una tabla pegada.', icono: FileUp }),
+]);
+
+function ElegirComoCrear({ accent, onElegir, onCancelar }) {
+  return (
+    <Card>
+      <div data-mis-horarios-como-crear="">
+        <p className="text-sm font-semibold mb-2" style={{ color: COLORS.text }}>¿Cómo quieres crearlo?</p>
+        <div className="space-y-2">
+          {MANERAS_DE_CREAR.map((m) => {
+            const Icono = m.icono;
+            return (
+              <button key={m.id} type="button" onClick={() => onElegir(m.id)} data-mis-horarios-crear-como={m.id}
+                className="w-full text-left rounded-xl px-3 py-3 toque-44 flex items-start gap-3"
+                style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}>
+                <Icono size={18} aria-hidden="true" style={{ color: accent, flexShrink: 0, marginTop: 2 }} />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold" style={{ color: COLORS.text }}>{m.titulo}</span>
+                  <span className="block text-xs mt-0.5" style={{ color: COLORS.textMuted }}>{m.texto}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" onClick={onCancelar} className="text-xs font-semibold toque-44 mt-2" style={{ color: accent }}>Cancelar</button>
+      </div>
+    </Card>
+  );
+}
 
 function EstadoHorario({ estado, accent }) {
   return (
@@ -220,7 +257,9 @@ function TarjetaHorario({ horario, clases, accent, soloLectura, disponibles, onA
   const [menuAbierto, setMenuAbierto] = useState(false);
   // Un horario guardado sin id no se puede abrir ni cambiar (todo lo busca por id): no se le ofrece nada.
   const acciones = horario.id ? accionesVisibles(estado.id, { soloLectura, disponibles }) : [];
-  const [principal, ...resto] = acciones;
+  /* C-100 — «Editar» siempre fuera del `⋯` (si no es la principal, a su lado); el resto, por grupos (`repartoDelMenu`). */
+  const { principal, fuera, grupos } = repartoDelMenu(acciones);
+  const hayMenu = grupos.length > 0;
   const IconoPrincipal = principal ? ICONO_PRINCIPAL[principal.id] : null;
   const puedeEditar = acciones.some((a) => a.id === 'editar');
   return (
@@ -243,7 +282,15 @@ function TarjetaHorario({ horario, clases, accent, soloLectura, disponibles, onA
               style={{ background: COLORS.surface2, color: COLORS.text, border: `1px solid ${COLORS.border}` }}>
               {IconoPrincipal && <IconoPrincipal size={14} aria-hidden="true" />} {principal.label}
             </button>
-            {resto.length > 0 && (
+            {fuera.map((a) => (
+              <button key={a.id} type="button" onClick={() => onAccion(a.id, horario)}
+                aria-label={`${a.label} «${horario.nombre}»`} data-accion={a.id}
+                className="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold toque-44"
+                style={{ background: COLORS.surface2, color: COLORS.text, border: `1px solid ${COLORS.border}` }}>
+                {ICONO_PRINCIPAL[a.id] && React.createElement(ICONO_PRINCIPAL[a.id], { size: 14, 'aria-hidden': 'true' })} {a.label}
+              </button>
+            ))}
+            {hayMenu && (
               <button type="button" onClick={() => setMenuAbierto((v) => !v)} aria-expanded={menuAbierto}
                 aria-label={`Más acciones de «${horario.nombre}»`}
                 className="ml-auto flex items-center justify-center rounded-xl toque-44" style={{ color: COLORS.textMuted }}>
@@ -252,17 +299,27 @@ function TarjetaHorario({ horario, clases, accent, soloLectura, disponibles, onA
             )}
           </div>
         )}
-        {resto.length > 0 && (
+        {hayMenu && (
           <Plegable abierto={menuAbierto}>
             {() => (
+              /* C-100 — los grupos, separados por una línea fina; «Eliminar», en el suyo y en el color de lo destructivo
+                 (el mismo de su confirmación). Sin fondos ni colores nuevos: el `⋯` sigue siendo una lista discreta.
+                 Cada línea mide de verdad 44 px (antes, 16 px con la zona de toque de `toque-44` encima: las zonas de dos
+                 líneas seguidas se pisaban). */
               <div className="pt-2 flex flex-col" data-mis-horarios-menu={horario.id}>
-                {resto.map((a) => (
-                  <button key={a.id} type="button" data-accion={a.id}
-                    onClick={() => { setMenuAbierto(false); onAccion(a.id, horario); }}
-                    aria-label={`${a.label} «${horario.nombre}»`}
-                    className="text-left text-xs font-semibold px-1 toque-44" style={{ color: COLORS.text }}>
-                    {a.label}
-                  </button>
+                {grupos.map((grupo, i) => (
+                  <div key={grupo.map((a) => a.id).join('-')} role="group" data-mis-horarios-menu-grupo={i}
+                    className="flex flex-col" style={i > 0 ? { borderTop: `1px solid ${COLORS.border}`, marginTop: 4, paddingTop: 4 } : undefined}>
+                    {grupo.map((a) => (
+                      <button key={a.id} type="button" data-accion={a.id} data-destructiva={a.destructiva ? 'si' : undefined}
+                        onClick={() => { setMenuAbierto(false); onAccion(a.id, horario); }}
+                        aria-label={`${a.label} «${horario.nombre}»`}
+                        className="text-left text-xs font-semibold px-1 flex items-center"
+                        style={{ minHeight: 44, color: a.destructiva ? COLORS.negative : COLORS.text }}>
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
                 ))}
               </div>
             )}
@@ -366,7 +423,7 @@ export function motivoParaNoCrear(escritor) {
  */
 export default function MisHorariosView({
   horarioTop, hoy = todayISO(), accent, editor, onIrAAgenda = null, soloLectura = null, onCambiar = null, asignaturas = [],
-  escritor = null, historial = null,
+  escritor = null, historial = null, onGuardarBorrador = null,
 }) {
   const [editando, setEditando] = useState(null);
   const [versionesDe, setVersionesDe] = useState(null); // Paso 8: { horario, guardarAlAbrir }
@@ -377,8 +434,13 @@ export default function MisHorariosView({
   const [bloqueo, setBloqueo] = useState(null);       // { horarioId, comprobacion }: Activar no se ha hecho (N-1)
   const [panel, setPanel] = useState(null);           // { horarioId, tipo }: «Cambiar nombre y fechas» o «Eliminar» abierto
   const [aviso, setAviso] = useState(null);           // { tipo: 'guardando' | 'hecho' | 'pendiente' | 'error', texto, hecho?, abrir? }
-  const [creando, setCreando] = useState(false);      // Paso 5: el formulario de crear, en memoria (nada guardado)
+  const [creando, setCreando] = useState(false);      // Paso 5: false | 'elegir' (Fase 6, `docs/20` §8.1) | 'mano' | 'asistente' | 'importar'
+  const [eligiendoDestino, setEligiendoDestino] = useState(false); // Fase 5 · D-I2: ¿en qué horario se importa?
+  const [importarAlAbrir, setImportarAlAbrir] = useState(false);
+  const [asistenteAlAbrir, setAsistenteAlAbrir] = useState(false); // Fase 6: el horario nuevo se abre en el Asistente
   const ocupado = useRef(false);
+  /* 🛡 C-1 — el borrador que está abierto (ver abajo): sigue abierto aunque Horarios pase a solo lectura. */
+  const borradorAbiertoRef = useRef(null);
   const montado = useRef(true);
   // Se marca al montar Y al desmontar: React (StrictMode, en desarrollo) monta, desmonta y vuelve a montar.
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
@@ -386,7 +448,7 @@ export default function MisHorariosView({
   /* Paso 5 — si era un horario recién creado (`abrir`), es ahora cuando ya existe en la cuenta: se abre el editor. */
   useEffect(() => {
     if (!aviso || aviso.tipo !== 'pendiente' || !escritorAlDia(escritor)) return;
-    setAviso({ tipo: 'hecho', texto: aviso.hecho });
+    setAviso({ tipo: 'hecho', texto: aviso.hecho, ...(aviso.versiones ? { versiones: aviso.versiones } : {}) });
     if (aviso.abrir) setEditando(aviso.abrir);
   }, [aviso, escritor]);
   const datos = useMemo(() => gruposDeMisHorarios(horarioTop, hoy), [horarioTop, hoy]);
@@ -399,12 +461,15 @@ export default function MisHorariosView({
   const clasesDeHorario = (id) => (id ? clasesPorHorario.get(id) || 0 : 0);
 
   /* Qué acciones tienen con qué hacerse en ESTA pantalla: Editar, con el editor; las de gestión, con `onCambiar`. */
+  /* 🗂 Fase 4 — con el historial y el guardado del borrador, «Editar» abre el editor del borrador (`BorradorHorarioView`,
+     `docs/20` §11.2); sin ellos, el editor de siempre (`editor`). */
+  const conBorrador = Boolean(historial) && typeof onGuardarBorrador === 'function';
   const disponibles = useMemo(() => [
-    ...(typeof editor === 'function' ? ['editar'] : []),
+    ...(typeof editor === 'function' || conBorrador ? ['editar'] : []),
     ...(typeof onCambiar === 'function' ? ACCIONES_DE_GESTION : []),
     ...(historial && typeof onCambiar === 'function' ? ACCIONES_DE_VERSIONES : []),
     ...(typeof onCambiar === 'function' ? ACCIONES_DE_EDICION : []),
-  ], [editor, onCambiar, historial]);
+  ], [editor, onCambiar, historial, conBorrador]);
 
   /* Lo guardado de un horario (sus fechas tal cual, también una que no existe) y lo que se iría al eliminarlo. */
   const guardadoDe = (id) => (Array.isArray(horarioTop?.horarios) ? horarioTop.horarios.find((h) => h && h.id === id) || null : null);
@@ -444,7 +509,7 @@ export default function MisHorariosView({
   /* Una acción de la tarjeta. Se calcula sobre el horario de AHORA (no sobre el del pintado anterior); si no se puede,
      se dice por qué y no se escribe nada. Una a la vez: un segundo toque mientras se guarda la primera no hace nada. */
   const ejecutar = (accion, horario) => {
-    if (accion === 'editar') { setBloqueo(null); setPanel(null); setAviso(null); setEditando(horario.id); return; }
+    if (accion === 'editar') { setBloqueo(null); setPanel(null); setAviso(null); setImportarAlAbrir(false); setAsistenteAlAbrir(false); setEditando(horario.id); return; }
     if (ACCIONES_DE_EDICION.includes(accion)) {
       if (typeof onCambiar !== 'function' || soloLectura) return;
       setBloqueo(null); setAviso(null);
@@ -479,9 +544,15 @@ export default function MisHorariosView({
     if (ocupado.current || !puedeCrear) return;
     const no = motivoParaNoCrear(escritor);
     if (no) { setCreando(false); setAviso({ tipo: 'error', texto: no }); return; }
-    const r = crearHorarioNuevo(horarioTop, { ...campos, hoy });
+    /* F4-6 (DC-24) — «Copiar uno de mis horarios»: la copia de siempre (`duplicarHorario`), desactivada y sin fechas. */
+    const r = campos && campos.copiarDe
+      ? crearCopiaDeHorario(horarioTop, { horarioId: campos.copiarDe, nombre: campos.nombre, hoy })
+      : crearHorarioNuevo(horarioTop, { ...campos, hoy });
     if (!r.aplicado) { setCreando(false); setAviso({ tipo: 'error', texto: r.texto }); return; }
     setBloqueo(null);
+    /* Fase 6 — cómo se abre el borrador del horario nuevo: en el Asistente, en «Importar» o vacío. */
+    setImportarAlAbrir(creando === 'importar');
+    setAsistenteAlAbrir(creando === 'asistente');
     setCreando(false);
     ocupado.current = true;
     setAviso({ tipo: 'guardando', texto: 'Guardando…' });
@@ -514,6 +585,37 @@ export default function MisHorariosView({
         leerEstado={() => ahoraRef.current} guardar={(estado) => onCambiar(estado)}
         hoy={hoy} asignaturas={asignaturas} accent={accent} guardarAlAbrir={versionesDe.guardarAlAbrir} alDia={escritorAlDia(escritor)}
         onVolver={() => setVersionesDe(null)} />
+    );
+  }
+
+  /* 🗂 Fase 4 — el editor del borrador. Guardar va por la copia `confirmacion` y el guardado protegido
+     (`confirmarBorrador`); al volver, el aviso ofrece «Ver la versión anterior». */
+  /* 🛡 C-1 — un borrador abierto NO se cierra si Horarios pasa a solo lectura mientras se edita (un conflicto de otro
+     aparato, la guardia, o la cuenta sin la protección): antes el editor desaparecía y lo hecho se perdía. Sigue abierto;
+     guardar ya se niega en solo lectura sin escribir nada («Tu borrador sigue intacto», `confirmarBorrador`). Solo se
+     mantiene si se abrió cuando SÍ se podía editar y el horario sigue existiendo. */
+  if (!editando) borradorAbiertoRef.current = null;
+  /* Fase 5 · D-I2 — dónde se puede importar: los horarios que se pueden editar con el borrador. */
+  const destinosDeImportacion = conBorrador && datos && !soloLectura
+    ? datos.grupos.flatMap((g) => g.horarios).filter((h) => h.id && accionesVisibles(h.estado.id, { soloLectura, disponibles }).some((a) => a.id === 'editar'))
+    : [];
+  if (editando && conBorrador && estadoEditado && (sePuedeEditar || borradorAbiertoRef.current === editando)) {
+    borradorAbiertoRef.current = editando;
+    return (
+      <BorradorHorarioView key={editando} horarioId={editando} horarioTop={horarioTop} historial={historial}
+        leerEstado={() => ahoraRef.current} guardar={onGuardarBorrador} hoy={hoy} asignaturas={asignaturas} accent={accent}
+        avisoAlAbrir={aviso && aviso.tipo === 'hecho' ? aviso : null}
+        importarAlAbrir={importarAlAbrir} asistenteAlAbrir={asistenteAlAbrir}
+        onVolver={() => { setEditando(null); setImportarAlAbrir(false); setAsistenteAlAbrir(false); }}
+        onGuardado={({ texto, resultado }) => {
+          const h = guardado;
+          setEditando(null);
+          setImportarAlAbrir(false);
+          setAsistenteAlAbrir(false);
+          const versiones = h ? { id: h.id } : null;
+          if (resultado === 'pendiente') setAviso({ tipo: 'pendiente', texto, hecho: 'Guardado en tu agenda.', versiones });
+          else setAviso({ tipo: 'hecho', texto, versiones });
+        }} />
     );
   }
 
@@ -565,12 +667,48 @@ export default function MisHorariosView({
       {/* Paso 5 — la acción principal de la pantalla (`docs/20` §7.1). Con el formulario abierto, no se repite. */}
       {puedeCrear && !creando && datos && !datos.vacio && (
         <div data-mis-horarios-crear="">
-          <PrimaryButton accent={accent} icon={Plus} onClick={() => { setBloqueo(null); setAviso(null); setCreando(true); }}>Crear un horario</PrimaryButton>
+          <PrimaryButton accent={accent} icon={Plus} onClick={() => { setBloqueo(null); setAviso(null); setEligiendoDestino(false); setCreando(conBorrador ? 'elegir' : 'mano'); }}>Crear un horario</PrimaryButton>
         </div>
       )}
-      {puedeCrear && creando && (
-        <div data-mis-horarios-formulario="">
-          <CrearHorario accent={accent} onCancelar={() => setCreando(false)} onCrear={crear} />
+      {/* Fase 5 · D-I2 — importar: primero se elige en qué horario (el destino), después se abre su borrador. */}
+      {destinosDeImportacion.length > 0 && !creando && (
+        eligiendoDestino ? (
+          <Card>
+            <div data-mis-horarios-destino="">
+              <p className="text-sm font-semibold" style={{ color: COLORS.text }}>¿En qué horario quieres importar?</p>
+              <p className="text-xs mt-0.5 mb-2" style={{ color: COLORS.textMuted }}>Lo importado se añade a su borrador. Tu agenda no cambia hasta que lo guardes.</p>
+              <div className="space-y-1.5">
+                {destinosDeImportacion.map((h) => (
+                  <button key={h.id} type="button" data-mis-horarios-destino-opcion={h.id}
+                    onClick={() => { setEligiendoDestino(false); setAviso(null); setBloqueo(null); setPanel(null); setImportarAlAbrir(true); setAsistenteAlAbrir(false); setEditando(h.id); }}
+                    className="w-full text-left rounded-lg px-3 py-2 toque-44 flex items-center gap-2" style={{ background: COLORS.surface2 }}>
+                    <span className="text-sm flex-1 min-w-0 truncate" style={{ color: COLORS.text }}>{h.nombre || 'Horario'}</span>
+                    <EstadoHorario estado={h.estado} accent={accent} />
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs mt-2" style={{ color: COLORS.textMuted }}>Para importar en uno nuevo, créalo primero con «Crear un horario».</p>
+              <button type="button" onClick={() => setEligiendoDestino(false)} className="text-xs font-semibold toque-44 mt-1" style={{ color: accent }}>Cancelar</button>
+            </div>
+          </Card>
+        ) : (
+          <button type="button" onClick={() => { setBloqueo(null); setAviso(null); setEligiendoDestino(true); }} data-mis-horarios-importar=""
+            className="inline-flex items-center gap-1 text-xs font-semibold toque-44" style={{ color: accent }}>
+            <FileUp size={13} aria-hidden="true" /> Importar un horario
+          </button>
+        )
+      )}
+      {puedeCrear && creando === 'elegir' && (
+        <ElegirComoCrear accent={accent} onElegir={(id) => setCreando(id)} onCancelar={() => setCreando(false)} />
+      )}
+      {puedeCrear && creando && creando !== 'elegir' && (
+        <div data-mis-horarios-formulario={creando}>
+          {creando !== 'mano' && (
+            <p className="text-xs px-1 mb-2" style={{ color: COLORS.textMuted }}>
+              {creando === 'asistente' ? 'Primero, el nombre. Después se abre su borrador con el Asistente.' : 'Primero, el nombre. Después se abre su borrador para importar.'}
+            </p>
+          )}
+          <CrearHorario accent={accent} onCancelar={() => setCreando(false)} onCrear={crear} copiables={creando === 'mano' ? horariosParaCopiar(horarioTop) : null} />
           <p className="text-xs px-1 mt-2" style={{ color: COLORS.textMuted }}>
             Nace desactivado: no sale en tu agenda hasta que lo actives.
           </p>
@@ -581,6 +719,15 @@ export default function MisHorariosView({
         <p role="status" className="text-xs px-1 font-semibold" data-mis-horarios-aviso={aviso.tipo}
           style={{ color: aviso.tipo === 'error' ? COLORS.warning : COLORS.text }}>
           {aviso.texto}
+          {aviso.tipo === 'hecho' && aviso.versiones && historial && (() => {
+            const h = datos && datos.grupos.flatMap((g) => g.horarios).find((x) => x.id === aviso.versiones.id);
+            return h ? (
+              <button type="button" onClick={() => { setAviso(null); setVersionesDe({ horario: h, guardarAlAbrir: false }); }}
+                className="ml-2 underline toque-44" style={{ color: accent }} data-mis-horarios-ver-anterior="">
+                Ver la versión anterior
+              </button>
+            ) : null;
+          })()}
         </p>
       )}
 
@@ -594,7 +741,7 @@ export default function MisHorariosView({
               <p className="text-xs mt-1 mb-3" style={{ color: COLORS.textMuted }}>Crea uno: nace desactivado y lo activas cuando esté listo.</p>
               {!creando && (
                 <div data-mis-horarios-crear="">
-                  <PrimaryButton accent={accent} icon={Plus} onClick={() => { setAviso(null); setCreando(true); }}>Crear un horario</PrimaryButton>
+                  <PrimaryButton accent={accent} icon={Plus} onClick={() => { setAviso(null); setCreando(conBorrador ? 'elegir' : 'mano'); }}>Crear un horario</PrimaryButton>
                 </div>
               )}
             </>

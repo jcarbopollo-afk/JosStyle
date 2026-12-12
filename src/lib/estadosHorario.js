@@ -178,9 +178,11 @@ export const ACCIONES_MIS_HORARIOS = Object.freeze({
 });
 
 const A = ACCIONES_MIS_HORARIOS;
+/* C-100 (Josué, 2026-12-10) — el `⋯` va por grupos, en este orden: lo del propio horario (nombre y fechas, duplicar),
+   sus versiones, su estado (desactivar, archivar) y, aparte, «Eliminar». El orden de cada `menu` es el de los grupos. */
 const ACTIVO = Object.freeze({
   principal: A.editar,
-  menu: Object.freeze([A.cambiar_nombre_y_fechas, A.desactivar, A.duplicar, A.guardar_version, A.versiones_anteriores, A.archivar, A.eliminar]),
+  menu: Object.freeze([A.cambiar_nombre_y_fechas, A.duplicar, A.guardar_version, A.versiones_anteriores, A.desactivar, A.archivar, A.eliminar]),
 });
 const POR_ESTADO = Object.freeze({
   // Los tres estados activos tienen las mismas acciones: §7.3 solo distingue «Activo».
@@ -194,9 +196,35 @@ const POR_ESTADO = Object.freeze({
   // Archivado: sus versiones, solo para ver (`docs/19` §6.5); recuperar vuelve desactivado (`docs/20` §7.3).
   archivado: Object.freeze({
     principal: A.recuperar,
-    menu: Object.freeze([Object.freeze({ ...A.versiones_anteriores, soloVer: true }), A.duplicar, A.eliminar]),
+    menu: Object.freeze([A.duplicar, Object.freeze({ ...A.versiones_anteriores, soloVer: true }), A.eliminar]),
   }),
 });
+
+/** C-100 — los grupos del `⋯`, en su orden (ids de `ACCIONES_MIS_HORARIOS`). «Editar» no está en ninguno: va siempre
+ *  fuera del menú, como botón. */
+export const GRUPOS_DEL_MENU = Object.freeze([
+  Object.freeze(['cambiar_nombre_y_fechas', 'duplicar']),
+  Object.freeze(['guardar_version', 'versiones_anteriores']),
+  Object.freeze(['desactivar', 'archivar']),
+  Object.freeze(['eliminar']),
+]);
+
+/**
+ * C-100 — cómo enseña la tarjeta unas acciones (`[principal, ...menú]`, las de `accionesVisibles`): `{ principal,
+ * fuera, grupos }`. `principal`, la primera; `fuera`, «Editar» si no es la principal (en un desactivado la principal es
+ * «Activar» y «Editar» sale a su lado, nunca dentro del `⋯`); `grupos`, las demás repartidas en `GRUPOS_DEL_MENU`, en su
+ * orden, sin grupos vacíos. Una acción que no esté en ningún grupo va en uno propio antes de «Eliminar»: nunca se pierde.
+ */
+export function repartoDelMenu(acciones = []) {
+  const lista = (Array.isArray(acciones) ? acciones : []).filter((a) => esObjeto(a) && a.id);
+  const [principal = null, ...resto] = lista;
+  const fuera = resto.filter((a) => a.id === 'editar');
+  const menu = resto.filter((a) => a.id !== 'editar');
+  const grupos = GRUPOS_DEL_MENU.map((ids) => ids.map((id) => menu.find((a) => a.id === id)).filter(Boolean));
+  const sueltas = menu.filter((a) => !GRUPOS_DEL_MENU.some((ids) => ids.includes(a.id)));
+  if (sueltas.length) grupos.splice(GRUPOS_DEL_MENU.length - 1, 0, sueltas);
+  return { principal, fuera, grupos: grupos.filter((g) => g.length) };
+}
 
 /** `{ principal, menu }` del estado, o `null` si el estado no existe. */
 export function accionesDeEstado(estadoId) {

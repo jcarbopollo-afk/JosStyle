@@ -1062,6 +1062,10 @@ export default function App() {
           aplicarSoloLecturaHorario();
         });
         setEscritorHorario(w.vista());
+        /* 🛡 C-1 — ¿tiene la cuenta la protección de los cambios del horario? Se pregunta ya (una lectura), no al
+           primer guardado: sin ella, Horarios entra en solo lectura con su aviso desde el principio (lo pinta la
+           suscripción de arriba). */
+        w.comprobarProtocolo();
       }
       /* ⚠️ **EH F46** — la migración va **sobre lo que devuelve `loadData`**, no
          sobre lo normalizado: el normalizador ya habría tapado lo que hay que
@@ -2504,6 +2508,26 @@ export default function App() {
   };
   recuperarCopiaRef.current = recuperarCopiaApartada;
 
+  /* 🗂 Horarios · Fase 4 — GUARDAR EL BORRADOR del constructor manual (`docs/21`). Lo llama `confirmarBorrador` después
+     de la copia `confirmacion`. Sin asignaturas nuevas, el guardado de siempre (`snapshotAndSave`, con su N-1); con
+     ellas, una sola operación protegida que escribe el horario y Estudios juntos (como `onCambiarConAsignatura`, pero
+     con varias: un borrador puede crear más de una). El asunto lleva todas (`otras`), para que Estudios las bloquee
+     mientras la operación vive (H-12). */
+  const guardarBorradorDeHorario = (nuevo, { asignaturasNuevas = [] } = {}) => {
+    const existentes = new Set((estudios.asignaturas || []).map((a) => a && a.id));
+    const nuevas = (Array.isArray(asignaturasNuevas) ? asignaturasNuevas : []).filter((a) => a && a.id && !existentes.has(a.id));
+    if (!nuevas.length) return snapshotAndSave({ horarioTop: nuevo });
+    const [primera, ...resto] = nuevas;
+    return guardarOperacionProtegida({
+      tipo: 'editar_horario', horario: nuevo,
+      estudiosDespues: { ...estudios, asignaturas: [...(estudios.asignaturas || []), ...nuevas] },
+      asunto: {
+        asignaturaId: primera.id, nombre: primera.nombre || null, accion: 'crear',
+        ...(resto.length ? { otras: resto.map((a) => ({ asignaturaId: a.id, nombre: a.nombre || null })) } : {}),
+      },
+    });
+  };
+
   const snapshotAndSave = (patch, { automatico = false } = {}) => {
     if (parcheTocaHorario(patch) && horarioSoloLecturaRef.current) return Promise.resolve(NO_GUARDA_HORARIO());
     if (patch.horarioTop) { const no = rechazoDeN1(horarioTop, patch.horarioTop); if (no) return Promise.resolve(no); }
@@ -3809,6 +3833,8 @@ export default function App() {
             escritor={escritorHorario}
             /* 🕰 Paso 8 — las versiones: el historial que ya existía; el horario recuperado, por el mismo `onCambiar`. */
             historial={historialDeVersiones()}
+            /* 🗂 Fase 4 — guardar el borrador: el horario y sus asignaturas nuevas en UNA operación (E3 F26, DEP-35). */
+            onGuardarBorrador={guardarBorradorDeHorario}
           />
         );
       case 'negocio':

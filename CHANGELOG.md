@@ -1,5 +1,163 @@
 # CHANGELOG.md
 
+## 2026-12-12 — 🗂 Horarios · el entendimiento del Asistente, rediseñado (v3.169.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: «rediseño profundo del entendimiento del Asistente de Horarios». Especificación, diseño, resultados y
+> límites en `docs/24_HORARIOS_ASISTENTE_ENTENDIMIENTO.md`. **Sigue siendo por reglas** (C-103, DA-09: ni IA generativa, ni
+> claves, ni red). **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué trae
+- **Varias órdenes en un mensaje** («Quita Matemáticas y pon Física el lunes a las 8»): cada una ve lo que cambian las
+  anteriores; una propuesta y **un** paso del borrador (un Deshacer lo quita todo).
+- **Qué clases** se tocan, no solo por nombre: por día, hora, intervalo («entre las cinco y las siete»), parte del día,
+  posición («la última del lunes»), relación («la que va después de Biología»), cuántas («todas», «la») y **excepto**.
+  «Todas las actividades» nunca es un nombre.
+- **Horas con contexto (C-104):** «a las seis» es la hora en la que hay clases (para quitar o cambiar) o la que cae dentro
+  del horario (para poner o mover); si valen las dos, pregunta con dos botones.
+- **Nombres con faltas, tildes, abreviaturas, siglas y errores de dictado** («imformatica», «mates», «EF»), con
+  confianza: si es claro, lo usa y lo dice («Entiendo «imgles» como Inglés»); si no, «¿Te refieres a…?». Nunca mezcla
+  dos asignaturas («Matemáticas 1» ≠ «Matemáticas 2»). Lo confirmado se recuerda en la conversación.
+- **Más órdenes:** renombrar o corregir el nombre, profesor, aula, intercambiar, cambiar inicio/fin/duración, alargar,
+  adelantar o retrasar, sustituir, duplicar, repetir, «si no cabe, el martes», consultas con hora.
+- **Conversación:** «esa», «no, el jueves», «también el viernes», respuestas escritas a las preguntas, y «deshaz» escrito
+  (usa el Deshacer del borrador). La memoria es del borrador que se edita y caduca a los 8 turnos.
+- **Seguridad:** lo dudoso pregunta antes de proponer; una excepción que no se reconoce **para la orden entera**; nada se
+  escribe hasta añadir al borrador y guardar; N-1 en cada línea.
+
+### 🧪 Pruebas
+- `test-asistente-entendimiento` (nueva, en `verificar.sh`): 216/216. Corpus de 605 frases (113 base + 492 variantes):
+  intención, entidades y operación al 100 %, 0 preguntas innecesarias, **0 ejecuciones incorrectas, 0 falsos positivos
+  destructivos**. 8 mutaciones del código, todas detectadas.
+- `test-asistente-horario` (F6): 169/169, con dos comprobaciones dadas la vuelta (🔄 la memoria se conserva tras añadir).
+- Recorrido en Chromium, sección «Horarios E6» (390 y 320 px).
+
+### ⚠️ Limitaciones (`docs/24` §8)
+- Sin probar en el iPhone ni con el dictado real. La app no tiene voz propia (DEP-36); los alias no se guardan entre
+  sesiones (DEP-37). Dos faltas en un nombre siempre preguntan. Corregir algo ya añadido pasa por «deshaz».
+
+## 2026-12-12 — 🗂 Horarios · Fase 6 (Asistente y organización) cerrada en código (v3.168.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Fase 6 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/23_HORARIOS_ASISTENTE.md`), sobre C-102 (`d317860`,
+> aceptada por Josué en su iPhone). **Por reglas**: el Anexo §1 de `docs/17` y DA-09 prevalecen sobre «mediante IA» (C-103).
+> **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué trae
+- **Asistente** en el editor del borrador: órdenes cortas («Pon Inglés los lunes de 17 a 18», «Quita Música del viernes»,
+  «Mueve Inglés del martes al jueves», «Deja el viernes libre», «Copia el lunes al martes», «¿Qué tengo el miércoles?»).
+  Lo que falta lo **pregunta** (días con botones, la hora, hasta cuándo); nunca lo rellena.
+- **Propuesta** arriba y plegable, **línea a línea**, cada una con «Quitar» / «Volver a poner». Una línea que coincidiría
+  con otra actividad (de este u otro horario activo, N-1) **se enseña y no se puede añadir**. «Añadir al borrador» mete las
+  que valen en **un** paso (un Deshacer lo quita todo). Nada llega a la agenda hasta «Revisar y guardar».
+- **Organizar**: qué, cuánto a la semana (horas o veces), cuánto dura cada vez, qué días y entre qué horas (con botones de
+  mañana, mediodía, tarde y noche que escriben sus horas a la vista); reparte en los huecos libres, días separados.
+- **«Crear un horario»** pregunta «¿Cómo quieres crearlo?»: Crear a mano (primero), Con el Asistente, Importar (`docs/20`
+  §8.1); las tres crean el horario desactivado y abren su borrador de esa forma.
+- Fechas concretas («mañana», «el día 14») no tocan la semana tipo: se explica y se remite a la agenda.
+
+### 🧪 Pruebas
+- `test-asistente-horario`: 168/168 (intérprete, preguntas, propuesta, N-1 con otro horario, un paso, consultas,
+  organización, conversación, confirmar por el camino de siempre, ni IA ni red ni guardado). 16 mutaciones, todas detectadas.
+- Recorrido en Chromium, sección «Horarios F6» (58 comprobaciones a 390 y 320 px): nada se escribe hasta guardar; MH5 y
+  MH13 se dan la vuelta para pasar por «Crear a mano». `test-motion-f20` sigue SEALED (se usa `ChevronDespliegue`).
+
+### ⚠️ Limitaciones (`docs/23` §8)
+- Sin probar en el iPhone. Una orden por frase. «A las 3» es las 03:00. Sin fechas concretas ni vigencias. Organizar con
+  una regla simple. Consultas solo del horario que se edita. Trabaja con las horas principales (no las de otra temporada).
+
+## 2026-12-05 — 🗂 Horarios · Fase 5 (Importación) cerrada en código (v3.167.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Cierre técnico de la Fase 5 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/22_HORARIOS_IMPORTACION.md`),
+> con las decisiones D-I1 a D-I5 de Josué (`docs/03` C-95). Commit y push autorizados por Josué solo a esta rama, sobre C-1
+> (`0a1e854`). **Sin probar en el iPhone. Sin integrar en `main` ni publicar.**
+
+### ✅ Qué trae
+- **«Importar un horario»** en Mis horarios: primero se elige **en qué horario** (D-I2) y se abre su borrador en la
+  importación; también desde el editor del borrador.
+- **De dónde:** una foto o un PDF (`SelectorDeArchivos`), o pegar una tabla o un texto. La foto se lee **en el móvil** con
+  `tesseract.js` 7.0.0 y el español, servidos por la propia app en `/ocr/` (D-I1): ni la imagen ni ninguna petición salen
+  fuera. Un PDF con texto se lee con pdf.js sin cargar el OCR; uno escaneado, con el OCR.
+- **Revisión por grupos**, cada fila con su motivo: «Coinciden entre sí» (D-I5: ninguna entra hasta decidir), «Por
+  revisar», «No se pueden añadir» (N-1, C-94), «Repetidas» (D-I4), «Listas para añadir» y «No se importan». «Corregir»,
+  «Está bien», «No importar» y «Volver a incluir».
+- **«Añadir N al borrador»**: solo las listas, en **un** paso («Deshacer» lo quita entero); lo demás se conserva en memoria
+  (D-I3, «Importar (N sin añadir)»). **Nada se guarda** hasta «Revisar y guardar», por el escritor protegido.
+- El motor de conflictos (`comprobarCambio`) no se toca; `aplicarImportacion` sigue sin usarse en ninguna pantalla.
+
+### 🧪 Pruebas
+- `test-importacion-horario`: 180/180, con PDF de verdad leídos con pdf.js (válidos, de dos páginas, sin días, en blanco,
+  malformados, vacíos y cortados). Mutaciones detectadas.
+- Recorrido en Chromium (MH15): texto pegado con todos los casos, resolver, añadir, Deshacer/Rehacer, guardar por el
+  escritor protegido, dos fotos leídas con el OCR real, un PDF con texto, uno escaneado, uno malformado y uno en blanco;
+  ninguna petición fuera de la app; nada escrito al leer o revisar. `verificar.sh` en verde.
+
+### ⚠️ Limitaciones (`docs/22` §8)
+- **Nada probado en un iPhone**: tiempo, memoria de Safari, núcleo SIMD, HEIC, cámara. Fotos y PDF de prueba generados,
+  no reales. ≈ 10 MB más en el despliegue; cada aparato baja ≈ 6 MB solo al importar.
+- A qué Supabase apunta la Preview sigue sin comprobar (`docs/21` §11.6).
+
+## 2026-12-05 — 🛡 Horarios · C-1: el protocolo protegido se comprueba al cargar (v3.166.1; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Corrección autorizada por Josué tras la auditoría de la Preview (`docs/21` §11 y §12). Commit y push autorizados solo a
+> esta rama. **Sin integrar en `main` ni publicar**.
+
+### ✅ Qué cambia
+- Al cargar, Horarios **comprueba sin escribir nada** si el Supabase tiene el protocolo protegido (`comprobarProtocolo`
+  en `src/lib/escritorOperaciones.js`, llamada desde `App.jsx`). Si no lo tiene, o la comprobación falla (sin funciones,
+  error de red, respuesta inesperada), Horarios queda **en solo lectura desde el principio**: el aviso sale de entrada y
+  **«Editar horarios» no se ofrece**, en vez de descubrirlo al fallar un guardado.
+- La comprobación es **una sola consulta compartida** aunque se pida dos veces, y no se repite si ya está bloqueado.
+- Si se estaba editando un borrador cuando Horarios pasa a solo lectura, **el editor sigue abierto y el borrador no se
+  pierde** (`MisHorariosView.jsx`); guardar sigue bloqueado.
+- La protección no se toca: `horarioTop` solo lo escribe su escritor protegido (DEP-35).
+
+### 🧪 Pruebas
+- `test-escritor-operaciones` (sección C-1) y la sección «Horarios C-1» del recorrido en Chromium: instalado, sin
+  funciones, error de red, respuesta inesperada, carga y recarga, transiciones, visibilidad de «Editar horarios», intentos
+  de guardado, borradores conservados y ninguna escritura sin proteger. `verificar.sh` en verde.
+
+### ⚠️ Lo que no arregla
+- La causa del bloqueo en la Preview es de infraestructura (a qué Supabase apunta: `docs/21` §11.6), sin comprobar ni
+  cambiar. Sin probar en el iPhone ni contra un Supabase real (R1).
+
+## 2026-12-05 — 🗂 Horarios · Fase 4 (Constructor manual) terminada con limitaciones documentadas (v3.166.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Cierre de la Fase 4 del rediseño de Horarios (`docs/17` §13; seguimiento completo en
+> `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`). Trabajada con el sistema de trabajo autónomo (C-91, C-93) y subida bloque a
+> bloque con la autorización expresa de Josué: `ba0ccf2` (F4-0 a F4-4), `a4577dc` (F4-5), `1ab6175` y `89fe878` (F4-6),
+> `f1c6f83` (F4-7) y este cierre (F4-8). **Sin integrar en `main` ni publicar**: `main` sigue en v3.162.0.
+
+### ✅ Qué trae la Fase 4
+- **El editor del borrador** (`src/views/BorradorHorarioView.jsx` sobre el motor puro `src/lib/borradorHorario.js`): la
+  agenda de ese horario con cada actividad tocable, la franja «Borrador · …», y **nada cambia hasta «Revisar y guardar»**.
+  El borrador **vive en memoria** (decisión A de Josué, C-93): al salir con cambios se avisa antes.
+- **La hoja de actividad**: nombre con sugerencias, días, horas, «Solo este día» o «Todos los días», `▸ Más opciones`
+  (color, aula, profesor, material, notas, «Cada dos semanas») y **«Vincular con…»** una asignatura de Estudios.
+- **Arrastrar** una actividad por su asa y **cambiar su duración** por el borde, con la hora en directo y botones
+  equivalentes en la hoja; **duplicar** actividades; **copiar y vaciar días**; **franjas horarias** (lista, editar, quitar,
+  añadir, «Generar franjas» con aviso de huérfanas, crear tocando una libre); **deshacer y rehacer** dentro del borrador.
+- **Revisar y guardar**: lo que cambia en palabras, validación (horas imposibles, «cambió mientras»), 🛡 **N-1** sobre la
+  agenda entera y una **versión automática `confirmacion`** antes de escribir por el escritor protegido (DEP-35).
+- **Crear a mano** abre el editor: el formulario de siempre con las **plantillas como botones** y **«Copiar uno de mis
+  horarios»** (la copia nace desactivada, con ids nuevos y sin excepciones).
+- **Exportar** este día o esta semana, en **imagen (PNG) o PDF (A4)**, de todos los activos o de uno, con vista previa y
+  «Compartir o guardar» (`navigator.share` con archivos, o descarga). Sin dependencias nuevas; no escribe nada.
+
+### ⚠️ Limitaciones documentadas (no se dan por buenas)
+- **Esperan a la entrega B** (modelo v2, que C-92 deja sin poder empezar): el borrador persistente con autoguardado,
+  «este día y los siguientes», la vigencia por actividad, las categorías y `diasOcultos`. No se ofrecen en pantalla.
+- **Dos cuestiones de diseño abiertas de F4-6** (`docs/21` §6), sin resolver: cuándo se pregunta el tipo al crear desde
+  una plantilla, y cómo se guarda y dónde aparece «Una plantilla tuya».
+- **R-1 a R-3** (fechas) siguen sin corregir, como en la Fase 3.
+- **Sin probar:** el iPhone (el gesto con el dedo, la hoja de compartir real, el PDF en Archivos/Fotos), Safari, Supabase
+  real con esta rama y las pruebas contra PostgREST local (omitidas sin `HV_PGRST_URL`).
+- **Para publicar:** la instalación en producción (`supabase/horarios-instalacion.sql`, la ejecuta Josué) y la autorización
+  de integrar en `main`, como en la Fase 3.
+
+**Verificación:** `bash scripts/verificar.sh` — TODO CORRECTO (2026-12-05, sobre `f1c6f83`): Chromium 5127 (con las
+secciones MH13 del editor y MH14 de exportar), borrador 224, exportación 70, gestión 235, Motion F20 SEALED 100/100,
+PostgREST omitido. Tras este cierre (solo documentación y la versión), vuelto a pasar el 2026-12-05: TODO CORRECTO
+(Chromium 5127, Motion SEALED, PostgREST omitido).
+
 ## 2026-12-04 — 🗂 Horarios · Fase 3 terminada con limitaciones documentadas (v3.165.0; rama `claude/horarios-fase3-compacto`, sin integrar ni publicar)
 
 > Cierre documental de la Fase 3 del rediseño de Horarios (`docs/17` §13: «Horario · Mis horarios · vista semanal ·
