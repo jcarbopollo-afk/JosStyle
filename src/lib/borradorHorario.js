@@ -39,7 +39,7 @@ import {
 import { textoCanonico } from './guardiaHorario';
 import {
   crearBloqueRapido, anadirColumna, columnasDe, conflictosCon, moverBloque, editarBloque, ALCANCES, duplicarBloque,
-  anadirFila, editarFila, eliminarFila, contarEnFila, filasDe,
+  anadirFila, editarFila, eliminarFila, contarEnFila, filasDe, buscarActividad, buscarAsignaturaDelCatalogo,
 } from './horarioEditor';
 import { generarFranjas, impactoRegenerarFranjas, regenerarFranjas } from './horarioEstructura';
 import {
@@ -293,6 +293,8 @@ export const TEXTOS_HOJA = Object.freeze({
   temporada: 'Las horas de otra temporada no son válidas: la hora de fin tiene que ser después de la de inicio.',
   no_existe: 'Esa actividad ya no está en el borrador.',
   otro_horario: 'Esa actividad es de otro horario.',
+  /* C-106 */
+  juntar_sin_decidir: 'Ya hay una actividad con ese nombre y otros datos: hay que decidir si se unen o siguen aparte.',
 });
 
 /**
@@ -372,6 +374,107 @@ export function guardarHojaEnBorrador(estado, { horarioId, bloqueId = null, nomb
   const ids = [editado.id, ...copias.map((c) => c.id)];
   e = aplicarMasOpciones(e, { actividadId, bloqueIds: ids, mas, asignaturas });
   return { estado: e, bloques: e.bloques.filter((b) => ids.includes(b.id)), asignaturaNueva, error: null };
+}
+
+/* ── C-106 · Juntar actividades sin perder datos (`docs/25` §8.1) ─────────────────────────────────────────
+   Una clase es un bloque; lo que es de TODAS sus clases (profesor, color, material, vínculo con Estudios, notas, icono,
+   alias…) es de su actividad. Juntar = que unas clases pasen a OTRA actividad: se quedan con lo de esa. Lo de la suya
+   no se borra (la actividad sigue ahí, y Deshacer la devuelve tal cual), pero dejaría de verse en esas clases: por eso
+   se enseña antes y se decide (unirlas o que sigan aparte), nunca en silencio. El aula es también de cada clase
+   (`bloque.ubicacion` manda sobre la de la actividad): al unir, la clase conserva la que tenía. */
+const CAMPOS_AL_JUNTAR = [
+  ['persona', 'profesor'], ['color', 'color'], ['material', 'material'], ['asignaturaId', 'vínculo con Estudios'],
+  ['notas', 'notas'], ['icono', 'icono'], ['descripcion', 'descripción'], ['alias', 'alias'], ['etiquetas', 'etiquetas'],
+];
+const valorDe = (a, k) => (Array.isArray(a && a[k]) ? a[k].map((x) => String(x).trim()).filter(Boolean).join(', ') : String((a && a[k]) || '').trim());
+/** Lo de `origen` que dejaría de verse en sus clases si pasaran a `destino` → [{ campo, etiqueta, valor }]. Pura. */
+export function diferenciasAlJuntar(origen, destino) {
+  if (!esObjeto(origen) || !esObjeto(destino) || origen.id === destino.id) return [];
+  return CAMPOS_AL_JUNTAR
+    .filter(([k]) => valorDe(origen, k) && valorDe(origen, k).toLowerCase() !== valorDe(destino, k).toLowerCase())
+    .map(([campo, etiqueta]) => ({ campo, etiqueta, valor: valorDe(origen, campo) }));
+}
+/** Lo que una actividad NUEVA hereda de la de sus clases al cambiarles el nombre (no el vínculo, los alias ni el origen,
+ *  que son del nombre de antes). */
+const HEREDABLES = ['persona', 'color', 'material', 'ubicacion', 'icono', 'tipo', 'notas', 'descripcion', 'prioridad', 'etiquetas'];
+const heredado = (act) => (esObjeto(act) ? Object.fromEntries(HEREDABLES.filter((k) => act[k] !== undefined).map((k) => [k, Array.isArray(act[k]) ? [...act[k]] : act[k]])) : {});
+
+/**
+ * C-105 (`docs/25` §3.2, R6) y C-106 (§8.1) — cambiar el NOMBRE de unas clases (las de UNA actividad) sin perder su
+ * identidad ni sus datos. Pura; es lo que usa el Asistente. (La hoja manual sigue con `guardarHojaEnBorrador`.)
+ *   · Cada clase conserva su bloque (id, día, horas, aula, notas).
+ *   · Si ya hay OTRA actividad que se llama así:
+ *       modo 'unir'   → las clases pasan a ella (con sus datos); cada clase conserva su aula.
+ *       modo 'aparte' → no se unen: siguen con lo suyo (habrá dos actividades con ese nombre).
+ *       sin modo      → se unen solo si no se pierde nada; si se perdería algo, NO se hace (`juntar_sin_decidir`).
+ *   · Si se renombran TODAS las clases de la actividad, no es de Estudios y no hay una asignatura de Estudios con ese
+ *     nombre → se renombra la actividad: el mismo id y todos sus datos.
+ *   · Si no → una actividad nueva que hereda todo lo de la de antes salvo el vínculo, los alias y el origen.
+ *   { estado, enSitio, unida, error }
+ */
+export function renombrarClasesEnBorrador(estado, { horarioId, bloqueIds = [], nombre = '', modo = null, destinoId = null, asignaturas = [], hoy } = {}) {
+  const e0 = normalizarHorarioTop(estado);
+  const texto = String(nombre || '').replace(/\s+/g, ' ').trim();
+  if (!texto) return { estado: e0, error: TEXTOS_HOJA.sin_nombre };
+  const ids = [...new Set(lista(bloqueIds))];
+  const bloques = ids.map((id) => e0.bloques.find((b) => b.id === id));
+  if (!ids.length || bloques.some((b) => !b)) return { estado: e0, error: TEXTOS_HOJA.no_existe };
+  if (bloques.some((b) => b.horarioId !== horarioId)) return { estado: e0, error: TEXTOS_HOJA.otro_horario };
+  const actIds = [...new Set(bloques.map((b) => b.actividadId))];
+  if (actIds.length !== 1) return { estado: e0, error: TEXTOS_BORRADOR.datos };
+  const act = e0.actividades.find((a) => a.id === actIds[0]) || null;
+  if (act && nombreDeActividad(act, asignaturas).trim().toLowerCase() === texto.toLowerCase()) return { estado: e0, error: null, sinCambio: true };
+  /* C-108: con varias actividades de ese nombre, la elegida (`destinoId`); sin elegir, la que encuentra el editor. */
+  const elegida = destinoId ? e0.actividades.find((a) => a.id === destinoId && nombreDeActividad(a, asignaturas).trim().toLowerCase() === texto.toLowerCase()) : null;
+  if (destinoId && !elegida) return { estado: e0, error: TEXTOS_HOJA.no_existe };
+  const encontrada = elegida || buscarActividad(e0, texto, asignaturas);
+  const existente = encontrada && (!act || encontrada.id !== act.id) ? encontrada : null;
+
+  /* 1 · Unir a la que ya se llama así: solo si se decide, o si no se pierde nada. */
+  if (existente && modo !== 'aparte') {
+    const perdidas = act ? diferenciasAlJuntar(act, existente) : [];
+    if (perdidas.length && modo !== 'unir') return { estado: e0, error: TEXTOS_HOJA.juntar_sin_decidir, perdidas };
+    const aulaPropia = act ? String(act.ubicacion || '').trim() : '';
+    const bloquesNuevos = e0.bloques.map((b) => (!ids.includes(b.id) ? b : normalizarBloque({
+      ...b, actividadId: existente.id,
+      /* La clase conserva su aula aunque fuera la de su actividad (el aula también es de cada clase). */
+      ubicacion: b.ubicacion || (aulaPropia && aulaPropia !== String(existente.ubicacion || '').trim() ? aulaPropia : ''),
+      actualizadoEn: new Date().toISOString(),
+    })));
+    return { estado: { ...e0, bloques: bloquesNuevos }, error: null, enSitio: false, unida: existente.id };
+  }
+
+  /* 2 · Renombrar la actividad misma (todas sus clases). */
+  const todasSuyas = act && e0.bloques.filter((b) => b.actividadId === act.id).every((b) => ids.includes(b.id));
+  if (act && todasSuyas && !act.asignaturaId && !buscarAsignaturaDelCatalogo(texto, asignaturas)) {
+    const actividades = e0.actividades.map((a) => (a.id === act.id ? normalizarActividad({ ...a, nombre: texto }) : a));
+    return { estado: { ...e0, actividades }, error: null, enSitio: true };
+  }
+
+  /* 3 · Una actividad nueva que hereda lo de la de antes. Con otra del mismo nombre y «aparte», se crea aquí (la hoja
+     la uniría a la que ya existe); si no, como siempre (la hoja), y luego se completa lo heredado. */
+  if (existente) {
+    const nueva = normalizarActividad({ ...heredado(act), id: uid(), nombre: texto, creadoEn: hoy || null, actualizadoEn: hoy || null });
+    const bloquesNuevos = e0.bloques.map((b) => (ids.includes(b.id) ? normalizarBloque({ ...b, actividadId: nueva.id, actualizadoEn: new Date().toISOString() }) : b));
+    return { estado: { ...e0, actividades: [...e0.actividades, nueva], bloques: bloquesNuevos }, error: null, enSitio: false };
+  }
+  let e = e0;
+  ids.forEach((id, k) => {
+    if (e.error) return;
+    const b = e.bloques.find((x) => x.id === id);
+    const hereda = k === 0 && act ? { profesor: act.persona || '', color: act.color || '', material: lista(act.material) } : null;
+    const col = (e.horarios.find((h) => h.id === horarioId) || { columnas: [] }).columnas.find((c) => c.id === b.columnaId);
+    const r = guardarHojaEnBorrador(e, { horarioId, bloqueId: id, nombre: texto, dias: col && col.dia ? [col.dia] : [], inicio: b.inicio, fin: b.fin, mas: hereda, asignaturas, hoy });
+    e = r.error ? { error: r.error } : r.estado;
+  });
+  if (e.error) return { estado: e0, error: e.error };
+  /* La actividad nueva hereda también el aula, el icono, el tipo, las notas… (la hoja solo pone profesor, color y material). */
+  const nuevaId = (e.bloques.find((b) => b.id === ids[0]) || {}).actividadId;
+  if (act && nuevaId && !e0.actividades.some((a) => a.id === nuevaId)) {
+    const { persona: _p, color: _c, material: _m, ...resto } = heredado(act);
+    e = { ...e, actividades: e.actividades.map((a) => (a.id !== nuevaId ? a : normalizarActividad({ ...a, ...Object.fromEntries(Object.entries(resto).filter(([k, v]) => v !== '' && !(Array.isArray(v) && !v.length) && !(k === 'tipo' && a.tipo !== 'otro'))) }))) };
+  }
+  return { estado: e, error: null, enSitio: false };
 }
 
 /* ── 2 bis² · ARRASTRAR Y CAMBIAR LA DURACIÓN (`docs/20` §11.2, Maestro §7) ─────────────────────────────── */

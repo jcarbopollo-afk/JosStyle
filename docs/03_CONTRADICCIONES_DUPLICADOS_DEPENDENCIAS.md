@@ -2751,3 +2751,85 @@ escrito en el borrador, nunca un dato que no existe. `horasDelTexto` sigue leyen
   escritor protegido, DEP-35): solo con su decisión.
 
 **Lo que no cambia:** C-103 (reglas, sin IA), N-1, la revisión línea a línea, un paso del borrador, DEP-35, C-84.
+
+### C-105 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-12) · Horarios: renombrar sin perder la identidad de la actividad
+
+**Choque.** La Fase 4 (`guardarHojaEnBorrador`, `docs/21`): cambiar el nombre de una clase la pasa a la actividad que se
+llama así o a una nueva, y **no renombra la actividad de antes**, «que es de todos sus días y horarios». El encargo C-105
+de Josué: una actividad tiene que «seguir siendo la misma» cuando se le cambia el nombre, y renombrar no puede llevarse
+por delante lo que no se ha pedido (profesor, color…). Medido en v3.169.0: renombrar todas las Matemáticas a «Álgebra»
+crea una actividad nueva y pierde la profesora y el color (`docs/25` §2.2).
+
+**Lectura que respeta las dos** (`docs/25` §3.2, R6). El **bloque** (la clase) conserva siempre su id, día, horas, aula
+y notas. La **actividad**: si ya existe una con el nombre nuevo, la clase pasa a ella (es «cambiarle la asignatura»); si
+se renombran **todas** las clases de la actividad, en todos los horarios, y no es una asignatura de Estudios, se
+renombra **la actividad misma** (mismo id, profesor, color y material) — no cambia nada fuera de lo pedido, que es lo que
+protegía la Fase 4; en otro caso, una actividad nueva que **hereda** color, profesor y material (no el vínculo con
+Estudios). La hoja de actividad del editor manual no cambia (no es del Asistente).
+
+**Más reglas de C-105** (`docs/25` §3.2): papeles de cada trozo (R1: una hora o un día nunca es un nombre), primero la
+clase y luego el nombre (R2), lo dicho a medias se recuerda (R3), renombrar con un nombre que tiene varias clases se
+pregunta (R4), poner el mismo nombre a actividades distintas se confirma aparte (R5).
+
+**Implementado (v3.170.0, `docs/25` §3.3 y §6).** Un cambio sobre el diseño, con su motivo: el nombre dicho a medias se
+**usa diciéndolo** («Le pongo «Entrene», el nombre que me has dicho antes») en vez de ofrecerlo como botón; ahorra un toque
+y sigue pasando por la propuesta y su revisión. Una expectativa de la batería (I9) contradecía C-104 (una orden nueva
+sustituye la propuesta sin añadir): manda C-104 y la prueba se corrigió diciéndolo.
+
+**Lo que no cambia:** C-103, C-104, N-1, la propuesta revisable, un paso del borrador, D-I8 (el profesor es de la
+actividad), DEP-35 y C-84.
+
+### C-106 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-13) · Horarios: juntar actividades sin perder datos en silencio
+
+**Choque.** C-105 R6: si ya hay una actividad con el nombre nuevo, la clase pasa a ella (y R5 «Sí, a todas» juntaba
+actividades distintas en la primera), sin decir qué dejaba de verse. El encargo C-106 de Josué: juntar no puede perder
+profesor, aula, color, material, nombre ni identidad en silencio; nunca inventar un valor común; enseñar las diferencias
+antes de confirmar; Cancelar no cambia nada y Deshacer devuelve exactamente; un renombrado no puede convertirse en una
+fusión sin que se pida. C-105 a su vez protegía que «cambia Matemáticas por Física» con Física existente es cambiar de
+asignatura (no crear una segunda Física).
+
+**Lectura que respeta las dos** (`docs/25` §8.2). Se mantiene que la clase **puede** pasar a la actividad existente
+(cambiar la relación, nunca fusionar entidades: la de origen se conserva guardada), pero **solo sin pérdidas o con la
+decisión de Josué**: sin datos que dejen de verse se junta como en C-105 (sin pregunta de más); con diferencias se
+pregunta enseñándolas, con «Unir a X» (dejan de verse, dicho) o «Que siga aparte, con lo suyo» (dos actividades con el
+mismo nombre, cada una con sus datos) y Cancelar. El borrador se niega a juntar con pérdidas sin esa decisión
+(`juntar_sin_decidir`). El aula de la actividad de origen pasa a la clase al unir. Cuatro expectativas de
+`test-asistente-identidad` (R11, R16, I3, X3), que pedían el juntar silencioso, se dieron la vuelta (🔄) diciéndolo.
+
+**Más de C-106** (`docs/25` §8.3–8.4): nombre pendiente atado a su borrador y su orden (se olvida al cancelar, al deshacer
+o con otra pregunta; «cancela» escrito nunca es respuesta; una respuesta sin rasgos no elige nada), y un papel por trozo
+antes de leer horas y días (cantidades «las tres de…», el valor del aula o del profesor y el nombre nuevo), con reglas de
+duración relativa antes de quitar y añadir.
+
+**Lo que no cambia:** C-103, C-104, C-105 (salvo R6 en lo dicho), N-1, la propuesta revisable, un paso del borrador,
+la protección de coincidencias, la revisión de cambios en masa, DEP-35 y C-84.
+
+### C-108 — ✅ DECIDIDA POR JOSUÉ (2026-12-13) · Horarios: dos actividades con el mismo nombre → se pregunta cuál
+
+**Choque.** C-106 permite «Que sigan aparte», con dos actividades del mismo nombre. C-104 y C-105 leen un nombre sin
+artículo como «todas las de ese nombre», y C-107 (D4) dejó «añadir» yendo a la primera con un aviso. Juntas, «Cambia el
+profesor de Física a Pedro» tocaba las dos actividades y «Pon Física…» o unir iban a la primera.
+
+**Decisión de Josué (encargo C-108).** Si la orden no permite distinguirlas, se pregunta cuál, con una opción por
+actividad. Nunca todas, nunca la primera, nunca como si fueran la misma. Si la orden ya dice cuál, o solo hay una, no se
+pregunta. Una respuesta ambigua vuelve a preguntar. Deshacer revierte exacto. «Todas», dicho por Josué, sigue siendo
+todas. **Sustituye el aviso de C-107 D4** (K15 se da la vuelta). Detalle: `docs/25` §10.
+
+**Lo que no cambia:** C-103 a C-107 (R7 exacto, «la otra», la hora junto al aula), N-1, la propuesta revisable, un paso
+del borrador, DEP-35 y C-84.
+
+### C-107 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-13) · Horarios: el nombre de antes y «la otra» tras unir o deshacer
+
+**Choque.** C-105 R7: una actividad renombrada en la conversación se sigue reconociendo por su nombre de antes. C-106
+añadió «Unir» (las clases pasan a una actividad que ya tiene otras) y «Que sigan aparte» (dos actividades con el mismo
+nombre). Juntas, R7 traducía «Matemáticas» a TODAS las clases de Física, también la que nunca fue Matemáticas. El
+encargo C-107: nunca modificar una actividad por una referencia de contexto dudosa, y no preguntar de más cuando la
+referencia es inequívoca.
+
+**Lectura que respeta las dos** (`docs/25` §9.5). R7 se mantiene, pero solo cuando el nombre nuevo designa **exactamente**
+las clases renombradas (se recuerdan sus ids). Si no, el nombre de antes no se traduce y se resuelve como cualquier otro.
+«La otra» nunca es la clase de la que se acaba de hablar: si no hay otra, se pregunta. Con dos actividades del mismo
+nombre, añadir una clase dice a cuál va. Que pregunte cuál es una decisión pendiente de Josué (`docs/25` §9.8).
+
+**Lo que no cambia:** C-103 a C-106, N-1, la propuesta revisable, un paso del borrador, las actividades vacías tras unir
+(se conservan: el borrador nunca quita actividades y Deshacer las necesita), DEP-35 y C-84.

@@ -16,8 +16,8 @@
  * no se propone (esa línea no se puede añadir); el chat no escribe (escribe la pantalla del borrador, al confirmar).
  * Puro: no importa interfaz, IA ni Supabase.
  */
-import { DIAS_SEMANA, duracionMinutos, normalizarHora, normalizarHorarioTop } from './horario';
-import { aplicarEnBorrador, componerBorrador, asignaturasDelBorrador, semanaDelBorrador, guardarHojaEnBorrador, LIMITE_PASOS_BORRADOR } from './borradorHorario';
+import { DIAS_SEMANA, duracionMinutos, normalizarHora, normalizarHorarioTop, nombreDeActividad } from './horario';
+import { aplicarEnBorrador, componerBorrador, asignaturasDelBorrador, semanaDelBorrador, guardarHojaEnBorrador, renombrarClasesEnBorrador, LIMITE_PASOS_BORRADOR } from './borradorHorario';
 import { importarFilasEnBorrador } from './importacionHorario';
 import { comprobarCambio } from './activarHorario';
 import { anadirColumna, eliminarBloque, moverBloque } from './horarioEditor';
@@ -39,6 +39,7 @@ const lista = (x) => (Array.isArray(x) ? x : []);
 export const TEXTOS_ASISTENTE = Object.freeze({
   saludo: 'Dime qué quieres cambiar en este horario, con tus palabras. Por ejemplo: «Pon Inglés los lunes de 17 a 18», «Borra todo lo de las seis menos Química», «Pasa la clase de Química al jueves», «Quita Música y pon Teatro el viernes a las 5» o «¿Qué tengo después de Biología?». Te enseño lo que voy a cambiar antes de tocar nada.',
   noEntiendo: 'No he entendido qué quieres hacer. Prueba con una orden como «Pon Inglés los lunes de 17 a 18» o elige una opción.',
+  noHayOtra: 'No hay otra que encaje con lo que dijiste.',
   queHacer: '¿Qué quieres hacer?',
   pregunta: Object.freeze({
     actividad: '¿Qué actividad?',
@@ -399,7 +400,7 @@ export function proponerCambios(intencion, borrador, ctx = {}) {
   const T = TEXTOS_ASISTENTE;
   switch (i.tipo) {
     case 'anadir':
-      return { cambios: lista(i.dias).map((dia) => ({ tipo: 'anadir', nombre: i.actividad, dia, inicio: i.inicio, fin: i.fin })) };
+      return { cambios: lista(i.dias).map((dia) => ({ tipo: 'anadir', nombre: i.actividad, dia, inicio: i.inicio, fin: i.fin, ...(i.actividadId ? { actividadId: i.actividadId } : {}) })) };
     case 'quitar': {
       const { clases: suyas, nombres } = clasesConNombre(clases, i.actividad);
       if (!suyas.length && nombres.length > 1) return { pregunta: { campo: 'actividad', texto: T.pregunta.cualActividad, botones: nombres.map((n) => ({ etiqueta: n, campo: 'actividad', valor: n })) } };
@@ -535,6 +536,7 @@ export function pasarPropuesta(estadoAhora, borrador, cambios = [], { hoy, asign
   }
   let actual = borrador;
   const lineas = [];
+  const hechasEnGrupo = new Map();
   const comprobar = (antesB, despuesB) => {
     const antes = componerBorrador(estadoAhora, antesB);
     const despues = componerBorrador(estadoAhora, despuesB);
@@ -546,7 +548,7 @@ export function pasarPropuesta(estadoAhora, borrador, cambios = [], { hoy, asign
     const marcar = (estado, extra = {}) => lineas.push({ ...base, estado, motivo: TEXTOS_LINEA[estado], ...extra });
     if (fuera.has(indice)) { marcar('quitada'); return; }
     if (c.tipo === 'anadir') {
-      const r = importarFilasEnBorrador(estadoAhora, actual, [{ dia: c.dia, inicio: c.inicio, fin: c.fin, nombre: c.nombre }], { hoy, asignaturas });
+      const r = importarFilasEnBorrador(estadoAhora, actual, [{ dia: c.dia, inicio: c.inicio, fin: c.fin, nombre: c.nombre, ...(c.actividadId ? { actividadId: c.actividadId } : {}) }], { hoy, asignaturas });
       if (r.error) { marcar('no_vale'); return; }
       if (r.aceptadas.length) { actual = { ...r.borrador, pasos: actual.pasos, rehacer: actual.rehacer }; marcar('ok'); return; }
       const rech = r.rechazadas[0] || {};
@@ -579,8 +581,35 @@ export function pasarPropuesta(estadoAhora, borrador, cambios = [], { hoy, asign
       marcar('ok');
       return;
     }
-    /* Renombrar, profesor y aula: la hoja de la actividad (como al editarla a mano), con su nombre, día y horas de ahora. */
-    if (['renombrar', 'profesor', 'aula'].includes(c.tipo) && esObjeto(c.a)) {
+    /* Renombrar (C-105, R6): las clases de una misma actividad que pasan al mismo nombre van JUNTAS, para que si son todas
+       se renombre la actividad (mismo id, profesor y color) en vez de crear otra. La primera línea del grupo lo aplica;
+       las demás ya están hechas. */
+    if (c.tipo === 'renombrar' && esObjeto(c.a)) {
+      const nuevo = String(c.a.nombre || '').trim();
+      if (hechasEnGrupo.has(indice)) { marcar(hechasEnGrupo.get(indice)); return; }
+      const actDe = (id) => (actual.estado.bloques.find((b) => b.id === id) || {}).actividadId;
+      const act = actDe(c.bloqueId);
+      const grupo = lista(cambios).map((x, k) => ({ x, k })).filter(({ x, k }) => !fuera.has(k) && k >= indice && x.tipo === 'renombrar' && esObjeto(x.a)
+        && String(x.a.nombre || '').trim().toLowerCase() === nuevo.toLowerCase() && actDe(x.bloqueId) === act
+        && !hechasEnGrupo.has(k) && actual.estado.bloques.some((b) => b.id === x.bloqueId && b.horarioId === actual.horarioId));
+      const r = aplicarEnBorrador(actual, (est) => renombrarClasesEnBorrador(est, { horarioId: actual.horarioId, bloqueIds: grupo.map((g) => g.x.bloqueId), nombre: nuevo, modo: c.a.modo || null, destinoId: c.a.destinoId || null, asignaturas, hoy }));
+      const resto = (estado) => grupo.filter((g) => g.k !== indice).forEach((g) => hechasEnGrupo.set(g.k, estado));
+      if (r.error || !r.aplicado) {
+        const est = r.error ? 'no_vale' : 'duplicado';
+        resto(est);
+        marcar(est, r.error ? { motivo: r.error } : { motivo: TEXTOS_LINEA.sinCambio });
+        return;
+      }
+      const ch = comprobar(actual, r.borrador);
+      if (!ch) { resto('sin_comprobar'); marcar('sin_comprobar'); return; }
+      if (!ch.puedeGuardar) { resto('coincide'); marcar('coincide', { detalle: lista(ch.lineas) }); return; }
+      actual = { ...r.borrador, pasos: actual.pasos, rehacer: actual.rehacer };
+      resto('ok');
+      marcar('ok');
+      return;
+    }
+    /* Profesor y aula: la hoja de la actividad (como al editarla a mano), con su nombre, día y horas de ahora. */
+    if (['profesor', 'aula'].includes(c.tipo) && esObjeto(c.a)) {
       const ahora = clasesDeVista(actual, { asignaturas }).find((x) => x.id === c.bloqueId);
       if (!ahora) { marcar('no_existe'); return; }
       const nombre = c.tipo === 'renombrar' ? String(c.a.nombre || '').trim() : ahora.nombre;
@@ -708,6 +737,8 @@ function contestar(intencion, campo, valor, ctx, borrador) {
 /** ¿Este texto es una orden nueva (con verbo) y no la respuesta a la pregunta? */
 const esOrdenNueva = (texto) => {
   const t = normalizarTexto(limpiarDictado(texto)).trim();
+  /* «Cancelar» o «deshazlo» escrito en una pregunta también es una orden (C-106): nunca se toma como la respuesta. */
+  if (/^(?:cancela(?:lo)?|cancelar|dejalo|olvidalo|olvida(?:lo)?|da igual|no hagas nada|deshaz(?:lo)?|deshacer)$/.test(t)) return true;
   return RE_VERBO_ORDEN.test(t) || VERBOS.some(([id, re]) => id !== 'consultar' && re.test(t));
 };
 
@@ -717,7 +748,33 @@ const esOrdenNueva = (texto) => {
    borrador una clase nueva su id todavía no existe. Los alias son correcciones confirmadas por Josué en esta
    conversación («imformatica» → Informática): nunca cambian el nombre oficial. */
 export const TURNOS_MEMORIA = 8;
-const memoriaNueva = (horarioId = null) => ({ horarioId, recientes: [], candidatas: [], ultimaActividad: '', ultimaOrden: null, alias: {}, turnos: 0 });
+/* C-105: `nombrePendiente` (un nombre nuevo dicho sin saber aún a qué clase), `foco` (la clase de la que se está hablando
+   en una pregunta), `otras` (las que encajaban con lo dicho y no se eligieron: «no, la otra») y `renombres` (viejo →
+   nuevo, para reconocer una actividad por el nombre que tenía). */
+/* C-107 · R7 recuerda también QUÉ clases se renombraron: «Matemáticas» solo vale por «Física» mientras las clases que se
+   llaman Física sean exactamente esas (no si se unieron a una Física que ya tenía otras, ni si sigue aparte otra Física). */
+function renombresDe(cambios) {
+  const porPar = new Map();
+  for (const c of cambios) {
+    if (c.tipo !== 'renombrar' || !c.bloqueId) continue;
+    const k = `${claveNombre(c.nombre)}→${claveNombre(c.a.nombre)}`;
+    if (!porPar.has(k)) porPar.set(k, { viejo: c.nombre, nuevo: c.a.nombre, ids: [] });
+    porPar.get(k).ids.push(c.bloqueId);
+  }
+  return [...porPar.values()];
+}
+/** Lo recordado y lo nuevo, sin repetir el par viejo→nuevo (sus clases se suman); los doce últimos. */
+function juntarRenombres(antes, nuevos) {
+  const xs = antes.map((x) => ({ ...x, ids: lista(x.ids) }));
+  for (const r of nuevos) {
+    const k = xs.findIndex((y) => claveNombre(y.viejo) === claveNombre(r.viejo) && claveNombre(y.nuevo) === claveNombre(r.nuevo));
+    if (k < 0) { xs.push(r); continue; }
+    const [viejo] = xs.splice(k, 1);
+    xs.push({ ...r, ids: [...new Set([...viejo.ids, ...r.ids])] });
+  }
+  return xs.slice(-12);
+}
+const memoriaNueva = (horarioId = null) => ({ horarioId, recientes: [], candidatas: [], ultimaActividad: '', ultimaOrden: null, alias: {}, turnos: 0, nombrePendiente: '', foco: [], otras: [], renombres: [] });
 function memoriaDe(s, borrador) {
   const m = s.memoria;
   const id = borrador ? borrador.horarioId : null;
@@ -735,7 +792,8 @@ function idsRecientes(m, clases) {
 const descripcion = (id, nombre, dia, inicio, fin) => ({ id, nombre, dia, inicio, fin });
 function recientesDe(cambios) {
   return lista(cambios).flatMap((c) => {
-    if (c.tipo === 'quitar') return [];
+    /* «Quita Física» + «cámbiale el nombre a esa»: la que se acaba de proponer quitar sigue siendo «esa» mientras exista. */
+    if (c.tipo === 'quitar') return [descripcion(c.bloqueId, c.nombre, c.dia, c.inicio, c.fin)];
     if (c.tipo === 'anadir') return [descripcion(null, c.nombre, c.dia, c.inicio, c.fin)];
     if (c.tipo === 'mover') return [descripcion(c.bloqueId, c.nombre, c.a.dia, c.a.inicio, c.a.fin)];
     if (c.tipo === 'renombrar') return [descripcion(c.bloqueId, c.a.nombre, c.dia, c.inicio, c.fin)];
@@ -745,7 +803,10 @@ function recientesDe(cambios) {
 }
 function memoriaParaPlan(m, clases) {
   const nueva = lista(m.recientes).find((r) => !r.id);
-  return { recientes: idsRecientes(m, clases), candidatas: lista(m.candidatas), ultimaActividad: m.ultimaActividad || '', ultimaOrden: m.ultimaOrden, ultimaNueva: nueva || null };
+  return {
+    recientes: idsRecientes(m, clases), candidatas: lista(m.candidatas), ultimaActividad: m.ultimaActividad || '', ultimaOrden: m.ultimaOrden, ultimaNueva: nueva || null,
+    nombrePendiente: m.nombrePendiente || '', foco: lista(m.foco), otras: lista(m.otras), renombres: lista(m.renombres),
+  };
 }
 
 /* ── 6 ter · Fragmentos: «y también el miércoles», «no, el jueves», «mejor a las siete» ── */
@@ -793,17 +854,57 @@ const capitalizar = (t) => {
 const ORDINALES = { primera: 0, primero: 0, segunda: 1, segundo: 1, tercera: 2, tercero: 2, cuarta: 3, cuarto: 3, ultima: -1, ultimo: -1 };
 
 /** La clase o clases que se dicen al contestar «¿Cuál?» (por botón o escrito: «la del martes», «la segunda», «todas»). */
+/** ¿La respuesta señala UNA clase («a la del martes», «la de las seis», «esa»)? «las del martes», «todas», «ambas», no. */
+function esRespuestaSingular(t) {
+  if (/\b(?:todas?|todos?|ambas|ambos|las dos|los dos)\b/.test(t)) return false;
+  return /^(?:(?:a|en|de|y)\s+)?(?:la|el|una|uno|esa|ese|esta|este|aquella|aquel)\b/.test(t);
+}
+
 function idsDeRespuesta(texto, pregunta, vista, ctx) {
-  const ids = lista(pregunta && pregunta.botones).filter((x) => x.campo === 'bloqueId' || x.campo === 'segunda').map((x) => x.valor);
+  let ids = lista(pregunta && pregunta.botones).filter((x) => x.campo === 'bloqueId' || x.campo === 'segunda').map((x) => x.valor);
+  /* «¿A cuál le cambio el nombre?» con muchas clases (sin botones): se elige entre todas. */
+  if (!ids.length && pregunta && pregunta.todas) ids = vista.map((c) => c.id);
   const t = normalizarTexto(texto).trim();
   if (/^(?:todas?|todos?|las dos|los dos|ambas|ambos|las \w+ de ellas)$/.test(t)) return ids;
   const ord = t.match(/^(?:la |el )?(primera|primero|segunda|segundo|tercera|tercero|cuarta|cuarto|ultima|ultimo)$/);
   if (ord) { const k = ORDINALES[ord[1]]; const id = k < 0 ? ids[ids.length - 1] : ids[k]; return id ? [id] : []; }
   const cand = vista.filter((c) => ids.includes(c.id));
-  const o = entenderOrden(`quita ${texto}`, { catalogo: [...new Set(cand.map((c) => c.nombre))], hoy: ctx.hoy });
+  /* R9 · «la de Luis», «con Ana», «la del aula 2.3»: el profesor o el aula dicen cuál (C-105). */
+  const palabras = new Set(t.split(/[^a-z0-9ñ.]+/).filter(Boolean));
+  const porDato = cand.filter((c) => {
+    const p = normalizarTexto(c.profesor || '').split(/\s+/)[0];
+    return (p.length >= 3 && palabras.has(p)) || (c.aula && new RegExp(`\\baula\\s+${normalizarTexto(c.aula).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.])`).test(t));
+  });
+  if (porDato.length && porDato.length < cand.length) return porDato.map((c) => c.id);
+  const o = entenderOrden(`quita ${String(texto).replace(/^\s*(?:a|en)\s+(?=(?:la|el|las|los)\b)/i, '')}`, { catalogo: [...new Set(cand.map((c) => c.nombre))], hoy: ctx.hoy });
   if (!o.objetivo) return [];
+  /* C-106: una respuesta sin nada reconocible («a la de Química», que no está) no elige nada (nunca todas). */
+  const ob = o.objetivo;
+  if (!lista(ob.nombres).length && !lista(ob.dias).length && !lista(ob.horas).length && !ob.parte && !ob.posicion && !ob.relacion) return [];
   const r = resolverObjetivo({ ...o.objetivo, alcance: 'todas' }, cand, {});
   return r.ids || [];
+}
+
+/**
+ * C-108 · El botón (de actividad) que señala una respuesta escrita: «la primera», «la del lunes», «la de las doce», «la de
+ * Luis». Solo si es UNO: si encaja en varios o en ninguno, no se elige (se vuelve a preguntar). Las clases que comparten
+ * todos los botones (otras actividades de la misma orden) no cuentan para distinguir.
+ */
+function botonDeRespuesta(texto, botones, vista, ctx) {
+  const t = normalizarTexto(texto).trim();
+  const ord = t.match(/^(?:la |el |a la |al )?(primera|primero|segunda|segundo|tercera|tercero|cuarta|cuarto|ultima|ultimo)$/);
+  if (ord) { const k = ORDINALES[ord[1]]; return (k < 0 ? botones[botones.length - 1] : botones[k]) || null; }
+  const comunes = botones.map((b) => b.ids).reduce((a, x) => a.filter((id) => x.includes(id)));
+  const propias = botones.map((b) => b.ids.filter((id) => !comunes.includes(id)));
+  const todas = propias.flat();
+  if (todas.length) {
+    const ids = idsDeRespuesta(texto, { botones: todas.map((id) => ({ campo: 'bloqueId', valor: id })) }, vista, ctx);
+    const tocados = botones.filter((b, k) => ids.length && ids.every((id) => propias[k].includes(id)));
+    if (tocados.length === 1) return tocados[0];
+  }
+  /* «la de Luis» o «la que no tiene clases»: lo que dice la etiqueta del botón. */
+  const porEtiqueta = botones.filter((b) => { const e = normalizarTexto(b.etiqueta); const dato = e.split(' · ')[1]; return dato && t.includes(dato); });
+  return porEtiqueta.length === 1 ? porEtiqueta[0] : null;
 }
 
 /** La hora contestada (botón «18:00» o escrito «a las seis»), entre las que se ofrecían si las había. */
@@ -825,10 +926,33 @@ function fijarRespuesta(orden, pregunta, campo, valor, ctx, vista, memoria) {
   const o = { ...orden, fijado: { ...(orden.fijado || {}) }, destino: { ...orden.destino }, objetivo: orden.objetivo ? { ...orden.objetivo } : orden.objetivo };
   const texto = typeof valor === 'string' ? valor : '';
   const t = normalizarTexto(texto).trim();
+  /* C-108 · «¿Cuál?» entre actividades del mismo nombre, contestado por escrito: un botón y solo uno. */
+  const porActividad = lista(pregunta && pregunta.botones).filter((b) => b.campo === campo && Array.isArray(b.ids));
+  if (porActividad.length > 1 && typeof valor === 'string' && !porActividad.some((b) => b.valor === valor)) {
+    const b = botonDeRespuesta(texto, porActividad, vista, ctx);
+    if (!b) return null;
+    if (campo === 'bloqueIds') { o.fijado.ids = b.valor; return { orden: o }; }
+    valor = b.valor;
+  }
   switch (campo) {
+    case 'actividadId': case 'unirCon': {
+      if (typeof valor !== 'string' || !porActividad.some((b) => b.valor === valor)) return null;
+      o.fijado[campo] = valor;
+      return { orden: o };
+    }
     case 'bloqueId': case 'bloqueIds': {
-      const ids = Array.isArray(valor) ? valor : (typeof valor === 'string' && vista.some((c) => c.id === valor)) ? [valor] : idsDeRespuesta(texto, pregunta, vista, ctx);
+      const escrito = !Array.isArray(valor) && !(typeof valor === 'string' && vista.some((c) => c.id === valor));
+      const ids = Array.isArray(valor) ? valor : !escrito ? [valor] : idsDeRespuesta(texto, pregunta, vista, ctx);
       if (!ids.length) return null;
+      /* C-106 · «a la del martes» (UNA) y encajan varias: se pregunta entre esas, sin «Todas». Si son clases de una misma
+         actividad y se le cambia el nombre, es esa actividad (C-105, V2: «la de las seis» = el Gimnasio de lunes a viernes). */
+      if (escrito && ids.length > 1 && esRespuestaSingular(t)) {
+        const acts = new Set(vista.filter((c) => ids.includes(c.id)).map((c) => c.actividadId || c.nombre));
+        if (!(['renombrar', 'sustituir'].includes(o.accion) && acts.size === 1)) {
+          o.fijado = { ...o.fijado, ids: undefined, entre: ids };
+          return { orden: o };
+        }
+      }
       o.fijado.ids = ids;
       return { orden: o };
     }
@@ -901,6 +1025,34 @@ function fijarRespuesta(orden, pregunta, campo, valor, ctx, vista, memoria) {
       if (!d) return null;
       o.destino.duracion = d;
       return { orden: o };
+    }
+    case 'mezclar': {
+      /* C-106: juntarlas (con lo de una) o que cada una siga con lo suyo; «no» / «solo una», elegir una. */
+      const ofrecidos = lista(pregunta && pregunta.botones).filter((x) => x.campo === 'mezclar').map((x) => x.valor);
+      let modo = valor === 'unir' || valor === 'aparte' ? valor : valor === true ? 'unir' : '';
+      if (!modo && /\b(?:aparte|separad[ao]s?|cada una|con lo suyo|sin juntar|no las juntes)\b/.test(t) && ofrecidos.includes('aparte')) modo = 'aparte';
+      else if (!modo && /^(?:si|vale|ok|de acuerdo|a todas|todas|claro|venga|juntalas|junta(?:las)?|unelas|une(?:las)?|unirlas?|juntarlas)\b/.test(t)) modo = 'unir';
+      if (!modo) {
+        if (/^(?:no|solo (?:a )?una|una)\b/.test(t)) return fijarRespuesta(orden, pregunta, 'soloUna', (lista(pregunta && pregunta.botones).find((x) => x.campo === 'soloUna') || {}).valor, ctx, vista, memoria);
+        return null;
+      }
+      o.fijado.mezclar = modo;
+      return { orden: o };
+    }
+    case 'soloUna': {
+      const ids = Array.isArray(valor) ? valor : lista(o.fijado.ids);
+      if (!ids.length) return null;
+      o.fijado = { ...o.fijado, ids: undefined, entre: ids };
+      return { orden: o };
+    }
+    case 'queCambiar': {
+      const que = esObjeto(valor) ? valor.que : /\bnombre\b/.test(t) ? 'nombre' : /\b(?:dia|hora|horas|mover|moverla)\b/.test(t) ? 'destino' : /\bprofe/.test(t) ? 'profesor' : /\baula\b/.test(t) ? 'aula' : '';
+      const ids = esObjeto(valor) ? lista(valor.ids) : lista(o.fijado.ids);
+      if (!que || !ids.length) return null;
+      const datos = { ...(o.datos || {}), cambiaSinMas: false };
+      if (que === 'destino') return { orden: { ...o, datos, fijado: { ids } } };
+      const accion = que === 'nombre' ? 'renombrar' : que;
+      return { orden: { ...o, accion, datos: { fechaConcreta: false }, destino: { ...o.destino, dias: [], horas: [] }, fijado: { ids } } };
     }
     case 'nombreNuevo': {
       const n = capitalizar(texto || valor);
@@ -981,6 +1133,50 @@ function seguir(s, ctx, responder) {
     const catalogo = [...new Set([...vista.map((c) => c.nombre), ...nombresConocidos])];
     let orden = typeof item === 'string' ? entenderOrden(item, { catalogo, alias: memoria.alias, hoy: ctx.hoy }) : item;
 
+    /* «No, me refería a la otra» (C-105): la orden anterior, con las que encajaban y no se eligieron. */
+    if (orden.fragmento && orden.objetivo && orden.objetivo.otra) {
+      const ultima = hechas[hechas.length - 1] || (memoria.ultimaOrden && memoria.ultimaOrden.orden ? memoria.ultimaOrden : null);
+      if (ultima && esObjeto(ultima.orden) && ultima.orden.objetivo) {
+        if (hechas.length) hechas.pop();
+        const otras = lista(memoria.otras).filter((id) => vista.some((c) => c.id === id));
+        if (!otras.length) { respuestas.push(TEXTOS_ASISTENTE.noHayOtra); continue; }
+        const ant = ultima.orden;
+        const { ids: _i, entre: _e, mezclar: _m, ...fij } = ant.fijado || {};
+        cola.unshift({ ...ant, fijado: fij, objetivo: { ...ant.objetivo, nombres: [], dias: [], horas: [], parte: '', posicion: null, relacion: null, anafora: false, otra: false, excepto: [], alcance: 'uno', soloIds: otras } });
+        continue;
+      }
+    }
+    /* «No, Historia no, Música», «no, Música» (C-105): corrige QUÉ actividad era en la orden anterior (la última nombrada). */
+    if (orden.fragmento && orden.datos && orden.datos.correccion && orden.objetivo && lista(orden.objetivo.nombres).length
+      && !lista(orden.destino && orden.destino.dias).length && !lista(orden.destino && orden.destino.horas).length) {
+      const ultima = hechas[hechas.length - 1];
+      if (ultima && esObjeto(ultima.orden) && ultima.orden.objetivo && !['anadir', 'repetir', 'duplicar', 'organizar', 'copiar_dia'].includes(ultima.orden.accion)) {
+        hechas.pop();
+        const nombres = lista(orden.objetivo.nombres).slice().sort((a, b) => (a.desde ?? 0) - (b.desde ?? 0));
+        const ant = ultima.orden;
+        const { ids: _i, entre: _e, mezclar: _m, ...fij } = ant.fijado || {};
+        cola.unshift({ ...ant, fijado: fij, objetivo: { ...ant.objetivo, nombres: [nombres[nombres.length - 1]], dias: [], horas: [], parte: '', posicion: null, relacion: null, anafora: false, otra: false, soloIds: [], excluir: [] } });
+        continue;
+      }
+    }
+    /* «Cambia solamente la del viernes», «una, no todas» (C-105, R4): corrige el alcance de la propuesta que se está viendo. */
+    if (!orden.fragmento && orden.datos && orden.datos.restringe && !orden.datos.nombreNuevo && hechas.length) {
+      const ultima = hechas[hechas.length - 1];
+      if (esObjeto(ultima.orden) && ultima.orden.objetivo) {
+        hechas.pop();
+        const ant = ultima.orden;
+        const sel = orden.objetivo || {};
+        const { ids: _i, entre: _e, mezclar: _m, ...fij } = ant.fijado || {};
+        cola.unshift({
+          ...ant, fijado: fij,
+          objetivo: {
+            ...ant.objetivo, nombres: lista(sel.nombres).some((n) => ['exacto', 'seguro'].includes(n.estado)) ? sel.nombres.filter((n) => ['exacto', 'seguro'].includes(n.estado)) : ant.objetivo.nombres, dias: lista(sel.dias), horas: lista(sel.horas),
+            parte: sel.parte || '', posicion: sel.posicion || null, relacion: null, alcance: 'uno', sinTodas: Boolean(sel.sinTodas), excepto: [], soloIds: lista(ant.fijado && ant.fijado.ids),
+          },
+        });
+        continue;
+      }
+    }
     /* Un fragmento corrige o amplía la orden anterior de este turno (o la última de la conversación). */
     if (orden.fragmento) {
       const ultima = hechas[hechas.length - 1];
@@ -1017,12 +1213,12 @@ function seguir(s, ctx, responder) {
       continue;
     }
 
-    if (orden.accion === 'cancelar') return responder(sesionConMemoria(memoria), { texto: TEXTOS_ASISTENTE.cancelado });
+    if (orden.accion === 'cancelar') return responder(sesionConMemoria(sinPendiente(memoria)), { texto: TEXTOS_ASISTENTE.cancelado });
     if (orden.accion === 'deshacer') {
       if (hechas.length) { hechas.pop(); continue; }
       if (s.propuestaAnterior) { respuestas.push(TEXTOS_ASISTENTE.propuestaQuitada); continue; }
       const hay = lista(ctx.borrador.pasos).length > 0;
-      return responder(sesionConMemoria(memoria), { texto: hay ? TEXTOS_ASISTENTE.deshecho : TEXTOS_ASISTENTE.nadaQueDeshacer, deshacer: hay });
+      return responder(sesionConMemoria(sinPendiente(memoria)), { texto: hay ? TEXTOS_ASISTENTE.deshecho : TEXTOS_ASISTENTE.nadaQueDeshacer, deshacer: hay });
     }
     if (!orden.accion) {
       const vieja = interpretarOrden(orden.original || orden.texto || String(item || ''), { actividades: catalogo });
@@ -1030,7 +1226,7 @@ function seguir(s, ctx, responder) {
       continue;
     }
 
-    const r = planificarOrden(orden, { clases: vista, clasesBase: base, memoria: memoriaParaPlan(memoria, vista), alias: memoria.alias, hoy: ctx.hoy });
+    const r = planificarOrden(orden, { clases: vista, clasesBase: base, memoria: memoriaParaPlan(memoria, vista), alias: memoria.alias, hoy: ctx.hoy, actividades: actividadesParaPlan(ctx) });
     if (r.repetirOrden && memoria.ultimaOrden && esObjeto(memoria.ultimaOrden.orden)) {
       const ant = memoria.ultimaOrden.orden;
       const dias = lista(orden.destino.dias).length ? orden.destino.dias : lista(orden.objetivo && orden.objetivo.dias);
@@ -1039,9 +1235,26 @@ function seguir(s, ctx, responder) {
       respuestas.push(TEXTOS_PLAN.nadaQueRepetir);
       continue;
     }
+    /* «Cámbiale el nombre a la de las diez, ponle Tecnología» (C-105): si lo que falta es el nombre y la orden siguiente
+       solo lo dice, es la misma orden. */
+    if (r.pregunta && r.pregunta.campo === 'nombreNuevo' && typeof cola[0] === 'string') {
+      const sig = entenderOrden(cola[0], { catalogo, alias: memoria.alias, hoy: ctx.hoy });
+      const so = sig.objetivo || {};
+      const sinRef = !lista(so.nombres).length && !lista(so.dias).length && !lista(so.horas).length && !so.parte && !so.posicion && !so.relacion && !so.anafora;
+      if (['renombrar', 'sustituir'].includes(sig.accion) && sig.datos && sig.datos.nombreNuevo && sinRef) {
+        cola.shift();
+        cola.unshift({ ...r.orden, fijado: { ...(r.orden.fijado || {}), nombreNuevo: sig.datos.nombreNuevo.nombre } });
+        continue;
+      }
+    }
     if (r.pregunta) {
       const candidatas = lista(r.pregunta.botones).filter((x) => x.campo === 'bloqueId').map((x) => x.valor);
       memoria = candidatas.length ? { ...memoria, candidatas } : memoria;
+      /* R3 · lo dicho a medias se recuerda: el nombre nuevo sin clase, y la clase de la que se pregunta. */
+      const ro = r.orden || {};
+      /* C-106: el nombre pendiente solo vive mientras se sigue con ESE cambio de nombre: otra pregunta lo olvida. */
+      const pendiente = ['renombrar', 'sustituir'].includes(ro.accion) ? ((ro.fijado && ro.fijado.nombreNuevo) || (ro.datos && ro.datos.nombreNuevo && ro.datos.nombreNuevo.nombre) || memoria.nombrePendiente || '') : '';
+      memoria = { ...memoria, nombrePendiente: pendiente || '', foco: lista(r.foco).length ? r.foco : lista(memoria.foco) };
       const previo = [...respuestas, ...lista(r.avisos)];
       return parar({ orden: r.orden, pregunta: r.pregunta, pendiente: r.pregunta.campo, intencion: null }, { texto: [...previo, r.pregunta.texto].join('\n'), botones: r.pregunta.botones || [], escribir: Boolean(r.pregunta.escribir) });
     }
@@ -1062,15 +1275,28 @@ function seguir(s, ctx, responder) {
   const ultimaHecha = hechas[hechas.length - 1];
   if (cambios.length) {
     const ultimoNombre = cambios[cambios.length - 1].nombre;
-    memoria = { ...memoria, recientes: recientesDe(cambios), candidatas: [], ultimaActividad: ultimoNombre || memoria.ultimaActividad, ultimaOrden: ultimaHecha ? { orden: ultimaHecha.orden, intencion: ultimaHecha.intencion } : memoria.ultimaOrden, turnos: 0 };
+    /* «No, la otra»: las que encajaban con lo dicho (o se ofrecieron) y no se tocaron. */
+    const tocadas = new Set(lista(ultimaHecha && ultimaHecha.cambios).map((c) => c.bloqueId).filter(Boolean));
+    const nombresTocados = new Set(lista(ultimaHecha && ultimaHecha.cambios).map((c) => c.nombre));
+    const ofrecidas = lista(memoria.candidatas).filter((id) => !tocadas.has(id));
+    const otras = ofrecidas.length ? ofrecidas : base.filter((c) => nombresTocados.has(c.nombre) && !tocadas.has(c.id)).map((c) => c.id);
+    const renombres = juntarRenombres(lista(memoria.renombres), renombresDe(cambios));
+    memoria = { ...memoria, recientes: recientesDe(cambios), candidatas: [], ultimaActividad: ultimoNombre || memoria.ultimaActividad, ultimaOrden: ultimaHecha ? { orden: ultimaHecha.orden, intencion: ultimaHecha.intencion } : memoria.ultimaOrden, turnos: 0, nombrePendiente: '', foco: [], otras, renombres };
     const aviso = [...new Set([...respuestas, ...avisos])].join(' ');
     return mostrarPropuesta({ ...sesionConMemoria(memoria), hechas, aviso }, cambios, [], ctx, responder);
   }
   const texto = [...new Set(respuestas)].join('\n') || TEXTOS_ASISTENTE.noEntiendo;
-  return responder(sesionConMemoria(memoria), { texto });
+  return responder(sesionConMemoria(sinPendiente(memoria)), { texto });
 }
 
 const sesionConMemoria = (memoria) => ({ ...sesionVacia(), memoria });
+/** Las actividades del borrador con su nombre de verdad (el de Estudios si está vinculada): el plan las mira para saber
+ *  si un nombre nuevo ya es de otra actividad y qué datos tiene cada una (C-106). */
+const actividadesParaPlan = (ctx) => lista(ctx.borrador && ctx.borrador.estado && ctx.borrador.estado.actividades)
+  .filter(esObjeto).map((a) => ({ ...a, nombre: nombreDeActividad(a, lista(ctx.asignaturas)) }));
+/* C-106 · Al cancelar, al deshacer, al contestar sin proponer nada o al pasar a otra cosa, el nombre pendiente se olvida:
+   nunca se aplica después a una clase por una referencia vieja. */
+const sinPendiente = (m) => (esObjeto(m) ? { ...m, nombrePendiente: '' } : m);
 
 /**
  * Un turno de la conversación.
@@ -1085,7 +1311,7 @@ export function dialogoAsistente(sesion, entrada, ctx = {}) {
   const s0 = esObjeto(sesion) ? { ...sesionVacia(), ...sesion } : sesionVacia();
   const { borrador } = ctx;
   const responder = (sig, respuesta) => ({ sesion: sig, respuesta: { botones: [], escribir: false, propuesta: null, deshacer: false, ...respuesta } });
-  if (!esObjeto(entrada) || entrada.cancelar) return responder(sesionConMemoria(esObjeto(borrador) ? memoriaDe(s0, borrador) : null), { texto: entrada && entrada.cancelar ? TEXTOS_ASISTENTE.cancelado : TEXTOS_ASISTENTE.saludo });
+  if (!esObjeto(entrada) || entrada.cancelar) return responder(sesionConMemoria(esObjeto(borrador) ? sinPendiente(memoriaDe(s0, borrador)) : null), { texto: entrada && entrada.cancelar ? TEXTOS_ASISTENTE.cancelado : TEXTOS_ASISTENTE.saludo });
   if (!esObjeto(borrador)) return responder(sesionVacia(), { texto: TEXTOS_ASISTENTE.noEntiendo });
   const memoria = memoriaDe(s0, borrador);
   const s = { ...s0, memoria: { ...memoria, turnos: memoria.turnos + 1 } };
@@ -1118,7 +1344,7 @@ export function dialogoAsistente(sesion, entrada, ctx = {}) {
 
   if (entrada.boton && esObjeto(entrada.boton)) {
     const { campo, valor } = entrada.boton;
-    if (campo === 'cancelar') return responder(sesionConMemoria(s.memoria), { texto: TEXTOS_ASISTENTE.cancelado });
+    if (campo === 'cancelar') return responder(sesionConMemoria(sinPendiente(s.memoria)), { texto: TEXTOS_ASISTENTE.cancelado });
     return conDato(campo, valor, '');
   }
   const texto = String(entrada.texto ?? '').trim();
@@ -1129,8 +1355,16 @@ export function dialogoAsistente(sesion, entrada, ctx = {}) {
   const trozos = separarOrdenes(limpiarDictado(texto));
   const hechasPrevias = s.propuesta && lista(s.hechas).length ? s.hechas : [];
   /* «y también el viernes», «además…» con una propuesta sin añadir: se suma a ella (no la sustituye). */
-  const seSuma = /^(?:y\s+|e\s+)?(?:tambien|ademas)\b/.test(normalizarTexto(trozos[0] || ''));
+  const seSuma = /^(?:y\s+|e\s+)?(?:tambien|ademas)\b/.test(normalizarTexto(trozos[0] || '')) || esRestriccion(trozos[0], s, borrador, ctx);
   return seguir({ ...sesionConMemoria(s.memoria), hechas: hechasPrevias.length && (seSuma || esFragmento(trozos[0], s, borrador, ctx)) ? hechasPrevias : [], propuestaAnterior: Boolean(s.propuesta), cola: trozos.length ? trozos : [texto] }, ctx, responder);
+}
+
+/** ¿El primer trozo corrige el alcance de la propuesta («solo la del viernes», «una, no todas»)? */
+function esRestriccion(trozo, s, borrador, ctx) {
+  if (!trozo || !s.propuesta) return false;
+  const catalogo = [...new Set(clasesDeVista(borrador, { asignaturas: ctx.asignaturas }).map((c) => c.nombre))];
+  const o = entenderOrden(trozo, { catalogo, alias: (s.memoria || {}).alias, hoy: ctx.hoy });
+  return Boolean(o.datos && o.datos.restringe && !o.datos.nombreNuevo);
 }
 
 /** ¿El primer trozo es un fragmento («también el miércoles», «no, mejor a las siete»)? */

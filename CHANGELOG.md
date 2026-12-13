@@ -1,5 +1,112 @@
 # CHANGELOG.md
 
+## 2026-12-13 — 🗂 Horarios · actividades con el mismo nombre: se pregunta cuál (C-108, v3.172.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Decisión de Josué tras la auditoría C-107. Detalle en `docs/25` §10; decisión C-108 en `docs/03`. Por reglas (sin IA
+> ni red). **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué cambia
+- Con dos o más actividades del mismo nombre, si la orden no dice cuál, el Asistente pregunta: «Hay 2 actividades
+  «Física». ¿Cuál?», con una opción por actividad («Física — lunes, 08:00 y 1 más», «Física — martes, 10:00»). Vale para
+  cambiar el profesor o el aula, quitar, añadir («¿Con cuál va la clase nueva?») y unir («¿A cuál la uno?», con «Que
+  siga aparte»).
+- Se puede contestar tocando o escribiendo («la del martes», «la de Luis», «la primera»). Si la respuesta no dice cuál,
+  vuelve a preguntar. Cancelar no cambia nada; Deshacer devuelve el borrador exacto.
+- Si la orden ya dice cuál (día, hora, profesor, aula) o solo hay una, no pregunta. «Todas», dicho, son todas.
+- Sustituye el aviso de C-107 («la clase nueva va con la primera»).
+
+### 🧪 Pruebas
+- `test-asistente-fiabilidad`: 123 → **156** (L1–L33; K15 dada la vuelta). Identidad 101/101, entendimiento 216/216,
+  horario 169/169.
+- Mutaciones de C-108: **11/11** (más una equivalente). C-107 6/6 (la del aviso ya no aplica). C-106 26/26.
+- Recorrido de Chromium: paso «C-108» en la sección de C-106 (87 comprobaciones en la sección).
+
+## 2026-12-13 — 🔎 Horarios · auditoría final de C-105/C-106 (C-107, v3.171.1; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: auditar C-105 y C-106 antes de decidir una Preview para probar el Asistente en el iPhone. Sin
+> rediseño. Detalle en `docs/25` §9; decisión C-107 en `docs/03`. **Sin commit ni push (no autorizados).**
+
+### 🐞 Defectos encontrados y corregidos
+- **D1 · El nombre de antes tras unir:** después de unir Matemáticas a Física, «Quita Matemáticas» proponía quitar también
+  la Física de Luis, y «Cambia el profesor de Matemáticas» se lo cambiaba a Luis. Ahora el nombre de antes solo vale si
+  designa exactamente las clases renombradas.
+- **D2 · Una hora perdida junto a un aula:** «Cambia el aula de la del lunes de las 12 a la 1.4» perdía «las 12» y
+  preguntaba de más.
+- **D3 · «La otra» era la misma:** tras renombrar o deshacer, «Quita la otra» proponía la clase de la que se acababa de
+  hablar. Ahora pregunta, u ofrece las que no se tocaron.
+- **D4 · Dos actividades con el mismo nombre:** «Pon Física…» iba a la primera en silencio; ahora lo dice. Si debe
+  preguntar cuál, lo decide Josué.
+
+### ✅ Comprobado sin defectos
+- Las actividades que quedan vacías al unir no aparecen en la cuadrícula, la agenda, Hoy, el calendario ni la
+  exportación. Salen en la lista de actividades con 0 usos, como cualquier actividad sin clases. Se conservan a
+  propósito: el borrador nunca quita actividades y Deshacer las necesita.
+- La cadena renombrar / deshacer / profesor / unir / aula / deshacer conserva ids, datos y lo que se guardaría.
+- Divergencia con `main` (`13b5056`): solo conflictos de texto (CHANGELOG, HANDOFF, package.json). Recomendación en
+  `docs/25` §9.7.
+
+### 🧪 Pruebas
+- `test-asistente-fiabilidad` 108 → **123** (K1–K15), identidad 101/101, entendimiento 216/216, horario 169/169.
+  Mutaciones de C-107 **7/7**, C-106 26/26.
+
+## 2026-12-13 — 🗂 Horarios · fiabilidad del Asistente (C-106, v3.171.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: «cierre de fiabilidad del Asistente: identidad, renombrados, contexto y resolución de referencias».
+> Auditoría, reglas, resultados y límites en `docs/25` §8; decisión C-106 en `docs/03`. Por reglas (C-103, DA-09).
+> **Sin commit ni push (no autorizados). Sin probar en el iPhone.** C-105 sigue en el mismo árbol, también sin commit.
+
+### ✅ Qué trae
+- **Juntar sin perder datos:** cambiar el nombre a uno que ya tiene otra actividad enseña lo que dejaría de verse
+  (profesor, color, material…) y pregunta «Unirla a X» o «Que siga aparte, con lo suyo»; Cancelar no cambia nada y
+  Deshacer devuelve exacto. Sin diferencias, no pregunta de más. El borrador se niega a juntar con pérdidas sin decidir.
+  La clase conserva su aula y la actividad de origen no se borra.
+- **Nombre pendiente fiable:** «Cámbiale el nombre a Entrenamiento» → «A la del martes» pregunta entre las del martes;
+  «Cancelar» escrito cancela; otra orden con pregunta lo olvida; «a la de Química» (que no existe) o «la que sea» no
+  eligen nada.
+- **Cantidades, aulas y duraciones:** «las tres de Matemáticas» es una cantidad (no las 15:00); «Cambia el aula de Física
+  a la 2.3» pone el aula 2.3; «Ponle media hora más a Inglés» alarga y «Quítale media hora a Inglés» acorta (antes
+  proponía **quitar** las clases).
+
+### 🧪 Pruebas
+- `test-asistente-fiabilidad` (nueva, en `verificar.sh`), escrita antes del motor: línea base 30/72 → **86/86**;
+  reservados 21/22 → **22/22**. Mutaciones **26/26** (23/26 al principio). `test-asistente-identidad` 101/101 con
+  reservados (4 expectativas 🔄 por la nueva decisión). Sección «Horarios C-106» del recorrido de Chromium (32, a 390 y
+  320 px).
+
+## 2026-12-12 — 🗂 Horarios · identidad y renombrado del Asistente (C-105, v3.170.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué tras probar v3.169.0 en el iPhone (con un vídeo): «auditoría y rediseño profundo de la identidad de
+> actividades, resolución de nombres y renombrado». Diagnóstico, diseño, resultados y límites en
+> `docs/25_HORARIOS_ASISTENTE_IDENTIDAD.md`; decisión C-105 en `docs/03`. Sigue siendo por reglas (C-103, DA-09). **Sin
+> commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### 🎥 Lo que pasaba en el vídeo
+- «Cambia el nombre a entrene» tomaba «entrene» como la clase, preguntaba el nombre **antes** de comprobarla y luego decía
+  que no había ninguna «entrene».
+- «Cambia el nombre de a las 6:00 de la tarde» partía en «a» y tomaba la hora como nombre nuevo; con «Todas (7)» proponía
+  llamar «Las 6:00 de la Tarde» a siete clases de cuatro actividades distintas.
+
+### ✅ Qué trae
+- **Papeles:** el nombre nuevo y la clase se separan por su papel en la frase (`partesRenombrar`). Una hora, un día, una
+  cantidad o «la de las diez» nunca son un nombre. Valen «ponle X a Y», «renombra Y como X», «Y ahora se llama X», «quiero
+  que Y se llame X», «cambia Y por X», «cambia todas las de Y a X» (eso ya no es moverla), «no se llama Y, se llama X».
+- **Primero la clase, luego el nombre**, y lo dicho a medias se recuerda: «Cambia el nombre a Entrene» → «¿A cuál le pongo
+  «Entrene»?» con las clases; «Cambia Matemáticas del lunes» → «¿Qué le cambio?» → «Ponle Física» cambia esa.
+- **Nada en masa sin decirlo:** un nombre con varias clases pregunta (con «Todas»); ponerle el mismo nombre a actividades
+  distintas pide confirmación aparte; «Cambia solamente la del viernes», «una, no todas», «No, me refería a la otra» y
+  «No, Historia no, Música» corrigen sin empezar de nuevo.
+- **Identidad:** la clase conserva siempre su bloque; si se renombran todas las clases de una actividad, es la misma
+  actividad (mismo profesor y color); si solo algunas, la nueva hereda profesor, color y material. Un nombre cambiado en
+  la conversación se sigue reconociendo («Física ahora se llama Química»).
+- **Opciones que se distinguen:** si dos botones se leerían igual, llevan el profesor o el aula; «la de Luis» contesta.
+
+### 🧪 Pruebas
+- `test-asistente-identidad` (nueva, en `verificar.sh`), escrita **antes** del motor: línea base 30/69 en v3.169.0
+  (0/9 en «evita renombrados masivos») → 78/78. Reservados (ejecutados solo al final): 17/22 en la primera pasada, 21/22
+  tras corregir los defectos generales (queda «las tres de Matemáticas», leído como hora). 14 mutaciones detectadas.
+- Sección «Horarios C-105» del recorrido de Chromium (27, a 390 y 320 px). `test-asistente-entendimiento` 216/216 y
+  `test-asistente-horario` 169/169 sin tocar expectativas.
+
 ## 2026-12-12 — 🗂 Horarios · el entendimiento del Asistente, rediseñado (v3.169.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
 
 > Encargo de Josué: «rediseño profundo del entendimiento del Asistente de Horarios». Especificación, diseño, resultados y

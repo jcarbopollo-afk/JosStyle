@@ -23082,6 +23082,256 @@ for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) del
 for (const [k, v] of Object.entries(deAntes_e6)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
 await page.reload({ waitUntil: 'networkidle' });
 
+/* ── Horarios C-105 · el renombrado del Asistente, tocándolo (`docs/25`) ────────────────────────────────────────────
+   El vídeo del iPhone (2026-12-12): «Cambia el nombre a entrene» preguntaba el nombre y luego decía que no había
+   ninguna «entrene»; «Cambia el nombre de a las 6:00 de la tarde» + «Todas» renombraba siete clases a «Las 6:00 de la
+   Tarde». Un horario activo «Instituto R5»: Matemáticas lunes y miércoles 08–09 (profesora Ana Ruiz), Fútbol lunes y
+   miércoles 18–19, Historia jueves 18–19. Se comprueba TOCÁNDOLO:
+     · «Cambia el nombre a Entrene»: pregunta A CUÁL (con las clases), no el nombre; se toca Historia → una línea;
+     · «Cambia el nombre de a las 6:00 de la tarde» + «Todas»: pregunta el nombre (nunca «6:00 de la tarde»); «Entrene»
+       → avisa de que son actividades distintas; «Sí, a todas» → tres líneas;
+     · «Cambia todas las de Matemáticas a Álgebra» → «Añadir al borrador» → el lunes dice Álgebra; «Deshacer» la devuelve;
+     · a 320 y 390 px nada se sale de lado; ni una escritura en la cuenta; ni un error en la consola.
+   ⚠️ Sufijo `_c105`; usa los ayudantes de E6. Deja `almacen` como estaba. */
+const deAntes_c105 = Object.fromEntries([...new Set(Object.keys(almacen))].filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+if (!('horarioTop' in deAntes_c105)) deAntes_c105.horarioTop = undefined;
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_c105 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('r5-i', 'Instituto R5', { tipo: 'otro' })],
+  actividades: [{ id: 'r5-mat', nombre: 'Matemáticas', persona: 'Ana Ruiz' }, { id: 'r5-fut', nombre: 'Fútbol' }, { id: 'r5-his', nombre: 'Historia' }],
+  bloques: [
+    { id: 'r5m1', horarioId: 'r5-i', columnaId: 'r5-i-c1', inicio: '08:00', fin: '09:00', actividadId: 'r5-mat' },
+    { id: 'r5m3', horarioId: 'r5-i', columnaId: 'r5-i-c3', inicio: '08:00', fin: '09:00', actividadId: 'r5-mat' },
+    { id: 'r5f1', horarioId: 'r5-i', columnaId: 'r5-i-c1', inicio: '18:00', fin: '19:00', actividadId: 'r5-fut' },
+    { id: 'r5f3', horarioId: 'r5-i', columnaId: 'r5-i-c3', inicio: '18:00', fin: '19:00', actividadId: 'r5-fut' },
+    { id: 'r5h4', horarioId: 'r5-i', columnaId: 'r5-i-c4', inicio: '18:00', fin: '19:00', actividadId: 'r5-his' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+const botones_c105 = (campo) => page.evaluate((c) => [...document.querySelectorAll(`[data-asistente-boton="${c}"]`)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), campo);
+const tocaBoton_c105 = (campo, re) => page.evaluate(([c, src]) => { const x = [...document.querySelectorAll(`[data-asistente-boton="${c}"]`)].find((e) => new RegExp(src).test(e.innerText)); if (!x) return false; x.click(); return true; }, [campo, re.source]);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(1\)/i)), 'C-105 — Mis horarios, con Instituto R5');
+await page.waitForTimeout(800);
+const guardado0_c105 = JSON.stringify(almacen.horarioTop);
+const intentos0_c105 = intentosProtegidos.length;
+ok(await pulsar('Editar «Instituto R5»') && !!(await esperarTexto(/Borrador · Instituto R5/)), 'C-105 — el borrador de Instituto R5');
+ok(await abrirAsistente_e6(), 'C-105 — el Asistente');
+
+/* 1 · El vídeo, primera mitad: el nombre va primero, la clase todavía no se sabe → se pregunta a cuál. */
+ok(await decir_e6('Cambia el nombre a Entrene'), 'C-105 — «Cambia el nombre a Entrene»');
+{
+  const b = await botones_c105('bloqueId');
+  const m = await ultimoMensaje_e6();
+  ok(/A cuál le pongo «Entrene»/.test(m) && b.length === 5 && !(await lineas_e6()).length && !/no hay ninguna/i.test(m),
+    `🚨 C-105 — …pregunta A CUÁL (con las cinco clases), no el nombre ni «no hay ninguna» (${m} · ${JSON.stringify(b)})`);
+}
+ok(await tocaBoton_c105('bloqueId', /Historia/), 'C-105 — toca «Historia · jueves 18:00–19:00»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_e6();
+  ok(l.length === 1 && /~ Historia · jueves 18:00–19:00 → se llama Entrene/.test(l[0].texto), `C-105 — …una línea: Historia se llama Entrene (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'C-105 — descartar');
+
+/* 2 · El vídeo, segunda mitad: «de a las 6:00 de la tarde» es la referencia; «Todas» no pone la hora de nombre. */
+ok(await decir_e6('Cambia el nombre de a las 6:00 de la tarde'), 'C-105 — «Cambia el nombre de a las 6:00 de la tarde»');
+ok((await botones_c105('bloqueIds')).some((x) => /Todas \(3\)/.test(x)), 'C-105 — …pregunta cuál, con «Todas (3)»');
+ok(await tocaBoton_c105('bloqueIds', /Todas/), 'C-105 — toca «Todas (3)»');
+await page.waitForTimeout(350);
+{
+  const m = await ultimoMensaje_e6();
+  ok(/Qué nombre les pongo/.test(m) && !/6:00 de la tarde/i.test(m) && !(await lineas_e6()).length, `🚨 C-105 — …pregunta el nombre; nunca «6:00 de la tarde» (${m})`);
+}
+ok(await decir_e6('Entrene'), 'C-105 — «Entrene»');
+{
+  const m = await ultimoMensaje_e6();
+  ok(/Son actividades distintas \(Fútbol, Historia\)/.test(m) && !(await lineas_e6()).length, `🚨 C-105 — …avisa de que son actividades distintas antes de juntarlas (${m})`);
+}
+ok(await deLado_e6() <= 0, `C-105 — a 390 px, con la pregunta, nada se sale de lado (${await deLado_e6()})`);
+await page.setViewportSize({ width: 320, height: 700 });
+await page.waitForTimeout(400);
+ok(await deLado_e6() <= 0, `C-105 — a 320 px, tampoco (${await deLado_e6()})`);
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await tocaBoton_c105('mezclar', /Sí, a todas/), 'C-105 — toca «Sí, a todas»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_e6();
+  ok(l.length === 3 && l.every((x) => /se llama Entrene/.test(x.texto)), `C-105 — …tres líneas (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'C-105 — descartar');
+
+/* 3 · «Cambia todas las de Matemáticas a Álgebra» (R8: no es moverla) → al borrador → Deshacer. */
+ok(await decir_e6('Cambia todas las de Matemáticas a Álgebra'), 'C-105 — «Cambia todas las de Matemáticas a Álgebra»');
+{
+  const l = await lineas_e6();
+  ok(l.length === 2 && l.every((x) => /~ Matemáticas · .* → se llama Álgebra/.test(x.texto)), `C-105 — …dos líneas de nombre, ninguna de mover (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-anadir] button') && !!(await esperarTexto(/Borrador · Instituto R5/)), 'C-105 — «Añadir al borrador»');
+ok((await clasesDia_e6(1)).some((t) => /Álgebra/.test(t)) && !(await clasesDia_e6(1)).some((t) => /Matemáticas/.test(t)), 'C-105 — …el lunes dice Álgebra');
+ok(await pulsar('Deshacer en el borrador'), 'C-105 — «Deshacer» del borrador');
+await page.waitForTimeout(400);
+ok((await clasesDia_e6(1)).some((t) => /Matemáticas/.test(t)) && !(await clasesDia_e6(1)).some((t) => /Álgebra/.test(t)), '🚨 C-105 — …Matemáticas ha vuelto con UN Deshacer');
+await page.waitForTimeout(300);
+ok(intentosProtegidos.length === intentos0_c105 && JSON.stringify(almacen.horarioTop) === guardado0_c105, '🚨 C-105 — el Asistente NO HA ESCRITO NADA en la cuenta');
+const nuevos_c105 = errores.slice(erroresAntes_c105).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_c105.length === 0, `C-105 — ni un error en la consola${nuevos_c105.length ? `: ${nuevos_c105.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_c105)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
+/* ── Horarios C-106 · juntar sin perder datos, nombre pendiente, aulas y duraciones, tocándolo (`docs/25` §8) ───────
+   Un horario activo «Instituto R6»: Matemáticas lunes y miércoles 08–09 (profesora Ana Ruiz, material Calculadora),
+   Física martes 10–11 (profesor Luis), Inglés martes 18–19 (aula 2.3). Se comprueba TOCÁNDOLO:
+     · «Renombra todas las de Matemáticas como Física»: Física YA existe → pregunta antes, diciendo lo que se perdería
+       (Ana Ruiz); «Cancelar» → nada cambia; repetido y «Que sigan aparte, con lo suyo» → dos líneas → al borrador: el
+       lunes dice Física y la hoja sigue con Ana Ruiz; «Deshacer» lo devuelve;
+     · «Cambia el nombre a Entrenamiento» + «A la del martes» (Física e Inglés) → pregunta cuál, sin «Todas»;
+     · «Cambia el aula de Física a la 2.3» → una línea de aula (nunca «A las 14:00…»);
+     · «Quítale media hora a Inglés» → una línea de duración, NINGUNA de quitar;
+     · a 320 y 390 px nada se sale de lado; ni una escritura en la cuenta; ni un error en la consola.
+   ⚠️ Sufijo `_c106`; usa los ayudantes de E6 y de C-105. Deja `almacen` como estaba. */
+console.log('\n── Horarios C-106 · juntar sin perder datos, nombre pendiente, aulas y duraciones ──');
+const deAntes_c106 = Object.fromEntries([...new Set(Object.keys(almacen))].filter((k) => k === 'horarioTop' || k.startsWith('horarioVersiones:')).map((k) => [k, almacen[k]]));
+if (!('horarioTop' in deAntes_c106)) deAntes_c106.horarioTop = undefined;
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+const erroresAntes_c106 = errores.length;
+almacen.horarioTop = {
+  horarios: [hor_mh4('r6-i', 'Instituto R6', { tipo: 'otro' })],
+  actividades: [{ id: 'r6-mat', nombre: 'Matemáticas', persona: 'Ana Ruiz', material: ['Calculadora'] }, { id: 'r6-fis', nombre: 'Física', persona: 'Luis' }, { id: 'r6-ing', nombre: 'Inglés' }],
+  bloques: [
+    { id: 'r6m1', horarioId: 'r6-i', columnaId: 'r6-i-c1', inicio: '08:00', fin: '09:00', actividadId: 'r6-mat' },
+    { id: 'r6m3', horarioId: 'r6-i', columnaId: 'r6-i-c3', inicio: '08:00', fin: '09:00', actividadId: 'r6-mat' },
+    { id: 'r6f2', horarioId: 'r6-i', columnaId: 'r6-i-c2', inicio: '10:00', fin: '11:00', actividadId: 'r6-fis' },
+    { id: 'r6i2', horarioId: 'r6-i', columnaId: 'r6-i-c2', inicio: '18:00', fin: '19:00', actividadId: 'r6-ing', ubicacion: '2.3' },
+  ],
+  excepciones: [], confirmaciones: [], avisos: [], mochila: [],
+  ajustesAvisos: { tipos: { recordatorio: false }, resumenNocturno: false, resumenMatutino: false },
+};
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+ok((await pulsar('Gestión')) && (await pulsar('Organización')) && (await pulsar('Abrir Mis horarios')) && !!(await esperarTexto(/ACTIVOS \(1\)/i)), 'C-106 — Mis horarios, con Instituto R6');
+await page.waitForTimeout(800);
+const guardado0_c106 = JSON.stringify(almacen.horarioTop);
+const intentos0_c106 = intentosProtegidos.length;
+ok(await pulsar('Editar «Instituto R6»') && !!(await esperarTexto(/Borrador · Instituto R6/)), 'C-106 — el borrador de Instituto R6');
+ok(await abrirAsistente_e6(), 'C-106 — el Asistente');
+
+/* 1 · Física ya existe: se pregunta antes de juntar, con lo que se perdería. Cancelar no cambia nada. */
+ok(await decir_e6('Renombra todas las de Matemáticas como Física'), 'C-106 — «Renombra todas las de Matemáticas como Física»');
+{
+  const m = await ultimoMensaje_e6();
+  const b = await botones_c105('mezclar');
+  ok(/Ya hay una actividad «Física»/.test(m) && /Ana Ruiz/.test(m) && /Calculadora/.test(m) && !(await lineas_e6()).length,
+    `🚨 C-106 — …pregunta antes de juntar y dice lo que se perdería (${m})`);
+  ok(b.some((x) => /^Unirlas a Física/.test(x)) && b.some((x) => /Que sigan aparte, con lo suyo/.test(x)), `C-106 — …con «Unirlas» y «Que sigan aparte» (${JSON.stringify(b)})`);
+}
+ok(await deLado_e6() <= 0, `C-106 — a 390 px, con la pregunta, nada se sale de lado (${await deLado_e6()})`);
+await page.setViewportSize({ width: 320, height: 700 });
+await page.waitForTimeout(400);
+ok(await deLado_e6() <= 0, `C-106 — a 320 px, tampoco (${await deLado_e6()})`);
+await page.setViewportSize({ width: 390, height: 844 });
+ok(await tocaBoton_c105('cancelar', /Cancelar/), 'C-106 — toca «Cancelar»');
+await page.waitForTimeout(350);
+ok(!(await lineas_e6()).length && /No se ha cambiado nada/.test(await ultimoMensaje_e6()), `🚨 C-106 — …cancelado: ninguna línea y «No se ha cambiado nada» (${await ultimoMensaje_e6()})`);
+
+/* 2 · «Que sigan aparte»: se renombran sin juntarse y conservan lo suyo; Deshacer lo devuelve. */
+ok(await decir_e6('Renombra todas las de Matemáticas como Física'), 'C-106 — otra vez');
+ok(await tocaBoton_c105('mezclar', /Que sigan aparte/), 'C-106 — toca «Que sigan aparte, con lo suyo»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_e6();
+  const m = await ultimoMensaje_e6();
+  ok(l.length === 2 && l.every((x) => /~ Matemáticas · .* → se llama Física/.test(x.texto)) && /más de una actividad «Física»/.test(m), `C-106 — …dos líneas y el aviso de que habrá dos «Física» (${JSON.stringify(l)} · ${m})`);
+}
+ok(await toca_e6('[data-asistente-anadir] button') && !!(await esperarTexto(/Borrador · Instituto R6/)), 'C-106 — «Añadir al borrador»');
+ok((await clasesDia_e6(1)).some((t) => /Física/.test(t)) && !(await clasesDia_e6(1)).some((t) => /Matemáticas/.test(t)), 'C-106 — …el lunes dice Física');
+ok(await pulsar('Deshacer en el borrador'), 'C-106 — «Deshacer» del borrador');
+await page.waitForTimeout(400);
+ok((await clasesDia_e6(1)).some((t) => /Matemáticas/.test(t)), '🚨 C-106 — …Matemáticas ha vuelto con UN Deshacer');
+
+/* 3 · El nombre pendiente y «a la del martes» (dos clases distintas): se pregunta cuál, sin «Todas». (Sin clítico: con
+   «cámbiale» se hablaría de las clases de antes, las de Matemáticas, como «esa».) */
+ok(await abrirAsistente_e6() || !!(await page.evaluate(() => !!document.querySelector('[data-asistente-entrada]'))), 'C-106 — el Asistente (otra vez)');
+ok(await decir_e6('Cambia el nombre a Entrenamiento'), 'C-106 — «Cambia el nombre a Entrenamiento»');
+ok(await decir_e6('A la del martes'), 'C-106 — «A la del martes»');
+{
+  const b = await botones_c105('bloqueId');
+  const t = [...b, ...(await botones_c105('bloqueIds')), ...(await botones_c105('mezclar'))];
+  ok(b.length === 2 && b.some((x) => /^Física · martes/.test(x)) && b.some((x) => /^Inglés · martes/.test(x)) && !t.some((x) => /Todas|Sí, a todas/.test(x)),
+    `🚨 C-106 — …pregunta cuál de las dos, sin «Todas» (${JSON.stringify(t)} · ${await ultimoMensaje_e6()})`);
+}
+ok(await tocaBoton_c105('bloqueId', /^Física/), 'C-106 — toca «Física · martes»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_e6();
+  ok(l.length === 1 && /~ Física · martes 10:00–11:00 → se llama Entrenamiento/.test(l[0].texto), `C-106 — …una línea: la clase, su nombre y el nuevo (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'C-106 — descartar');
+
+/* 3 bis · C-108 (`docs/25` §10): con dos actividades «Física» («Que sigan aparte»), «Cambia el profesor de Física a
+   Pedro» pregunta cuál, con una opción por actividad (su día y hora), y elegida una propone UNA línea; «Pon Física…»
+   pregunta con cuál va y vale contestarlo escrito («la de Luis»). Nada se añade; «Deshacer» devuelve Matemáticas. */
+ok(await decir_e6('Renombra todas las de Matemáticas como Física') && await tocaBoton_c105('mezclar', /Que sigan aparte/), 'C-108 — dos «Física» (que siguen aparte)');
+await page.waitForTimeout(350);
+ok(await toca_e6('[data-asistente-anadir] button') && !!(await esperarTexto(/Borrador · Instituto R6/)), 'C-108 — «Añadir al borrador»');
+ok(await abrirAsistente_e6() || !!(await page.evaluate(() => !!document.querySelector('[data-asistente-entrada]'))), 'C-108 — el Asistente');
+ok(await decir_e6('Cambia el profesor de Física a Pedro'), 'C-108 — «Cambia el profesor de Física a Pedro»');
+{
+  const b = await botones_c105('bloqueIds');
+  const m = await ultimoMensaje_e6();
+  ok(/Hay 2 actividades «Física»/.test(m) && b.length === 2 && b.some((x) => /^Física — lunes, 08:00/.test(x)) && b.some((x) => /^Física — martes, 10:00/.test(x)) && !(await lineas_e6()).length,
+    `🚨 C-108 — …pregunta cuál, una opción por actividad, sin proponer nada (${JSON.stringify(b)} · ${m})`);
+}
+ok(await deLado_e6() <= 0, `C-108 — a 390 px, con la pregunta, nada se sale de lado (${await deLado_e6()})`);
+ok(await tocaBoton_c105('bloqueIds', /^Física — martes/), 'C-108 — toca «Física — martes, 10:00»');
+await page.waitForTimeout(350);
+{
+  const l = await lineas_e6();
+  ok(l.length === 1 && /Física · profesor: Luis → Pedro/.test(l[0].texto), `🚨 C-108 — …UNA línea: solo la Física de Luis (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'C-108 — descartar');
+ok(await decir_e6('Pon Física el jueves de 10 a 11'), 'C-108 — «Pon Física el jueves de 10 a 11»');
+ok(/con cuál va/i.test(await ultimoMensaje_e6()) && (await botones_c105('actividadId')).length === 2 && !(await lineas_e6()).length, `🚨 C-108 — …pregunta con cuál va (${JSON.stringify(await botones_c105('actividadId'))})`);
+ok(await decir_e6('la de Luis'), 'C-108 — contesta «la de Luis», escrito');
+{
+  const l = await lineas_e6();
+  const m = await ultimoMensaje_e6();
+  ok(l.length === 1 && /\+ Física · jueves 10:00–11:00/.test(l[0].texto) && /Va con Física — martes/.test(m), `C-108 — …una línea, y dice con cuál va (${JSON.stringify(l)} · ${m})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'C-108 — descartar');
+ok(await toca_e6('[data-asistente-volver]') && !!(await esperarTexto(/Borrador · Instituto R6/)), 'C-108 — vuelta al borrador');
+ok(await pulsar('Deshacer en el borrador'), 'C-108 — «Deshacer» del borrador');
+await page.waitForTimeout(400);
+ok((await clasesDia_e6(1)).some((t) => /Matemáticas/.test(t)), 'C-108 — …Matemáticas ha vuelto con UN Deshacer');
+ok(await abrirAsistente_e6() || !!(await page.evaluate(() => !!document.querySelector('[data-asistente-entrada]'))), 'C-108 — el Asistente (otra vez)');
+
+/* 4 · El aula «2.3» no es una hora; «quítale media hora» es la duración, nunca quitar la clase. */
+ok(await decir_e6('Cambia el aula de Física a la 2.3'), 'C-106 — «Cambia el aula de Física a la 2.3»');
+{
+  const l = await lineas_e6();
+  ok(l.length === 1 && /Física · martes 10:00–11:00 · aula: — → 2\.3/.test(l[0].texto), `🚨 C-106 — …una línea de aula (${JSON.stringify(l)} · ${await ultimoMensaje_e6()})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'C-106 — descartar');
+ok(await decir_e6('Quítale media hora a Inglés'), 'C-106 — «Quítale media hora a Inglés»');
+{
+  const l = await lineas_e6();
+  ok(l.length === 1 && /Inglés · martes 18:00–19:00 → martes 18:00–18:30/.test(l[0].texto) && !l.some((x) => /^−/.test(x.texto)), `🚨 C-106 — …acorta la clase y NO la quita (${JSON.stringify(l)})`);
+}
+ok(await toca_e6('[data-asistente-descartar]'), 'C-106 — descartar');
+await page.waitForTimeout(300);
+ok(intentosProtegidos.length === intentos0_c106 && JSON.stringify(almacen.horarioTop) === guardado0_c106, '🚨 C-106 — el Asistente NO HA ESCRITO NADA en la cuenta');
+const nuevos_c106 = errores.slice(erroresAntes_c106).filter((e) => !/Failed to fetch|ERR_|net::/.test(e));
+ok(nuevos_c106.length === 0, `C-106 — ni un error en la consola${nuevos_c106.length ? `: ${nuevos_c106.slice(0, 3).join(' | ').slice(0, 300)}` : ''}`);
+for (const k of Object.keys(almacen)) if (k.startsWith('horarioVersiones:')) delete almacen[k];
+for (const [k, v] of Object.entries(deAntes_c106)) { if (v === undefined) delete almacen[k]; else almacen[k] = v; }
+await page.reload({ waitUntil: 'networkidle' });
+
 /* ── Horarios C-1 · la protección del horario se comprueba al cargar ───────────────────────────────────────────────
    Diagnóstico de `docs/21` §11 (el vídeo del iPhone): con una cuenta SIN las funciones protegidas, la app ofrecía
    «Editar horario», el primer guardado fallaba y bloqueaba, y al recargar volvía a ofrecerlo. Desde C-1 el escritor

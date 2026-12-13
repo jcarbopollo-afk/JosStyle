@@ -715,6 +715,23 @@ function actividadesDelDestino(borrador, asignaturas) {
    · `persona` (D-I8 b): el profesor, SOLO si Josué lo ha confirmado en la revisión (`confirmarProfesor`). Va al campo
      `persona` de la actividad (HT F2, ap. 11). Si esa actividad ya existía y tiene otro profesor, no se pisa: el
      profesor es de la actividad en todos sus días y horarios, y cambiarlo es cosa de la hoja de la actividad. */
+/**
+ * C-108 · La fila dice con QUÉ actividad va (`actividadId`: el Asistente, cuando hay varias del mismo nombre y Josué ha
+ * elegido una). Las clases nuevas pasan a esa; si al crearlas se hizo una actividad que se queda sin clases, se quita (no
+ * existía antes). Si la elegida ya no está o no se llama así, la fila no vale (nunca va con otra).
+ */
+function conActividadElegida(antes, r, fila) {
+  const id = esObjeto(fila) ? fila.actividadId : null;
+  if (!id || !r || r.error || !esObjeto(r.estado)) return r;
+  const elegida = lista(r.estado.actividades).find((a) => a.id === id);
+  if (!elegida || limpio(elegida.nombre) !== limpio(fila.nombre)) return { ...r, estado: normalizarHorarioTop(antes), error: TEXTOS_IMPORTACION.rechazo.borrador };
+  const nuevos = new Set(lista(r.bloques).map((b) => b.id));
+  const bloques = lista(r.estado.bloques).map((b) => (nuevos.has(b.id) && b.actividadId !== id ? normalizarBloque({ ...b, actividadId: id }) : b));
+  const deAntes = new Set(lista(normalizarHorarioTop(antes).actividades).map((a) => a.id));
+  const actividades = lista(r.estado.actividades).filter((a) => deAntes.has(a.id) || bloques.some((b) => b.actividadId === a.id));
+  return { ...r, estado: { ...r.estado, actividades, bloques }, bloques: lista(r.bloques).map((b) => ({ ...b, actividadId: id })) };
+}
+
 function conExtrasDeFila(r, fila) {
   if (!r || r.error || !esObjeto(r.estado) || !esObjeto(fila)) return r;
   const propia = String(fila.persona ?? '').trim();
@@ -805,7 +822,7 @@ export function importarFilasEnBorrador(estadoAhora, borrador, filas = [], { hoy
   let actual = borrador;
   for (const { indice, fila, n } of candidatas) {
     if (con.has(indice)) { rechazar(indice, fila, 'interna', { con: con.get(indice) }); continue; }
-    const op = (est) => conExtrasDeFila(anadirActividadEnDias(est, {
+    const op = (est) => conExtrasDeFila(conActividadElegida(est, anadirActividadEnDias(est, {
       horarioId: borrador.horarioId,
       dias: [n.dia],
       inicio: n.inicio,
@@ -813,7 +830,7 @@ export function importarFilasEnBorrador(estadoAhora, borrador, filas = [], { hoy
       texto: n.nombre,
       asignaturas: [...lista(asignaturas), ...asignaturasDelBorrador(actual)],
       hoy,
-    }), fila);
+    }), fila), fila);
     const r = aplicarEnBorrador(actual, op);
     if (r.error || !r.aplicado) { rechazar(indice, fila, 'borrador', r.error ? { detalle: r.error } : {}); continue; }
     const antes = componerBorrador(estadoAhora, actual);

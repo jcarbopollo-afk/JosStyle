@@ -25,6 +25,10 @@ export const ACCIONES = Object.freeze([
 
 const DIA = '(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)';
 const CLITICO = '(?:la|lo|las|los|le|me)';
+/* C-106 · una duración dicha («media hora», «un cuarto de hora», «15 minutos», «una hora y media»). */
+const DUR = String.raw`(?:media hora|(?:un\s+)?cuarto de hora|tres cuartos de hora|hora y media|(?:una|un|dos|tres)\s+horas?(?:\s+y\s+(?:media|cuarto))?|(?:\d{1,3}|cinco|diez|quince|veinte|veinticinco|treinta|cuarenta(?: y cinco)?)\s*(?:minutos|min))`;
+/* «media hora MÁS / MENOS» (cuánto dura), no «media hora más tarde / más pronto» (cuándo empieza). */
+const DUR_RELATIVA = String.raw`\b${DUR}\s+(mas|menos)\b(?!\s+(?:tarde|pronto|temprano))`;
 
 /* Las reglas de intención, por orden: la primera que encaja manda. Cada una mira el texto normalizado. */
 const REGLAS = [
@@ -38,8 +42,10 @@ const REGLAS = [
   ['organizar', /\b(?:organiza(?:me)?|reparte|repartir|distribuye|distribuir|busca(?:me)? hueco|encaja|planifica)\b|\bquiero(?: tener)?\b.*\b(?:\d|una|dos|tres|cuatro|cinco|seis)\s+(?:veces|dias|horas?|sesiones)\s+(?:a la|por|cada|en la)\s+semana\b/],
   ['copiar_dia', new RegExp(`\\b(?:copia|copiar|duplica|duplicar)\\s+(?:el|los)\\s+${DIA}s?\\s+(?:al|en el|a el|para el)\\s+${DIA}\\b|\\bigual que (?:el|los)\\s+${DIA}`)],
   ['dia_libre', /\b(?:deja(?:me)?|dejar|quiero|necesito|quiero tener)\b.*\blibres?\b|\bvacia\b|\bvaciar\b|\blibera\b|\bdia libre\b|\b(?:borra|borrar|quita|quitar|elimina|eliminar)(?:me)?\s+todo\s+(?:el|los|lo del|de)\b/],
-  ['desplazar', /\b(?:retrasa|atrasa|adelanta)(?:la|lo|las|los)?\b|\b(?:mueve|pasa|corre)(?:la|lo|las|los)?\b(?=.*\b(?:media hora|cuarto de hora|\d+\s*(?:minutos|min)|una hora|dos horas)\b)(?!.*\b(?:al|a las|a la)\s)/],
-  ['cambiar_duracion', /\b(?:que dure|dure|duren|alarga(?:la|lo)?|acorta(?:la|lo)?|haz(?:la|lo)\s+(?:de|mas|que)|duracion)\b|\b(?:que\s+)?(?:acabe|termine|acaben|terminen)\s+a\s+las?\b|\b(?:que\s+)?(?:empiece|empiecen|empieza|comience)\s+a\s+las?\b/],
+  ['desplazar', new RegExp(String.raw`\b(?:retrasa|atrasa|adelanta)(?:la|lo|las|los)?\b|\b(?:mueve|pasa|corre)(?:la|lo|las|los)?\b(?=.*\b(?:media hora|cuarto de hora|\d+\s*(?:minutos|min)|una hora|dos horas)\b)(?!.*\b(?:al|a las|a la)\s)|\b(?:pon|da)(?:le|les|la|lo|las|los)?\b(?=.*\b${DUR}\s+mas\s+(?:tarde|pronto|temprano)\b)`)],
+  /* C-106: «ponle / dale media hora más», «quítale media hora», «media hora menos a Fútbol» son la DURACIÓN (antes que
+     «quitar» y «añadir»: «quítale media hora a Inglés» nunca es quitar la clase). */
+  ['cambiar_duracion', new RegExp(String.raw`\b(?:que dure|dure|duren|alarga(?:la|lo)?|acorta(?:la|lo)?|haz(?:la|lo)\s+(?:de|mas|que)|duracion)\b|\b(?:que\s+)?(?:acabe|termine|acaben|terminen)\s+a\s+las?\b|\b(?:que\s+)?(?:empiece|empiecen|empieza|comience)\s+a\s+las?\b|${DUR_RELATIVA}|\b(?:quita|resta|recorta)(?:le|les)\s+${DUR}\b|\b(?:resta|recorta)(?:le|les|la|lo)?\b(?=.*\b${DUR}\b)`)],
   ['repetir', /\btambien\b|\brepite(?:la|lo)?\b|\brepetir\b|\bhaz lo mismo\b|\blo mismo (?:con|para)\b/],
   ['duplicar', /\bduplica(?:la|lo)?\b|\bduplicar\b|\bcopia(?:la|lo)\b|\bhaz otra igual\b/],
   ['quitar', new RegExp(`\\b(?:quita|borra|elimina|saca|suprime|cancela|anula)${CLITICO}?(?:me)?\\b|\\b(?:quitar|borrar|eliminar|sacar)\\b|\\bya no (?:tengo|voy|hago|quiero)\\b|\\bno quiero(?: tener| hacer)?\\b|\\bfuera\\b`)],
@@ -104,6 +110,133 @@ function nombreLibre(original, t, desde) {
   return original.slice(desde + salto, desde + salto + fin).trim().replace(/[¿?¡!.,;:]+$/, '').trim();
 }
 
+
+/* ── C-105 · Renombrar: quién es quién (`docs/25` §3.2, R1 y R8) ──────────
+   En una orden de renombrar hay dos papeles: la REFERENCIA (qué clase: «el nombre de Matemáticas», «la de las diez»,
+   «renombra X») y el NOMBRE NUEVO («a Física», «ponle Física», «se llama Física», «por Física»). Una hora, un día, una
+   parte del día, una cantidad o una referencia («la de las diez») nunca son un nombre nuevo. */
+const RE_NO_ES_NOMBRE = new RegExp(String.raw`^(?:(?:a|de|del|al|la|el|las|los|lo|un|una)\s+)*(?:${DIA}|\d|una?\b|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|mediodia|primera|segunda|tercera|ultima|penultima|todas?|todos?|todo|que|cual|clase|clases|actividad|actividades|otra|otro|misma|mismo|esa|ese|esta|este|aquella|despues|antes|luego|mas|menos|media|cuarto|hora|horas|minutos|semana|fin de semana|profe|profesor|profesora|aula)\b`);
+const RE_CONTEXTO_NOMBRE = /^(?:(?:el\s+nombre|lo|eso|el)\s+)?que\s+te\s+(?:he dicho|dije|habia dicho|he puesto)(?:\s+antes)?\b/;
+function esNombreNuevo(trozo) {
+  const x = String(trozo || '').trim().replace(/[.,;!?]+$/, '').trim();
+  if (!x || x.length < 2) return false;
+  if (RE_CONTEXTO_NOMBRE.test(x)) return true;
+  if (/^(?:la|el|las|los|lo)\s+(?:de|del|que)\b/.test(x)) return false;
+  if (/^(?:(?:de|por|a|en)\s+)?(?:la|las)\s+(?:tarde|manana|mananas|noche|tardes|noches)\b|^(?:tarde|manana|noche)$/.test(x)) return false;
+  if (RE_NO_ES_NOMBRE.test(x)) return false;
+  const palabras = x.replace(/^(?:la|el)\s+/, '').split(/\s+/);
+  /* «Tarde libre», «Mañana deportiva»: una palabra de gramática delante de otra que sí es de nombre. */
+  /* «Tarde libre», «Mañana deportiva»: varias palabras que no son una hora, un día ni una referencia también son nombre. */
+  return esPalabraDeNombre(palabras[0]) || (palabras.length >= 2 && palabras.every((p) => /^[a-z0-9ñ]+$/.test(p)))
+    || (palabras.length === 1 && NOMBRE_EN_SU_SITIO.has(palabras[0]));
+}
+/* C-106 · Palabras que no valen para BUSCAR una actividad («déjame libre el lunes», «busca un hueco») pero sí son un nombre
+   cuando van donde va el nombre nuevo («cambia el nombre de Música a Libre», «renómbrala como Hueco»): ahí el papel ya lo
+   ha dicho la frase. Nunca una hora, un día, un número ni gramática (eso lo para `RE_NO_ES_NOMBRE` antes). */
+const NOMBRE_EN_SU_SITIO = new Set(['libre', 'libres', 'hueco', 'huecos', 'sitio', 'punto', 'cosas']);
+/** Lo que va en el trozo del nombre nuevo, sin un día u hora que vaya detrás («a Entreno el jueves»): [desde, hasta]. */
+function recortarNuevo(t, desde, hasta) {
+  let x = t.slice(desde, hasta);
+  const lead = x.match(/^\s*(?:(?:ahora|ya)\s+)?(?:(?:es|a|por|como|sea)\s+)?/);
+  const salto = lead ? lead[0].length : 0;
+  x = x.slice(salto);
+  const corte = x.search(new RegExp(String.raw`\s+(?:la|el|las|los)\s+(?:primera|primer|primero|segunda|segundo|tercera|tercero|ultima|ultimo|penultima|clase|clases|actividad|de|del|que)\b|\s+(?:(?:el|los|del|de|y|,)\s+)?(?=${DIA}s?\b)|\s+(?:a|de|desde)\s+las?\s+(?:\d|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b|\s*[,.;]\s*(?=\S)`));
+  const fin = corte === -1 ? x.length : corte;
+  const a = desde + salto; const b = a + fin;
+  return b > a ? [a, b] : null;
+}
+/** El primer separador del trozo tras el que va un nombre nuevo válido → [desde, hasta] del nombre nuevo, o null. */
+function nuevoTrasSeparador(t, desde, re) {
+  const cola = t.slice(desde);
+  for (const m of cola.matchAll(re)) {
+    const ini = desde + m.index + m[0].length;
+    const r = recortarNuevo(t, ini, t.length);
+    if (r && esNombreNuevo(t.slice(r[0], r[1]))) return r;
+  }
+  return null;
+}
+/**
+ * Una orden de renombrar → { nuevo: [desde, hasta] | null, correccion, contexto, sustituir } o null si no lo es.
+ * `correccion`: «no se llama X, se llama Y» (el nombre estaba mal: toda la actividad). `contexto`: «ponle el nombre que
+ * te he dicho». Las posiciones son del texto normalizado (la misma longitud que el original).
+ */
+export function partesRenombrar(t) {
+  const fin = (r) => ({ nuevo: r, contexto: Boolean(r && RE_CONTEXTO_NOMBRE.test(t.slice(r[0], r[1]))) });
+  const SEP = /\s+(?:a|por|como)\s+|\s*,?\s+(?:y\s+)?(?:ponle|llamala|llamalo)\s+|\s*,?\s+que se llame\s+|\s*,\s*/g;
+  let m = t.match(/\b(?:ya\s+)?no\s+(?:se llama|es)\s+.+?,?\s+(?:(?:ahora|sino que)\s+)?(?:se llama|es|sino)\s+/);
+  if (m) return { ...fin(recortarNuevo(t, m.index + m[0].length, t.length)), correccion: true };
+  m = t.match(/\bponle\s+(?:de\s+nombre\s+|el\s+nombre\s+(?:de\s+)?|como\s+nombre\s+)?/);
+  if (m && !/^(?:de\s+)?(?:el\s+|la\s+)?(?:profe|profesor|profesora|aula)\b|^(?:media|una hora|un cuarto|\d|mas\b|menos\b)/.test(t.slice(m.index + m[0].length))) {
+    const ini = m.index + m[0].length;
+    const cola = t.slice(ini);
+    /* «ponle Física a Matemáticas»: el nombre va primero; el primer «a» tras un nombre válido separa la referencia. */
+    for (const s of [...cola.matchAll(/\s+a\s+/g), { index: cola.length, 0: '' }]) {
+      const r = recortarNuevo(t, ini, ini + s.index);
+      if (r && esNombreNuevo(t.slice(r[0], r[1]))) return fin(r);
+    }
+    if (/\bnombre\b/.test(m[0])) return { nuevo: null, contexto: false };
+  }
+  m = t.match(/\b(?:cambia(?:le|r|rle)?|corrige|corregir|corregirle|pon(?:le|er|erle)?|quiero|quisiera|modifica(?:r)?)\b(?:\s+\w+){0,3}?\s+(?:el\s+|su\s+)?nombre\b/);
+  if (m) return fin(nuevoTrasSeparador(t, m.index + m[0].length, SEP));
+  m = t.match(/\brenombra(?:r|la|lo|las|los)?\b/);
+  if (m) return fin(nuevoTrasSeparador(t, m.index + m[0].length, SEP));
+  m = t.match(/\bse llame\s+/);
+  if (m) return fin(recortarNuevo(t, m.index + m[0].length, t.length));
+  m = t.match(/\bllama(?:la|lo|las|los)\s+/);
+  if (m) return fin(recortarNuevo(t, m.index + m[0].length, t.length));
+  m = t.match(/\b(?:ahora\s+)?se llama\s+/);
+  if (m && !/\bno\s+$/.test(t.slice(0, m.index))) return fin(recortarNuevo(t, m.index + m[0].length, t.length));
+  m = t.match(/\ben (?:vez|lugar) de\s+.+?,?\s+(?:pon|mete|quiero|ponme|anade)\s+/);
+  if (m) return { ...fin(recortarNuevo(t, m.index + m[0].length, t.length)), sustituir: true };
+  m = t.match(/\b(sustituye|reemplaza|cambia(?:r)?)\s+(.+?)\s+por\s+/);
+  if (m) {
+    const r = recortarNuevo(t, m.index + m[0].length, t.length);
+    if (r && esNombreNuevo(t.slice(r[0], r[1]))) return { ...fin(r), sustituir: m[1] !== 'cambia' && m[1] !== 'cambiar' };
+  }
+  /* R8 · «cambia Matemáticas a Física», «cambia todas las de Fútbol a Baloncesto»: con un nombre detrás, es su nombre (con
+     una hora, un día o «la de…», sigue siendo moverla; «cambia el profesor / el aula / la hora de X a Y» es lo suyo). */
+  m = t.match(/\bcambia(?:r)?\s+(?=\S)/);
+  if (m && !/\b(?:nombre|profe|profesor|profesora|aula|hora|horas|dia|dias|duracion)\b/.test(t)) {
+    const r = nuevoTrasSeparador(t, m.index + m[0].length, /\s+a\s+/g);
+    if (r && r[0] > m.index + m[0].length + 3) return fin(r);
+  }
+  return null;
+}
+
+/* ── C-106 · Un papel por trozo: cantidades y datos antes que horas (`docs/25` §8.3) ──────────────────────
+   Las horas se buscan en todo el texto (C-104), pero un trozo que ya tiene otro papel no puede ser además una hora ni un
+   día: la CANTIDAD de «las tres de Matemáticas», el DATO de «el aula … a la 2.3» o «el profesor … es Luis», y el NOMBRE
+   NUEVO de un renombrado. Se apartan esos trozos ANTES de repartir horas y días entre el objetivo y el destino. */
+const NUM_CANTIDAD = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
+/** «(todas) las tres (clases) de Matemáticas» → [{ n, desde, hasta }]. Solo con una actividad conocida detrás y sin
+ *  preposición delante: «la de las tres», «a las tres de la tarde», «entre las dos y las tres» siguen siendo horas. */
+export function cantidadesEnTexto(t, conocidas = []) {
+  const halladas = [];
+  for (const m of t.matchAll(/\b(?:(?:todas|todos)\s+)?(?:las|los)\s+(dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d{1,2})\s+(?:(?:clases|sesiones|actividades)\s+)?(?:de|del)\s+(?:la\s+|el\s+)?/g)) {
+    const antes = t.slice(0, m.index);
+    /* «la de las tres», «a las tres», «entre las dos y las tres»: una hora. «el nombre de las tres de…», una cantidad. */
+    if (/\b(?:a|desde|hasta|para|sobre|hacia|entre|antes de|despues de|a partir de)\s*$/.test(antes)
+      || /\b(?:la|el|las|los|lo|una|uno|esa|ese|esta|este|clase|clases|actividad|sesion)\s+de\s*$/.test(antes)
+      || /\bentre\s+(?:las?\s+)?\S+\s+y\s*$/.test(antes)) continue;
+    const fin = m.index + m[0].length;
+    if (!lista(conocidas).some((c) => c.desde === fin)) continue;
+    const cantidad = NUM_CANTIDAD[m[1]] ?? Number(m[1]);
+    if (Number.isInteger(cantidad) && cantidad >= 2) halladas.push({ n: cantidad, desde: m.index, hasta: fin });
+  }
+  return halladas;
+}
+/** El dato de una orden de profesor o de aula («a la 2.3», «es Luis») → { valor, desde, hasta } o null. */
+function datoDeOrden(t, accion) {
+  const pats = accion === 'profesor'
+    ? [/\bpon(?:le|me)?\s+(?:de|como)\s+(?:profesor|profesora|profe)\s+a\s+(.+?)\s+(?:en|a|para)\s+/, /\b(?:profesor|profesora|profe)\s+(?:de\s+)?(?:.+?)\s+(?:es|sera|va a ser)\s+(?:el\s+|la\s+)?(.+)$/, /\bpon(?:me)?\s+a\s+(.+?)\s+(?:de|como)\s+(?:profesor|profesora|profe)\b/, /\b(?:profesor|profesora|profe)\s+(?:de\s+.+?\s+)?(?:a|por)\s+(.+)$/, /\bcon\s+(?:el\s+|la\s+)?(?:profesor|profesora|profe)\s+(.+)$/]
+    : [/\baula\s+(?:de\s+.+?\s+)?(?:a|al|por|es|en)\s+(?:la\s+|el\s+)?(.+)$/, /\b(?:es|sera|va)\s+en\s+(?:el\s+|la\s+)?((?:aula|laboratorio|gimnasio|biblioteca|salon|taller|pabellon)\b.*)$/, /\ben\s+(?:el\s+|la\s+)?(aula\s+\S+)/];
+  for (const re of pats) {
+    const m = t.match(re);
+    if (m) { const desde = t.indexOf(m[1], m.index); return { valor: m[1], desde, hasta: desde + m[1].length }; }
+  }
+  return null;
+}
+
 /* ── El objetivo (selector) ─────────────────────────────────────────────── */
 
 function objetivoDe(t, { catalogo, alias, accion, ocupado = [], diasP, horas, finVerbo = -1, inicioVerbo = -1 }) {
@@ -134,7 +267,8 @@ function objetivoDe(t, { catalogo, alias, accion, ocupado = [], diasP, horas, fi
     const delante = inicioVerbo > 0 ? t.slice(0, inicioVerbo).replace(/^(?:\s*(?:haz|que|la|el|las|los|lo|de|del|clase|actividad)\b)+/g, '').trim() : '';
     for (const escrito of [tras, delante]) {
       const palabras = escrito.split(/\s+/).filter(Boolean);
-      if (escrito.length >= 3 && palabras.length <= 4 && esPalabraDeNombre(palabras[0]) && palabras.every((p) => /^[a-z0-9]+$/.test(p))) {
+      /* Una hora, un número o una palabra de gramática («quita las tres de la tarde») nunca es un nombre (C-106). */
+      if (escrito.length >= 3 && palabras.length <= 4 && esPalabraDeNombre(palabras[0]) && palabras.every((p) => /^[a-z0-9]+$/.test(p)) && !RE_NO_ES_NOMBRE.test(escrito)) {
         const r = resolverNombre(escrito, catalogo, { alias });
         nombres.push({ ...r, nombre: r.nombre || escrito, dicho: escrito, desde: -1, hasta: -1 });
         break;
@@ -156,6 +290,7 @@ function objetivoDe(t, { catalogo, alias, accion, ocupado = [], diasP, horas, fi
     otra: /\bla otra\b|\bel otro\b/.test(t),
     demas: /\b(?:las|los) demas\b|\bel resto\b|\bdemas asignaturas\b|\bdemas actividades\b/.test(t),
     diaNeutro: null,
+    textoSel: t,
   };
 }
 
@@ -197,23 +332,36 @@ export function entenderOrden(texto, { catalogo = [], alias = {}, hoy = '' } = {
   let accion = null;
   let finVerbo = -1; let inicioVerbo = -1;
   for (const [id, re] of REGLAS) { const mv = t.match(re); if (mv) { accion = id; inicioVerbo = mv.index; finVerbo = mv.index + mv[0].length; break; } }
+  /* C-105: una orden de renombrar se reconoce por sus papeles (referencia y nombre nuevo), no por un verbo suelto. */
+  const renombre = ['deshacer', 'cancelar'].includes(accion) || (pregunta && /^(?:como|que|cual|quien)\b/.test(t)) ? null : partesRenombrar(t);
+  if (renombre) accion = renombre.sustituir ? 'sustituir' : 'renombrar';
   /* «¿Puedes poner…?», «¿me pones…?»: una pregunta con verbo de orden es una orden. «¿Tengo…?», «¿qué hay…?», consulta. */
   if (pregunta && (!accion || ['anadir', 'repetir'].includes(accion) && /^(?:que|cuando|cuant|a que hora|tengo|hay|coinciden|dime)/.test(t))) accion = 'consultar';
   if (accion === 'consultar' || (pregunta && !accion)) return { ...vacia, ...entenderConsulta(original, t, { catalogo, alias, hoy }) };
 
-  const fechaConcreta = /\b(hoy|pasado manana|esta semana|la semana que viene|la proxima semana)\b|\bel dia \d{1,2}\b|\bel \d{1,2} de [a-z]+\b/.test(t)
-    || /\bmanana\b/.test(t.replace(/\b(?:por|en|de|a)\s+(?:la|las)\s+mananas?\b/g, ' ').replace(/\b\d{1,2}(?:[:.]\d{2})?\s+de la manana\b/g, ' '));
+  const esFecha = (x) => /\b(hoy|pasado manana|esta semana|la semana que viene|la proxima semana)\b|\bel dia \d{1,2}\b|\bel \d{1,2} de [a-z]+\b/.test(x)
+    || /\bmanana\b/.test(x.replace(/\b(?:por|en|de|a)\s+(?:la|las)\s+mananas?\b/g, ' ').replace(/\b\d{1,2}(?:[:.]\d{2})?\s+de la manana\b/g, ' '));
+  /* El nombre nuevo de un renombrado («a Mañana deportiva») no es una fecha (C-105). */
+  const nvFecha = renombre && renombre.nuevo;
+  const fechaConcreta = esFecha(nvFecha ? `${t.slice(0, nvFecha[0])} ${t.slice(nvFecha[1])}` : t);
 
   const exc = trozoExcepcion(t);
   const ocupadoExc = exc ? [exc] : [];
-  const diasTodos = diasConPapel(t);
-  const horasTodas = horasEnTexto(t);
+  const conocidas = nombresEnTexto(t, catalogo, { alias, ocupado: ocupadoExc });
+  /* C-106: lo que ya es una cantidad, el dato de un aula o un profesor, o el nombre nuevo, no es una hora ni un día. */
+  const cantidades = cantidadesEnTexto(t, conocidas);
+  const dato = accion === 'profesor' || accion === 'aula' ? datoDeOrden(t, accion) : null;
+  const reservados = [...cantidades.map((c) => [c.desde, c.hasta]), ...(dato ? [[dato.desde, dato.hasta]] : []), ...(renombre && renombre.nuevo ? [renombre.nuevo] : [])];
+  const libre = (a, b) => !reservados.some(([x, z]) => a < z && b > x);
+  /* C-107: las horas y los días se leen con lo apartado TAPADO (mismas posiciones), no descartando lo que lo pise:
+     en «la del lunes de las 12 a la 1.4» el intervalo «de las 12 a la 1» pisaba el aula y se perdía «las 12». */
+  const tapado = reservados.reduce((s, [x, z]) => s.slice(0, x) + ' '.repeat(Math.max(0, z - x)) + s.slice(z), t);
+  const diasTodos = diasConPapel(tapado).filter((d) => libre(d.pos, d.pos + 1));
+  const horasTodas = horasEnTexto(tapado).filter((h) => libre(h.desde, h.hasta));
   const enExc = (x) => exc && x.pos >= exc[0] && x.pos < exc[1];
   const hEnExc = (h) => exc && h.desde >= exc[0] && h.desde < exc[1];
   const diasP = diasTodos.filter((d) => !enExc(d));
   const horasP = horasTodas.filter((h) => !hEnExc(h));
-
-  const conocidas = nombresEnTexto(t, catalogo, { alias, ocupado: ocupadoExc });
   if (!accion) {
     if ((horasP.length || diasP.length) && /[a-z]{3}/.test(t)) {
       /* Sin verbo: con una actividad (conocida o escrita) y día u hora → añadir; solo día u hora → un fragmento. */
@@ -322,6 +470,15 @@ export function entenderOrden(texto, { catalogo = [], alias = {}, hoy = '' } = {
         destino.soloInicio = /\b(?:empiece|empiecen|empieza|comience)\b/.test(t);
         if (/\bacorta/.test(t) && destino.duracion) datos.acortar = true;
         if (/\balarga/.test(t) && destino.duracion && !/\b(?:a|hasta|que dure|para que dure)\s+(?:una|un|dos|tres|cuatro|cinco|media|\d)/.test(t)) datos.alargarEn = destino.duracion;
+        /* C-106: «media hora más / menos», «ponle / dale …», «quítale / réstale …»: se suma o se resta a lo que dura. */
+        const rel = t.match(new RegExp(DUR_RELATIVA));
+        const restar = /\b(?:quita|resta|recorta)(?:le|les|la|lo)?\b/.test(t) || (rel && rel[1] === 'menos');
+        const sumar = !restar && ((rel && rel[1] === 'mas') || /\b(?:pon|da|anade|suma)(?:le|les|la|lo)?\b/.test(t));
+        if (destino.duracion && restar) { datos.acortar = true; delete datos.alargarEn; }
+        else if (destino.duracion && sumar) datos.alargarEn = destino.duracion;
+        /* Cuánto más o menos dura una ACTIVIDAD dicha por su nombre, sin artículo («a Inglés»): todas sus clases, como
+           quitarla o cambiarle el profesor (C-104). Con «la de Inglés» sigue siendo una y se pregunta cuál. */
+        if ((datos.acortar || datos.alargarEn) && objetivo.alcance === 'indefinido' && objetivo.nombres.length) objetivo.alcance = 'todas';
       }
       if (accion === 'mover') {
         destino.mantenerDia = /\b(?:deja|dejando|manten|mantén|manteniendo|conserva)\w*\s+(?:el\s+)?dia\s+(?:igual|como esta)\b|\bmismo dia\b|\bel dia igual\b/.test(t);
@@ -343,40 +500,40 @@ export function entenderOrden(texto, { catalogo = [], alias = {}, hoy = '' } = {
       break;
     }
     case 'renombrar': case 'sustituir': {
-      /* «la de las seis no es Física, es Química» · «cambia el nombre de Química a Física y Química» · «en vez de Música
-         pon Plástica» · «sustituye Física por Química» · «renombra mates a Matemáticas». */
-      let viejoTrozo = ''; let nuevoTrozo = ''; let corte = -1;
-      const pats = [
-        /\bno es\s+(.+?),?\s+(?:es|sino)\s+(.+)$/,
-        /\bno se llama\s+(.+?),?\s+se llama\s+(.+)$/,
-        /\bnombre\s+(?:de\s+)?(.+?)\s+(?:a|por|como)\s+(.+)$/,
-        /\brenombra\s+(.+?)\s+(?:a|por|como)\s+(.+)$/,
-        /\ben (?:vez|lugar) de\s+(.+?),?\s+(?:pon|mete|quiero|pon me|ponme|anade)\s+(.+)$/,
-        /\b(?:sustituye|reemplaza|cambia)\s+(.+?)\s+por\s+(.+)$/,
-        /\b(.+?)\s+se llama\s+(.+)$/,
-      ];
-      for (const re of pats) {
-        const m = t.match(re);
-        if (m) { viejoTrozo = m[1]; nuevoTrozo = m[2]; corte = t.lastIndexOf(m[2]); break; }
-      }
-      if (/\bnombre\b/.test(t) && !viejoTrozo) datos.faltaNombre = true;
-      const inicioNuevo = corte >= 0 ? corte : t.length;
-      const ocup = [...ocupadoExc, [inicioNuevo, t.length]];
-      objetivo = objetivoDe(t, { finVerbo, inicioVerbo, catalogo, alias, accion, ocupado: ocup, diasP: diasP.filter((d) => d.pos < inicioNuevo), horas: horasP.filter((h) => h.desde < inicioNuevo) });
-      if (accion === 'sustituir') { destino.dias = []; }
-      /* «La actividad de las seis no es Física, es Química»: el selector es «la de las seis» (+ el nombre viejo si encaja). */
-      if (/\bno es\b/.test(t) && objetivo.horas.length) objetivo.nombreViejoOpcional = true;
-      if (nuevoTrozo) {
-        const nuevoOriginal = original.slice(inicioNuevo, inicioNuevo + nuevoTrozo.length).trim().replace(/^(?:ahora\s+)?(?:a|por|como|es|la|el)\s+/i, '').replace(/^ahora\s+/i, '').replace(/[.,;!?]+$/, '').trim();
-        const limpio = nuevoOriginal.replace(new RegExp(`\\s+(?:el|los|del)\\s+${DIA}.*$`, 'i'), '').replace(/\s+(?:a|de)\s+las?\s+\d.*$/i, '').trim();
-        const r = resolverNombre(limpio, catalogo, { alias });
-        datos.nombreNuevo = { ...r, nombre: r.estado === 'exacto' || r.estado === 'seguro' ? r.nombre : limpio, dicho: limpio, nuevo: !['exacto', 'seguro'].includes(r.estado) };
-        if (accion === 'sustituir') {
-          const dNuevo = diasP.filter((d) => d.pos >= inicioNuevo);
-          if (dNuevo.length) objetivo.dias = [...new Set([...objetivo.dias, ...soloDias(dNuevo)])];
+      /* C-105: la referencia es todo lo que NO es el nombre nuevo (delante o detrás del verbo); sus días y horas son del
+         selector. «la de las seis no es Física, es Química» · «ponle Física a Matemáticas» · «cambia el nombre de la de
+         las diez a Tecnología» · «la clase del martes, cámbiale el nombre» · «en vez de Música pon Plástica». */
+      const pr = renombre || { nuevo: null };
+      const nv = pr.nuevo;
+      const enNuevo = (pos) => Boolean(nv) && pos >= nv[0] && pos < nv[1];
+      const ocup = [...ocupadoExc, ...(nv ? [nv] : [])];
+      objetivo = objetivoDe(t, { finVerbo, inicioVerbo, catalogo, alias, accion: 'renombrar_ref', ocupado: ocup, diasP: diasP.filter((d) => !enNuevo(d.pos)), horas: horasP.filter((h) => !enNuevo(h.desde)) });
+      /* Un nombre de referencia que no es de ninguna actividad («cambia el nombre de Qumica»): va sin resolver, para que el
+         plan diga que no está (nunca se toma como «ninguna referencia»). */
+      let sinRasgos = !objetivo.nombres.length && !objetivo.dias.length && !objetivo.horas.length && !objetivo.parte && !objetivo.posicion && !objetivo.relacion && !objetivo.anafora;
+      /* «Llámala Coro», «renómbrala», «cámbiale el nombre» sin más: el clítico apunta a la clase de la que se habla. */
+      if (sinRasgos && /\b(?:llama|renombra|cambia)(?:la|lo|las|los|le)\b/.test(t)) { objetivo.anafora = true; objetivo.anaforaClitico = true; sinRasgos = false; }
+      if (sinRasgos) {
+        const resto = (nv ? t.slice(0, nv[0]) + ' ' + t.slice(nv[1]) : t)
+          .replace(/\b(?:cambia(?:le|r|rle|la|lo)?|cambiale|quiero|quisiera|queria|me gustaria|el|la|las|los|lo|de|del|a|al|nombre|nombres|renombra(?:r|la|lo|las|los)?|ponle|pon|poner|ponerle|que|se|llama|llame|llamala|llamalo|como|por|corrige|corregir|sustituye|reemplaza|en|vez|lugar|clase|clases|actividad|actividades|asignatura|asignaturas|todas|todos|todo|ahora|ya|no|es|sino|y|solo|solamente|una|uno|tengo|hay|mi|mis|su|sus|le|me|porfa|favor|modifica(?:r)?|esa|ese|otra|otro)\b/g, ' ')
+          .replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+        const palabras = resto ? resto.split(' ') : [];
+        if (palabras.length >= 1 && palabras.length <= 4 && resto.length >= 3 && esPalabraDeNombre(palabras[0])) {
+          const r = resolverNombre(resto, catalogo, { alias });
+          objetivo.nombres.push({ ...r, nombre: r.nombre || resto, dicho: resto, desde: -1, hasta: -1 });
         }
       }
-      void viejoTrozo;
+      if (accion === 'sustituir') destino.dias = [];
+      /* «No se llama Inglés, se llama Biología»: el nombre estaba mal → toda la actividad, salvo que se señale una clase. */
+      if (pr.correccion) { objetivo.correccion = true; if (objetivo.alcance === 'indefinido') objetivo.alcance = 'todas'; }
+      /* «La actividad de las seis no es Física, es Química»: el selector es «la de las seis» (+ el nombre viejo si encaja). */
+      if (/\bno es\b/.test(t) && objetivo.horas.length) objetivo.nombreViejoOpcional = true;
+      if (nv && pr.contexto) datos.nombreDelContexto = true;
+      else if (nv) {
+        const limpio = original.slice(nv[0], nv[1]).trim().replace(/[.,;!?]+$/, '').trim();
+        const r = resolverNombre(limpio, catalogo, { alias });
+        datos.nombreNuevo = { ...r, nombre: r.estado === 'exacto' || r.estado === 'seguro' ? r.nombre : limpio, dicho: limpio, nuevo: !['exacto', 'seguro'].includes(r.estado) };
+      }
       break;
     }
     case 'intercambiar': {
@@ -384,18 +541,16 @@ export function entenderOrden(texto, { catalogo = [], alias = {}, hoy = '' } = {
       break;
     }
     case 'profesor': case 'aula': {
-      let valor = '';
-      const pats = accion === 'profesor'
-        ? [/\bpon(?:le|me)?\s+(?:de|como)\s+(?:profesor|profesora|profe)\s+a\s+(.+?)\s+(?:en|a|para)\s+/, /\b(?:profesor|profesora|profe)\s+(?:de\s+)?(?:.+?)\s+(?:es|sera|va a ser)\s+(?:el\s+|la\s+)?(.+)$/, /\bpon(?:me)?\s+a\s+(.+?)\s+(?:de|como)\s+(?:profesor|profesora|profe)\b/, /\b(?:profesor|profesora|profe)\s+(?:de\s+.+?\s+)?(?:a|por)\s+(.+)$/, /\bcon\s+(?:el\s+|la\s+)?(?:profesor|profesora|profe)\s+(.+)$/]
-        : [/\baula\s+(?:de\s+.+?\s+)?(?:a|al|por|es|en)\s+(?:la\s+|el\s+)?(.+)$/, /\b(?:es|sera|va)\s+en\s+(?:el\s+|la\s+)?((?:aula|laboratorio|gimnasio|biblioteca|salon|taller|pabellon)\b.*)$/, /\ben\s+(?:el\s+|la\s+)?(aula\s+\S+)/];
-      let pos = -1;
-      for (const re of pats) { const m = t.match(re); if (m) { valor = m[1]; pos = t.indexOf(m[1], m.index); break; } }
+      /* El dato («a la 2.3», «es Luis») ya está apartado (C-106): sus números no son horas. Lo de antes es el objetivo. */
+      const valor = dato ? dato.valor : '';
+      const pos = dato ? dato.desde : -1;
       const ocup = pos >= 0 ? [...ocupadoExc, [pos, pos + valor.length]] : ocupadoExc;
-      objetivo = objetivoDe(t, { finVerbo, inicioVerbo, catalogo, alias, accion, ocupado: ocup, diasP, horas: horasP.filter((h) => pos < 0 || h.desde < pos) });
+      objetivo = objetivoDe(t, { finVerbo, inicioVerbo, catalogo, alias, accion, ocupado: ocup, diasP, horas: horasP.filter((h) => pos < 0 || h.hasta <= pos) });
       if (pos >= 0) {
         const orig = original.slice(pos, pos + valor.length).replace(/[.,;!?]+$/, '').trim();
         const v = orig.replace(/^(?:el|la)\s+/i, (x) => (accion === 'aula' ? x : '')).trim();
-        datos[accion === 'profesor' ? 'profesor' : 'aula'] = accion === 'profesor' ? nombreBonito(v) : v;
+        /* «en el aula 2.3» → el aula es «2.3» (la palabra «aula» no es parte de su nombre; C-106). */
+        datos[accion === 'profesor' ? 'profesor' : 'aula'] = accion === 'profesor' ? nombreBonito(v) : v.replace(/^aula\s+(?=\S)/i, '');
       }
       if (accion === 'profesor' && datos.profesor && objetivo.nombres.some((n) => normalizarTexto(datos.profesor).includes(normalizarTexto(n.dicho)))) {
         objetivo.nombres = objetivo.nombres.filter((n) => !normalizarTexto(datos.profesor).includes(normalizarTexto(n.dicho)));
@@ -461,6 +616,14 @@ export function entenderOrden(texto, { catalogo = [], alias = {}, hoy = '' } = {
     }
   }
   if (objetivo) objetivo.excepto = excepto;
+  /* C-106 · «las tres de Matemáticas»: cuántas se dicen (el plan comprueba que cuadra) y que son todas esas. */
+  if (objetivo && cantidades.length) { objetivo.cantidad = cantidades[0].n; objetivo.alcance = 'todas'; }
+  /* C-105 (R4): «solo la del viernes», «cambia solamente esa», «una, no todas»: corrige el alcance de la orden anterior. */
+  if (/\b(?:solo|solamente|unicamente)\s+(?:a\s+|de\s+)?(?:la|el|una|uno|esa|ese|esta|este)\b|\buna\s*,?\s+no\s+(?:de\s+|a\s+)?todas\b|\bno\s+(?:de\s+|a\s+)?todas\b/.test(t)) {
+    datos.restringe = true;
+    if (objetivo && /\buna\b/.test(t) && !lista(objetivo.dias).length && !lista(objetivo.horas).length && !objetivo.posicion) { objetivo.sinTodas = true; objetivo.alcance = 'uno'; }
+  }
+  if (accion === 'mover' && /\bcambia(?:la|lo|las|los|le|r|rle)?\b/.test(t) && !/\b(?:mueve|muevela|pasa|traslada|lleva)\w*\b/.test(t)) datos.cambiaSinMas = true;
   return { accion, objetivo, destino, datos, texto: original, original: crudo, fragmento: false };
 }
 

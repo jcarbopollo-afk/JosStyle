@@ -118,13 +118,13 @@ export function separarOrdenes(texto) {
   partes.push(original.slice(desde));
   const limpias = partes.map((p) => p.trim().replace(/^[,.;\s]+|[,.;\s]+$/g, '')).filter((p) => /[a-z0-9]/i.test(normalizarTexto(p)));
   /* «La que tengo después de Biología, muévela media hora»: un trozo SIN verbo seguido de un verbo con clítico («muévela»,
-     «quítala») es el objetivo de esa orden (se dice primero), no otra orden. */
+     «quítala», «cámbiale el nombre», C-105) es el objetivo de esa orden (se dice primero), no otra orden. */
   const unidas = [];
   for (const p of limpias) {
     const prev = unidas[unidas.length - 1];
     const np = normalizarTexto(p);
     if (prev && !RE_VERBO_ORDEN.test(normalizarTexto(prev)) && !RE_VERBO_EN.test(normalizarTexto(prev))
-      && /^(?:y\s+)?[a-z]+(?:la|lo|las|los)\b/.test(np) && RE_VERBO_ORDEN.test(np)) {
+      && /^(?:y\s+)?[a-z]+(?:la|lo|las|los|le|les)\b/.test(np) && RE_VERBO_ORDEN.test(np)) {
       unidas[unidas.length - 1] = `${p} ${prev}`;
     } else unidas.push(p);
   }

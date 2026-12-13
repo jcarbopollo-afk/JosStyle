@@ -2333,6 +2333,28 @@ else
   fallo "Falla el entendimiento del Asistente de Horarios (docs/24)"; grep '✗\|·' /tmp/jc_asistente_entendimiento.log
 fi
 
+# Horarios · identidad y renombrado del Asistente (`docs/25`, C-105): una batería escrita ANTES del motor (el vídeo del
+# iPhone, las frases del encargo, nombres parecidos y repetidos, contexto, seguridad e identidad en el borrador: mismo
+# bloque, misma actividad, profesor y color), con las diez métricas del encargo. Los casos reservados se ejecutan aparte
+# y se informan tal cual («las tres de Matemáticas», sin resolver en C-105, quedó resuelto en C-106: `docs/25` §8); no paran la verificación.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asistente-identidad.mjs >/tmp/jc_asistente_identidad.log 2>&1; then
+  node --import ./scripts/resolver-vite.mjs scripts/test-asistente-identidad.mjs --reservados --sin-fallar >/tmp/jc_asistente_identidad_res.log 2>&1
+  ok "Identidad y renombrado del Asistente de Horarios (docs/25) — $(grep -c '✓' /tmp/jc_asistente_identidad.log) comprobaciones; reservados: $(sed -n '/── 7/,/── Métricas/p' /tmp/jc_asistente_identidad_res.log | grep -c '✓')/$(sed -n '/── 7/,/── Métricas/p' /tmp/jc_asistente_identidad_res.log | grep -cE '✓|✗')"
+else
+  fallo "Falla la identidad o el renombrado del Asistente de Horarios (docs/25)"; grep '✗' /tmp/jc_asistente_identidad.log
+fi
+
+# Horarios · fiabilidad del Asistente (`docs/25` §8, C-106): juntar actividades sin perder datos (con las diferencias a
+# la vista, «Unir» o «Que sigan aparte», Cancelar y Deshacer exactos), el nombre pendiente (de su borrador, se olvida al
+# cancelar o con otra pregunta), cantidades («las tres de…»), aulas («2.3») y duraciones («media hora más»), e identidad.
+# Los reservados se ejecutan aparte y se informan tal cual; no paran la verificación.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asistente-fiabilidad.mjs >/tmp/jc_asistente_fiabilidad.log 2>&1; then
+  node --import ./scripts/resolver-vite.mjs scripts/test-asistente-fiabilidad.mjs --reservados --sin-fallar >/tmp/jc_asistente_fiabilidad_res.log 2>&1
+  ok "Fiabilidad del Asistente de Horarios (docs/25 §8) — $(grep -c '✓' /tmp/jc_asistente_fiabilidad.log) comprobaciones; reservados: $(sed -n '/── 5\./,/── Por grupos/p' /tmp/jc_asistente_fiabilidad_res.log | grep -c '✓')/$(sed -n '/── 5\./,/── Por grupos/p' /tmp/jc_asistente_fiabilidad_res.log | grep -cE '✓|✗')"
+else
+  fallo "Falla la fiabilidad del Asistente de Horarios (docs/25 §8)"; grep '✗' /tmp/jc_asistente_fiabilidad.log
+fi
+
 # Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
 # de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
 if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then

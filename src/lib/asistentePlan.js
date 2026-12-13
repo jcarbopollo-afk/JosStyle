@@ -13,8 +13,9 @@
  * en el horario (C-104). Nunca escribe nada. Puro, sin IA (C-103).
  */
 import { DIAS_SEMANA, duracionMinutos } from './horario';
-import { semanaDelBorrador } from './borradorHorario';
+import { semanaDelBorrador, diferenciasAlJuntar } from './borradorHorario';
 import { resolverNombre, nombreBonito, nombreConOficiales } from './asistenteNombres';
+import { ICONOS_ACTIVIDAD } from './actividades';
 import {
   resolverHora, resolverRango, minutosDe, sumarMinutosHora, nombreDia, PARTES_PARA_SELECCIONAR, lecturasDeHora,
 } from './asistenteLenguaje';
@@ -23,9 +24,23 @@ const lista = (x) => (Array.isArray(x) ? x : []);
 const esObjeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const franja = (c) => `${c.inicio}–${c.fin}`;
 export const etiquetaClase = (c) => `${c.nombre} · ${nombreDia(c.dia)} ${franja(c)}`;
+/** R9 · los botones de unas clases; si dos se leerían igual, llevan su profesor o su aula para distinguirlas. */
+export function botonesDeClases(xs, campo = 'bloqueId') {
+  const ordenadas = xs.slice().sort((a, b) => a.dia - b.dia || (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
+  const veces = new Map();
+  for (const c of ordenadas) veces.set(etiquetaClase(c), (veces.get(etiquetaClase(c)) || 0) + 1);
+  return ordenadas.map((c) => {
+    const e = etiquetaClase(c);
+    const extra = veces.get(e) > 1 ? (c.profesor ? ` · ${c.profesor}` : c.aula ? ` · aula ${c.aula}` : '') : '';
+    return { etiqueta: e + extra, campo, valor: c.id };
+  });
+}
 const ordenar = (xs) => xs.slice().sort((a, b) => a.dia - b.dia || (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
 const aHora = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const clave = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+/* Cómo se escriben los nombres al ponerlos (las tildes que el dictado pierde): los del horario y los nombres de actividad
+   que ya conoce la aplicación (la biblioteca de iconos). Solo palabra por palabra (`nombreConOficiales`). */
+const escrituraConocida = (clases) => [...clases.map((c) => c.nombre), ...ICONOS_ACTIVIDAD.map((i) => i.etiqueta)];
 
 export const TEXTOS_PLAN = Object.freeze({
   cual: 'Hay varias. ¿Cuál?',
@@ -63,6 +78,39 @@ export const TEXTOS_PLAN = Object.freeze({
   todas: (n) => `Todas (${n})`,
   masTarde: 'Más tarde', masPronto: 'Más pronto',
   unaNueva: (d) => `Una nueva: «${d}»`, ninguna2: 'Ninguna de esas',
+  /* C-105 */
+  aCualNombre: '¿A cuál le cambio el nombre?',
+  aCualPongo: (n) => `¿A cuál le pongo «${n}»?`,
+  queNombreA: (e) => `¿Qué nombre le pongo a ${e}?`,
+  queNombreVarias: (n) => `¿Qué nombre les pongo a esas ${n}?`,
+  distintas: (xs, n) => `Son actividades distintas (${xs.join(', ')}). ¿Les pongo a todas el nombre «${n}»?`,
+  siATodas: 'Sí, a todas', soloAUna: 'Solo a una', cancelar: 'Cancelar',
+  cualDeEstas: '¿A cuál?',
+  /* C-106 */
+  cantidadNoCuadra: (hay, dicha) => `Hay ${hay} que encajan, no ${dicha}. ¿Cuáles?`,
+  /* C-106 · juntar actividades con datos distintos (`docs/25` §8.1) */
+  yaExiste: (nuevo, resumen, origen, n, pierde) => `Ya hay una actividad «${nuevo}»${resumen}. Si ${n === 1 ? 'uno esta clase' : 'uno estas clases'} de ${origen} a ella, se ${n === 1 ? 'queda' : 'quedan'} con lo de «${nuevo}» y ${n === 1 ? 'deja' : 'dejan'} de tener: ${pierde}. ¿Qué hago?`,
+  distintasConDatos: (xs, destino, resumen, pierden) => `Son actividades distintas (${xs.join(', ')}). Si las junto en una, todas se quedan con lo de ${destino}${resumen}; ${pierden}. ¿Qué hago?`,
+  dejaDeTener: (nombre, pierde) => `${nombre} deja de tener: ${pierde}`,
+  unirA: (nuevo, n) => (n === 1 ? `Unirla a ${nuevo}` : `Unirlas a ${nuevo}`),
+  sigueAparte: (n) => (n === 1 ? 'Que siga aparte, con lo suyo' : 'Que sigan aparte, con lo suyo'),
+  juntarCon: (destino) => `Juntarlas con lo de ${destino}`,
+  cadaUna: 'Cada una con lo suyo',
+  unidas: (destino, pierde) => `Pasan a «${destino}» con sus datos: dejan de tener ${pierde} (la actividad de antes sigue guardada como estaba).`,
+  aparte: (nuevo) => `Siguen con lo suyo: habrá más de una actividad «${nuevo}».`,
+  /* C-108 (decisión de Josué): con dos o más actividades del mismo nombre, si la orden no dice cuál, se pregunta (nunca
+     todas ni la primera). Sustituye al aviso de C-107 («la clase nueva va con la primera»). */
+  cualActividad: (n, x) => `Hay ${n} actividades «${x}». ¿Cuál?`,
+  conCualVa: (n, x) => `Hay ${n} actividades «${x}». ¿Con cuál va la clase nueva?`,
+  aCualUno: (n, x) => `Hay ${n} actividades «${x}». ¿A cuál la uno?`,
+  vaCon: (e) => `Va con ${e}.`,
+  sinClasesAqui: 'sin clases en este horario',
+  nombreDeAntes: (n) => `Le pongo «${n}», el nombre que me has dicho antes.`,
+  ahoraSeLlama: (v, n) => `${v} ahora se llama ${n}.`,
+  queCambio: (e) => `¿Qué le cambio a ${e}?`,
+  queCambioVarias: '¿Qué les cambio?',
+  elNombre: 'El nombre', elDiaHora: 'El día o la hora', elProfesor: 'El profesor', elAula: 'El aula',
+  yaSeLlama: (n) => `Ya se llama ${n}.`,
 });
 
 /* ── Lo que hay en el borrador ──────────────────────────────────────────── */
@@ -94,20 +142,33 @@ function ventanaDe(clases, base = []) {
  * Un selector + las clases → { ids, clases, pregunta?, respuesta?, avisos }.
  * `fijado`: lo que ya se ha elegido en una pregunta anterior ({ ids, hora, nombre }).
  */
-export function resolverObjetivo(obj, clases, { memoria = {}, fijado = {}, accion = '', alias = {} } = {}) {
+export function resolverObjetivo(obj0, clases, { memoria = {}, fijado = {}, accion = '', alias = {} } = {}) {
   const avisos = [];
+  let obj = obj0;
   if (!esObjeto(obj)) return { ids: [], clases: [], respuesta: TEXTOS_PLAN.noHayContexto, avisos };
   if (lista(fijado.ids).length) {
     const xs = clases.filter((c) => fijado.ids.includes(c.id));
     return xs.length ? { ids: xs.map((c) => c.id), clases: xs, avisos } : { ids: [], clases: [], respuesta: 'Ya no está en el borrador.', avisos };
   }
   let cand = clases.slice();
+  /* C-106 · «a la del martes» y encajaban varias: se elige entre esas, de una en una (sin «Todas»). */
+  if (lista(fijado.entre).length) {
+    cand = cand.filter((c) => fijado.entre.includes(c.id));
+    obj = { ...obj, nombres: [], dias: [], horas: [], parte: '', posicion: null, relacion: null, anafora: false, otra: false, demas: false, excepto: [], cantidad: null, alcance: 'uno', sinTodas: true };
+  }
   const nombresVista = [...new Set(clases.map((c) => c.nombre))];
+  /* «No, la otra» (C-105): las que ya se descartaron no vuelven a salir. */
+  if (lista(obj.excluir).length) cand = cand.filter((c) => !obj.excluir.includes(c.id));
+  if (lista(obj.soloIds).length) cand = cand.filter((c) => obj.soloIds.includes(c.id));
 
   /* 1 · Contexto: «esa», «quítala», «la misma»; «la otra» (de la última lista); «las demás». */
   const sinRasgos = !lista(obj.nombres).length && !lista(obj.dias).length && !lista(obj.horas).length && !obj.parte && !obj.posicion && !obj.relacion;
-  if (obj.otra && lista(memoria.candidatas).length) {
-    cand = cand.filter((c) => memoria.candidatas.includes(c.id) && !lista(memoria.recientes).includes(c.id));
+  if (obj.otra) {
+    /* C-107: «la otra» nunca es la última de la que se habló (antes, sin lista, caía en «esa» y era la misma). Sale de
+       la última lista ofrecida o, si no la hay, de las que encajaban y no se tocaron; si no queda ninguna, se pregunta. */
+    const entre = lista(memoria.candidatas).length ? memoria.candidatas : lista(memoria.otras);
+    cand = cand.filter((c) => entre.includes(c.id) && !lista(memoria.recientes).includes(c.id));
+    if (!cand.length) return { ids: [], clases: [], respuesta: TEXTOS_PLAN.noHayContexto, avisos };
   } else if (obj.anafora && lista(memoria.recientes).length && (sinRasgos || !lista(obj.nombres).length)) {
     const recientes = cand.filter((c) => memoria.recientes.includes(c.id));
     /* «esa asignatura»: todas las de su nombre; «esa»/«quítala»: esa clase. */
@@ -127,6 +188,18 @@ export function resolverObjetivo(obj, clases, { memoria = {}, fijado = {}, accio
     const elegidos = new Set();
     for (const n of nombres) {
       if (fijado.nombre && clave(fijado.nombre.dicho) === clave(n.dicho)) { elegidos.add(fijado.nombre.nombre); continue; }
+      /* R7 · una actividad renombrada en esta conversación se sigue reconociendo por su nombre de antes (y se dice). */
+      const renombrada = !nombresVista.some((x) => clave(x) === clave(n.dicho || n.nombre))
+        && lista(memoria.renombres).slice().reverse().find((x) => clave(x.viejo) === clave(n.dicho || n.nombre) && nombresVista.some((y) => clave(y) === clave(x.nuevo))
+          /* C-107: solo si las clases que hoy se llaman así son exactamente las renombradas (unidas a otra que ya tenía
+             clases, o con otra actividad del mismo nombre aparte, el nombre de antes ya no dice cuáles). */
+          && mismasClases(clases.filter((c) => clave(c.nombre) === clave(x.nuevo)).map((c) => c.id), lista(x.ids)));
+      if (renombrada) {
+        const nuevoVista = nombresVista.find((y) => clave(y) === clave(renombrada.nuevo));
+        elegidos.add(nuevoVista);
+        avisos.push(TEXTOS_PLAN.ahoraSeLlama(renombrada.viejo, nuevoVista));
+        continue;
+      }
       const r = resolverNombre(n.dicho || n.nombre, nombresVista, { alias });
       if (r.estado === 'exacto' || r.estado === 'seguro') {
         elegidos.add(r.nombre);
@@ -146,6 +219,18 @@ export function resolverObjetivo(obj, clases, { memoria = {}, fijado = {}, accio
     const conNombre = cand.filter((c) => elegidos.has(c.nombre));
     if (!conNombre.length) return { ids: [], clases: [], avisos, respuesta: TEXTOS_PLAN.noEsta([...elegidos][0] || nombres[0].dicho) };
     cand = conNombre;
+  }
+  /* R9 · «la tutoría de Luis», «la de Ana», «la del aula 2.3»: el profesor o el aula también dicen cuál es. */
+  const ts = clave(obj.textoSel || '');
+  if (ts && cand.length > 1) {
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const porPersona = [...new Set(cand.map((c) => c.profesor).filter(Boolean))].filter((p) => {
+      const nombre = clave(p).split(/\s+/)[0];
+      return nombre.length >= 3 && new RegExp(`\\b(?:de|con)\\s+(?:el\\s+|la\\s+)?(?:(?:profesora|profesor|profe)\\s+)?${esc(nombre)}\\b`).test(ts);
+    });
+    if (porPersona.length) cand = cand.filter((c) => porPersona.includes(c.profesor));
+    const porAula = [...new Set(cand.map((c) => c.aula).filter(Boolean))].filter((a) => new RegExp(`\\baula\\s+${esc(clave(a))}(?![\\w.])`).test(ts));
+    if (porAula.length) cand = cand.filter((c) => porAula.includes(c.aula));
   }
 
   /* 3 · Días (y la parte del día). */
@@ -275,19 +360,50 @@ export function resolverObjetivo(obj, clases, { memoria = {}, fijado = {}, accio
   }
 
   if (!cand.length) return { ids: [], clases: [], avisos, respuesta: TEXTOS_PLAN.ninguna };
+  /* C-106 · «las tres de Matemáticas»: si no son tantas como se dicen, se pregunta (nunca se eligen unas cualquiera). */
+  if (obj.cantidad && cand.length !== obj.cantidad) {
+    return {
+      ids: [], clases: [], avisos, candidatas: cand.map((c) => c.id),
+      pregunta: { campo: 'bloqueId', texto: TEXTOS_PLAN.cantidadNoCuadra(cand.length, obj.cantidad), botones: [...botonesDeClases(cand), ...(cand.length <= 12 ? [{ etiqueta: TEXTOS_PLAN.todas(cand.length), campo: 'bloqueIds', valor: cand.map((c) => c.id) }] : [])] },
+    };
+  }
   /* 8 · Alcance: una pedida y varias → se enseñan todas para elegir (y «Todas»). Sin artículo con un nombre (quitar,
      renombrar, profesor, aula) → todas las de ese nombre, como siempre. */
-  const alcance = obj.alcance === 'indefinido'
-    ? (['quitar', 'renombrar', 'sustituir', 'profesor', 'aula', 'dia_libre'].includes(accion) && (nombres.length || obj.anafora) ? 'todas'
+  /* C-105 (R4): renombrar con un nombre y varias clases pregunta cuál (con «Todas»): nunca se renombra en masa sin decirlo. */
+  let alcance = obj.alcance === 'indefinido'
+    ? (['quitar', 'profesor', 'aula', 'dia_libre'].includes(accion) && (nombres.length || obj.anafora) ? 'todas'
       : ['quitar', 'dia_libre'].includes(accion) && (dias.length || lista(obj.horas).length || obj.parte) ? 'uno' : 'uno')
     : obj.alcance;
+  /* C-108 · «Cambia el profesor de Física a Pedro» con dos actividades «Física»: el nombre solo no dice cuál. Se pregunta
+     por actividad (nunca todas ni la primera). Con día, hora, profesor o aula que dejen una sola, no se pregunta. Si son
+     varios nombres repetidos a la vez, se pregunta clase a clase. */
+  if (alcance === 'todas' && obj.alcance === 'indefinido') {
+    const porNombre = new Map();
+    for (const c of cand) if (c.actividadId) { const k = clave(c.nombre); porNombre.set(k, new Set([...(porNombre.get(k) || []), c.actividadId])); }
+    const repetidos = [...porNombre.entries()].filter(([, ids]) => ids.size > 1);
+    if (repetidos.length === 1) {
+      const [k, ids] = repetidos[0];
+      const resto = cand.filter((c) => clave(c.nombre) !== k).map((c) => c.id);
+      const grupos = [...ids].map((id) => ({ id, nombre: cand.find((c) => c.actividadId === id).nombre, persona: '', clases: cand.filter((c) => c.actividadId === id) }));
+      return {
+        ids: [], clases: [], avisos, candidatas: cand.map((c) => c.id),
+        pregunta: {
+          campo: 'bloqueIds', porActividad: true, texto: TEXTOS_PLAN.cualActividad(grupos.length, grupos[0].nombre),
+          botones: [...botonesDeActividades(grupos, 'bloqueIds', (g) => [...g.clases.map((c) => c.id), ...resto]), { etiqueta: TEXTOS_PLAN.cancelar, campo: 'cancelar', valor: true }],
+        },
+      };
+    }
+    if (repetidos.length > 1) alcance = 'uno';
+  }
+  /* «El fútbol del lunes y el del sábado»: un día dicho por cada clase que encaja → esas, sin preguntar. */
+  if (alcance === 'uno' && dias.length >= 2 && cand.length === dias.length && dias.every((d) => cand.filter((c) => c.dia === d).length === 1)) alcance = 'todas';
   if (alcance === 'uno' && cand.length > 1) {
     return {
       ids: [], clases: [], avisos, candidatas: cand.map((c) => c.id),
       pregunta: {
         campo: 'bloqueId', texto: TEXTOS_PLAN.cual,
-        botones: [...ordenar(cand).map((c) => ({ etiqueta: etiquetaClase(c), campo: 'bloqueId', valor: c.id })),
-          ...(cand.length <= 12 ? [{ etiqueta: TEXTOS_PLAN.todas(cand.length), campo: 'bloqueIds', valor: cand.map((c) => c.id) }] : [])],
+        botones: [...botonesDeClases(cand),
+          ...(cand.length <= 12 && !obj.sinTodas ? [{ etiqueta: TEXTOS_PLAN.todas(cand.length), campo: 'bloqueIds', valor: cand.map((c) => c.id) }] : [])],
       },
     };
   }
@@ -330,6 +446,56 @@ function horasDestino(destino, clases, { fijado = {}, base = null, clasesBase = 
 function duracionConocida(nombre, clases) {
   const ds = [...new Set(clases.filter((c) => clave(c.nombre) === clave(nombre)).map((c) => duracionMinutos(c.inicio, c.fin)))];
   return ds.length === 1 ? ds[0] : null;
+}
+
+/* ── C-106 · Cómo se cuentan los datos de una actividad al juntarla ─────── */
+/** «(profesor Luis, material: Calculadora)» o '' : lo que se ve de una actividad, para decir con qué se quedan. */
+function resumenDatos(a) {
+  if (!esObjeto(a)) return '';
+  const xs = [a.persona && `profesor ${a.persona}`, lista(a.material).length && `material: ${a.material.join(', ')}`, a.asignaturaId && 'vinculada con Estudios'].filter(Boolean);
+  return xs.length ? ` (${xs.join(', ')})` : '';
+}
+const etiquetaPerdida = (c) => (c.campo === 'persona' ? `profesor ${c.valor}` : c.campo === 'color' ? 'su color'
+  : c.campo === 'material' ? `material (${c.valor})` : c.campo === 'asignaturaId' ? 'su vínculo con Estudios' : `sus ${c.etiqueta}`);
+/** «profesor Ana Ruiz, su color y material (Calculadora)». */
+function textoPerdidas(campos) {
+  const xs = lista(campos).map(etiquetaPerdida);
+  return xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs.join('');
+}
+
+/* ── C-108 · Actividades distintas con el mismo nombre ──────────────────── */
+/** «Física — lunes, 12:00» (y «y 2 más»), o «Física — sin clases en este horario». Las clases son las de ESTE horario. */
+function etiquetaActividad(nombre, clasesSuyas) {
+  const xs = ordenar(clasesSuyas);
+  if (!xs.length) return `${nombre} — ${TEXTOS_PLAN.sinClasesAqui}`;
+  return `${nombre} — ${nombreDia(xs[0].dia)}, ${xs[0].inicio}${xs.length > 1 ? ` y ${xs.length - 1} más` : ''}`;
+}
+/** Un botón por actividad; si dos se leerían igual, llevan su profesor (o su aula). `ids`: sus clases en este horario. */
+function botonesDeActividades(grupos, campo, valorDe) {
+  const conEtiqueta = grupos.map((g) => ({ g, e: etiquetaActividad(g.nombre, g.clases) }));
+  const veces = new Map();
+  for (const x of conEtiqueta) veces.set(x.e, (veces.get(x.e) || 0) + 1);
+  return conEtiqueta.map(({ g, e }) => {
+    const dato = g.persona || (g.clases.find((c) => c.profesor) || {}).profesor || (g.clases.find((c) => c.aula) || {}).aula || '';
+    return { etiqueta: veces.get(e) > 1 && dato ? `${e} · ${dato}` : e, campo, valor: valorDe(g), ids: g.clases.map((c) => c.id) };
+  });
+}
+/** Las actividades que se llaman como `nombre` (sin tildes ni mayúsculas): las del borrador y, si faltan, las de la vista. */
+function actividadesLlamadas(nombre, clases, actividades) {
+  const ids = new Set(lista(actividades).filter((a) => clave(a.nombre) === clave(nombre)).map((a) => a.id));
+  clases.filter((c) => c.actividadId && clave(c.nombre) === clave(nombre)).forEach((c) => ids.add(c.actividadId));
+  return [...ids].map((id) => {
+    const a = lista(actividades).find((x) => x.id === id) || {};
+    const suyas = clases.filter((c) => c.actividadId === id);
+    return { id, nombre: a.nombre || (suyas[0] || {}).nombre || nombre, persona: a.persona || '', clases: suyas };
+  });
+}
+
+/** C-107 · las mismas clases (por id), sin importar el orden; una lista vacía nunca coincide. */
+function mismasClases(a, b) {
+  if (!a.length || a.length !== b.length) return false;
+  const sb = new Set(b);
+  return a.every((id) => sb.has(id));
 }
 
 /* ── Plan de una orden ──────────────────────────────────────────────────── */
@@ -417,6 +583,16 @@ export function planificarOrden(orden, ctx = {}) {
         }
         return { cambios, avisos, tocadas: r.ids };
       }
+      /* «Cambia Matemáticas del lunes» sin decir qué (C-105): se pregunta qué se le cambia, nunca se supone que es moverla. */
+      if (datos.cambiaSinMas && !diasDestino.length && !lista(d.horas).length && !d.relacion && !d.mantenerDia && !d.mantenerHora
+        && !fijado.diaDestino && !fijado.horaDestino && !fijado.rangoDestino && !datos.faltaHora && !datos.faltaDia) {
+        const ids = r.ids;
+        const que = (etiqueta, valor) => ({ etiqueta, campo: 'queCambiar', valor: { que: valor, ids } });
+        return {
+          pregunta: { campo: 'queCambiar', texto: r.clases.length === 1 ? TEXTOS_PLAN.queCambio(etiquetaClase(r.clases[0])) : TEXTOS_PLAN.queCambioVarias, botones: [que(TEXTOS_PLAN.elNombre, 'nombre'), que(TEXTOS_PLAN.elDiaHora, 'destino'), que(TEXTOS_PLAN.elProfesor, 'profesor'), que(TEXTOS_PLAN.elAula, 'aula')], escribir: true },
+          orden: { ...o, fijado: { ...fijado, ids } }, avisos, foco: ids,
+        };
+      }
       /* mover */
       const cambios = [];
       for (const c of r.clases) {
@@ -453,19 +629,103 @@ export function planificarOrden(orden, ctx = {}) {
       return { cambios, avisos, tocadas: r.ids, alternativas: lista(d.alternativas) };
     }
     case 'renombrar': case 'sustituir': {
-      const nuevo = nombreConOficiales(fijado.nombreNuevo || (datos.nombreNuevo && datos.nombreNuevo.nombre) || '', clases.map((c) => c.nombre));
-      if (!nuevo) return preguntar({ campo: 'nombreNuevo', texto: TEXTOS_PLAN.queNombre, botones: [], escribir: true });
-      if (!fijado.nombreNuevo && datos.nombreNuevo && datos.nombreNuevo.estado === 'dudoso') {
-        return preguntar({ campo: 'nombreNuevo', texto: TEXTOS_PLAN.esNuevaOExistente(datos.nombreNuevo.dicho, datos.nombreNuevo.alternativas[0]), botones: [{ etiqueta: datos.nombreNuevo.alternativas[0], campo: 'nombreNuevo', valor: datos.nombreNuevo.alternativas[0] }, { etiqueta: TEXTOS_PLAN.unaNueva(datos.nombreNuevo.dicho), campo: 'nombreNuevo', valor: datos.nombreNuevo.dicho }] });
+      /* C-105 (`docs/25` §3.2): primero QUÉ clase (R2), luego el nombre; nunca se mezclan actividades distintas sin
+         decirlo (R5); el nombre dicho antes y la clase de la que se hablaba se recuerdan (R3). */
+      const obj = { ...(o.objetivo || {}) };
+      const avisos = [];
+      let nuevoDicho = fijado.nombreNuevo || (datos.nombreNuevo && datos.nombreNuevo.nombre) || '';
+      if (!nuevoDicho && memoria.nombrePendiente) {
+        nuevoDicho = memoria.nombrePendiente;
+        if (!fijado.nombreNuevo) avisos.push(TEXTOS_PLAN.nombreDeAntes(nuevoDicho));
       }
-      let r = resolver(o.objetivo);
+      /* Un clítico sin nada de qué hablar («cámbiale el nombre» al empezar): se pregunta a cuál, con las clases delante. */
+      if (obj.anaforaClitico && !lista(memoria.recientes).length) obj.anafora = false;
+      const sinRef = !lista(obj.soloIds).length && !lista(obj.nombres).length && !lista(obj.dias).length && !lista(obj.horas).length && !obj.parte && !obj.posicion && !obj.relacion && !obj.anafora;
+      let fij = fijado;
+      /* «A la del martes» y eran varias (C-106): se pregunta entre esas, antes de volver a preguntar «¿a cuál?». */
+      if (lista(fij.entre).length && !lista(fij.ids).length) {
+        const xs = clases.filter((c) => fij.entre.includes(c.id));
+        if (xs.length) return preguntar({ campo: 'bloqueId', texto: TEXTOS_PLAN.cualDeEstas, botones: botonesDeClases(xs) });
+      }
+      if (sinRef && !lista(fijado.ids).length) {
+        const foco = lista(memoria.foco).filter((id) => clases.some((c) => c.id === id));
+        if (foco.length) fij = { ...fijado, ids: foco };
+        else {
+          if (!clases.length) return { respuesta: TEXTOS_PLAN.vacio };
+          return preguntar({
+            campo: 'bloqueId', texto: nuevoDicho ? TEXTOS_PLAN.aCualPongo(nombreConOficiales(nuevoDicho, escrituraConocida(clases))) : TEXTOS_PLAN.aCualNombre,
+            botones: clases.length <= 14 ? botonesDeClases(clases) : [], escribir: true, todas: true,
+          });
+        }
+      }
+      let r = resolverObjetivo(obj, clases, { memoria, fijado: fij, accion: o.accion, alias: ctx.alias });
       /* «La de las seis no es Física, es Química»: si con el nombre viejo no hay ninguna, vale la hora sola. */
-      if (r.respuesta && o.objetivo && o.objetivo.nombreViejoOpcional) r = resolver({ ...o.objetivo, nombres: [] });
+      if (r.respuesta && obj.nombreViejoOpcional) r = resolverObjetivo({ ...obj, nombres: [] }, clases, { memoria, fijado: fij, accion: o.accion, alias: ctx.alias });
       if (r.pregunta) return preguntar(r.pregunta);
       if (r.respuesta) return { respuesta: r.respuesta };
-      const cambios = r.clases.filter((c) => clave(c.nombre) !== clave(nuevo)).map((c) => ({ tipo: 'renombrar', bloqueId: c.id, nombre: c.nombre, dia: c.dia, inicio: c.inicio, fin: c.fin, a: { nombre: nuevo } }));
-      if (!cambios.length) return { respuesta: `Ya se llama ${nuevo}.` };
-      return { cambios, avisos: r.avisos, tocadas: r.ids };
+      const conIds = { ...o, fijado: { ...fij, ids: r.ids } };
+      avisos.unshift(...r.avisos);
+      if (!nuevoDicho) {
+        const texto = r.clases.length === 1 ? TEXTOS_PLAN.queNombreA(etiquetaClase(r.clases[0])) : TEXTOS_PLAN.queNombreVarias(r.clases.length);
+        return { pregunta: { campo: 'nombreNuevo', texto, botones: [], escribir: true }, orden: conIds, avisos };
+      }
+      if (!fijado.nombreNuevo && datos.nombreNuevo && datos.nombreNuevo.estado === 'dudoso') {
+        return { pregunta: { campo: 'nombreNuevo', texto: TEXTOS_PLAN.esNuevaOExistente(datos.nombreNuevo.dicho, datos.nombreNuevo.alternativas[0]), botones: [{ etiqueta: datos.nombreNuevo.alternativas[0], campo: 'nombreNuevo', valor: datos.nombreNuevo.alternativas[0] }, { etiqueta: TEXTOS_PLAN.unaNueva(datos.nombreNuevo.dicho), campo: 'nombreNuevo', valor: datos.nombreNuevo.dicho }] }, orden: conIds, avisos };
+      }
+      const nuevo = nombreConOficiales(nuevoDicho, escrituraConocida(clases));
+      const xs = r.clases.filter((c) => clave(c.nombre) !== clave(nuevo));
+      if (!xs.length) return { respuesta: TEXTOS_PLAN.yaSeLlama(nuevo) };
+      /* R5 y C-106 · Juntar es una decisión: actividades distintas con un mismo nombre nuevo, o un nombre que ya es de
+         OTRA actividad. Se enseña qué datos tiene cada una y qué dejarían de tener (`diferenciasAlJuntar`), y se elige:
+         juntarlas (con lo de una) o que cada una siga con lo suyo. Sin nada que perder y con una sola actividad, se une. */
+      const acts = lista(ctx.actividades);
+      const actDe = (id) => acts.find((a) => a.id === id) || null;
+      const grupos = [...new Set(xs.map((c) => c.actividadId || `nombre:${c.nombre}`))];
+      /* C-108: si el nombre nuevo es de VARIAS actividades, se pregunta a cuál se une (o que siga aparte); nunca la primera. */
+      const existentes = acts.filter((a) => clave(a.nombre) === clave(nuevo) && !grupos.includes(a.id));
+      if (existentes.length > 1 && !existentes.some((a) => a.id === fij.unirCon) && fij.mezclar !== 'aparte') {
+        const gs = existentes.map((a) => ({ id: a.id, nombre: a.nombre, persona: a.persona || '', clases: clases.filter((c) => c.actividadId === a.id) }));
+        return {
+          pregunta: {
+            campo: 'unirCon', texto: TEXTOS_PLAN.aCualUno(gs.length, gs[0].nombre),
+            botones: [...botonesDeActividades(gs, 'unirCon', (g) => g.id), { etiqueta: TEXTOS_PLAN.sigueAparte(xs.length), campo: 'mezclar', valor: 'aparte' }, { etiqueta: TEXTOS_PLAN.cancelar, campo: 'cancelar', valor: true }],
+          },
+          orden: { ...conIds, fijado: { ...conIds.fijado, nombreNuevo: nuevo } },
+          avisos,
+        };
+      }
+      const existente = existentes.find((a) => a.id === fij.unirCon) || existentes[0] || null;
+      const destinoId = existente ? existente.id : grupos[0];
+      const destino = actDe(destinoId);
+      const nombreDe = (id) => (actDe(id) || {}).nombre || (xs.find((c) => (c.actividadId || `nombre:${c.nombre}`) === id) || {}).nombre || '';
+      const otros = grupos.filter((id) => id !== destinoId);
+      const pierden = otros.map((id) => ({ id, nombre: nombreDe(id), campos: diferenciasAlJuntar(actDe(id), destino) })).filter((x) => x.campos.length);
+      let modo = fij.mezclar === true ? 'unir' : typeof fij.mezclar === 'string' ? fij.mezclar : null;
+      if (otros.length && !modo && !pierden.length && grupos.length === 1) modo = 'unir';
+      if (otros.length && !modo) {
+        const nombres = [...new Set(grupos.map(nombreDe))];
+        const varias = grupos.length > 1;
+        const n = xs.length;
+        const texto = !pierden.length ? TEXTOS_PLAN.distintas(nombres, nuevo)
+          : varias ? TEXTOS_PLAN.distintasConDatos(nombres, existente ? `«${nuevo}»` : nombreDe(destinoId), resumenDatos(destino), pierden.map((x) => TEXTOS_PLAN.dejaDeTener(x.nombre, textoPerdidas(x.campos))).join('; '))
+            : TEXTOS_PLAN.yaExiste(nuevo, resumenDatos(destino), nombreDe(grupos[0]), n, textoPerdidas(pierden[0].campos));
+        const botones = !pierden.length
+          ? [{ etiqueta: TEXTOS_PLAN.siATodas, campo: 'mezclar', valor: 'unir' }]
+          : varias ? [{ etiqueta: TEXTOS_PLAN.juntarCon(existente ? nuevo : nombreDe(destinoId)), campo: 'mezclar', valor: 'unir' }, { etiqueta: TEXTOS_PLAN.cadaUna, campo: 'mezclar', valor: 'aparte' }]
+            : [{ etiqueta: TEXTOS_PLAN.unirA(nuevo, n), campo: 'mezclar', valor: 'unir' }, { etiqueta: TEXTOS_PLAN.sigueAparte(n), campo: 'mezclar', valor: 'aparte' }];
+        return {
+          pregunta: {
+            campo: 'mezclar', texto,
+            botones: [...botones, ...(varias ? [{ etiqueta: TEXTOS_PLAN.soloAUna, campo: 'soloUna', valor: xs.map((c) => c.id) }] : []), { etiqueta: TEXTOS_PLAN.cancelar, campo: 'cancelar', valor: true }],
+          },
+          orden: { ...conIds, fijado: { ...conIds.fijado, nombreNuevo: nuevo } },
+          avisos,
+        };
+      }
+      if (otros.length && modo === 'unir' && pierden.length) avisos.push(TEXTOS_PLAN.unidas(existente ? nuevo : nombreDe(destinoId), [...new Set(pierden.flatMap((x) => x.campos.map(etiquetaPerdida)))].join(', ')));
+      if (otros.length && modo === 'aparte') avisos.push(TEXTOS_PLAN.aparte(nuevo));
+      const cambios = xs.map((c) => ({ tipo: 'renombrar', bloqueId: c.id, nombre: c.nombre, dia: c.dia, inicio: c.inicio, fin: c.fin, a: { nombre: nuevo, modo: otros.length ? modo : null, ...(existente && modo !== 'aparte' ? { destinoId: existente.id } : {}) } }));
+      return { cambios, avisos, tocadas: r.ids, nombreUsado: nuevo };
     }
     case 'intercambiar': {
       const ns = lista(o.objetivo && o.objetivo.nombres);
@@ -528,6 +788,18 @@ export function planificarOrden(orden, ctx = {}) {
       const intencion = { tipo: 'anadir', actividad, dias: lista(d.dias), inicio: '', fin: '', duracion: d.duracion || null, alternativas: lista(d.alternativas) };
       const avisos = [];
       if (nombreDato && nombreDato.estado === 'seguro' && !ref) avisos.push(TEXTOS_PLAN.usado(nombreDato.dicho, nombreDato.nombre));
+      /* C-108: con dos o más actividades de ese nombre, se pregunta con cuál va (antes, C-107, iba con la primera y se
+         avisaba). La elegida viaja en la línea (`actividadId`) hasta el borrador. */
+      const mismas = actividadesLlamadas(actividad, clases, ctx.actividades);
+      if (mismas.length > 1) {
+        const elegida = mismas.find((g) => g.id === fijado.actividadId);
+        if (!elegida) {
+          return preguntar({ campo: 'actividadId', texto: TEXTOS_PLAN.conCualVa(mismas.length, mismas[0].nombre),
+            botones: [...botonesDeActividades(mismas, 'actividadId', (g) => g.id), { etiqueta: TEXTOS_PLAN.cancelar, campo: 'cancelar', valor: true }] });
+        }
+        intencion.actividadId = elegida.id;
+        avisos.push(TEXTOS_PLAN.vaCon(botonesDeActividades(mismas, 'x', (g) => g.id).find((b) => b.valor === elegida.id).etiqueta));
+      }
       /* Horas: las dichas; o las de la clase de referencia («a la misma hora», «también el miércoles»); o «a primera
          hora»; o justo después de otra («después de Matemáticas»). */
       const hd = horasDestino(d, clases, { fijado, clasesBase: ctx.clasesBase });
@@ -555,7 +827,7 @@ export function planificarOrden(orden, ctx = {}) {
         const porDia = new Map(); refs.forEach((x) => { if (!porDia.has(x.dia)) porDia.set(x.dia, x); });
         const huecos = [...porDia.values()].map((x) => ({ dia: x.dia, inicio: d.relacion.tipo === 'despues' ? x.fin : (dur ? sumarMinutosHora(x.inicio, -dur) : ''), fin: d.relacion.tipo === 'despues' ? (dur ? sumarMinutosHora(x.fin, dur) : '') : x.inicio }));
         if (huecos.some((x) => !x.inicio || !x.fin)) return { intencion: { ...intencion, dias: huecos.map((x) => x.dia), inicio: huecos[0].inicio, fin: '' } };
-        return { cambios: huecos.map((x) => ({ tipo: 'anadir', nombre: actividad, dia: x.dia, inicio: x.inicio, fin: x.fin })), avisos };
+        return { cambios: huecos.map((x) => ({ tipo: 'anadir', nombre: actividad, dia: x.dia, inicio: x.inicio, fin: x.fin, ...(intencion.actividadId ? { actividadId: intencion.actividadId } : {}) })), avisos };
       }
       if (intencion.inicio && !intencion.fin) {
         const dur = intencion.duracion || duracionConocida(actividad, clases) || (ref ? duracionMinutos(ref.inicio, ref.fin) : null);
