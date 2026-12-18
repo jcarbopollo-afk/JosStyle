@@ -37,6 +37,10 @@
   details summary { cursor: pointer; color: var(--acento); min-height: 32px; }
   ul.criterios { margin: 6px 0; padding-left: 18px; font-size: 13px; }
   code { font-size: 12.5px; background: var(--fondo); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  #vista { margin-top: 24px; }
+  .contenido { white-space: pre-wrap; word-break: break-word; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--fondo); border: 1px dashed var(--aviso); border-radius: 8px; padding: 12px; max-height: 70vh; overflow: auto; }
+  .aviso-terceros { border-left: 3px solid var(--aviso); padding: 6px 10px; color: var(--aviso); font-size: 13px; }
+  button.secundario { background: transparent; color: var(--acento); border: 1px solid var(--linea); min-height: 36px; padding: 0 12px; font-weight: 600; }
   .pie { color: var(--suave); font-size: 12px; margin-top: 32px; }
 </style>
 </head>
@@ -50,10 +54,12 @@
       <button id="boton" type="submit">Buscar</button>
     </div>
     <fieldset id="tipos"><legend>Dónde buscar</legend></fieldset>
+    <div class="fila"><input id="editor" type="search" name="editor" placeholder="Solo skills de este editor de GitHub (opcional). Ej.: vercel" aria-label="Editor de las skills (opcional)" maxlength="39" pattern="[A-Za-z0-9][A-Za-z0-9-]{0,38}"></div>
   </form>
   <p id="estado" role="status" aria-live="polite"></p>
   <section id="previos"></section>
   <section id="resultados"></section>
+  <section id="vista" aria-live="polite"></section>
   <p class="pie">Datos de skills.sh, el registro oficial de MCP, el directorio oficial de plugins de Claude Code, npm, GitHub y deps.dev en el momento de la búsqueda. Los números solo ordenan; ningún resultado se declara seguro. Las órdenes de instalación son manuales y se revisan antes.</p>
 </main>
 <script src="/app.js" type="module"></script>

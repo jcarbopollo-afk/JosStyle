@@ -8,15 +8,16 @@
 // `buscar.mjs --json` (el motor es uno): la interfaz no puntúa ni filtra nada.
 //
 // 🔒 Solo escucha en 127.0.0.1, solo admite GET y no tiene ninguna ruta que
-// escriba, instale o ejecute nada. Las descripciones que llegan de los
-// catálogos son texto de terceros: la página las pinta con `textContent`,
+// escriba, instale o ejecute nada. Ver una skill (/api/skill) la LEE de
+// skills.sh y la devuelve como datos: no se copia a ninguna carpeta de skills.
+// Las descripciones que llegan de los catálogos son texto de terceros: la página las pinta con `textContent`,
 // nunca como HTML, y la política de contenido no deja cargar nada de fuera.
 
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buscarUniversal, ESQUEMA, FUENTES_POR_DEFECTO } from './motor.mjs'
+import { buscarUniversal, verSkill, ESQUEMA, FUENTES_POR_DEFECTO } from './motor.mjs'
 import { TIPOS, IDS_TIPOS } from './tipos.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
@@ -43,6 +44,16 @@ export function crearServidor({ fuentes = FUENTES_POR_DEFECTO, leerRegistro = le
         return enviar(200, tipo, await readFile(join(AQUI, 'ui', archivo)))
       }
       if (url.pathname === '/api/tipos') return json(200, { esquema: ESQUEMA, tipos: TIPOS })
+      if (url.pathname === '/api/fuentes') return json(200, { fuentes: fuentes.FUENTES_CATALOGO || [] })
+      // Una skill entera como DATOS, sin instalarla (ver motor.mjs → verSkill).
+      if (url.pathname === '/api/skill') {
+        const id = (url.searchParams.get('id') || '').slice(0, 300)
+        try {
+          return json(200, await verSkill({ id, fuentes, hoy: hoy() }))
+        } catch (e) {
+          return json(/Identificador no válido/.test(e.message) ? 400 : 502, { error: e.message })
+        }
+      }
       if (url.pathname === '/api/registro') {
         const r = await leerRegistro()
         return json(200, { investigaciones: r.investigaciones, soluciones: Object.values(r.soluciones) })
@@ -53,7 +64,9 @@ export function crearServidor({ fuentes = FUENTES_POR_DEFECTO, leerRegistro = le
         const limite = Math.min(10, Math.max(1, Number(url.searchParams.get('limite')) || 5))
         if (!necesidad.trim()) return json(400, { error: 'Escribe qué necesitas.' })
         if (!tipos.length) return json(400, { error: `Tipos válidos: ${IDS_TIPOS.join(', ')}` })
-        const r = await buscarUniversal({ necesidad, tipos, limite, registro: await leerRegistro(), fuentes, hoy: hoy(), modo: 'visual', sinGithub: url.searchParams.get('github') === '0' })
+        const editor = (url.searchParams.get('editor') || '').trim().slice(0, 39) || null
+        if (editor && !/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(editor)) return json(400, { error: 'Editor no válido: un usuario u organización de GitHub.' })
+        const r = await buscarUniversal({ necesidad, tipos, limite, registro: await leerRegistro(), fuentes, hoy: hoy(), modo: 'visual', sinGithub: url.searchParams.get('github') === '0', editor })
         return json(200, r)
       }
       return json(404, { error: 'No existe.' })

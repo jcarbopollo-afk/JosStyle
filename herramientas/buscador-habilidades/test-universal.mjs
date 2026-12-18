@@ -5,12 +5,14 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buscarUniversal, validarResultado, informeUniversal, consultasPara, ESQUEMA } from './motor.mjs'
+import { buscarUniversal, validarResultado, informeUniversal, consultasPara, ESQUEMA, verSkill, leerIdSkill, ESQUEMA_SKILL } from './motor.mjs'
 import {
   IDS_TIPOS, editorDe, leerCabeceraSkill, señalesDeSkill, resumirAuditorias, licenciaDeSkill, licenciaDeHerramienta,
   evaluarSkill, evaluarMcp, evaluarPlugin, instalacionManual,
+  auditoriaMarcada, describirArchivos, licenciaDeTexto, rutaSegura, sinEscapes,
 } from './tipos.mjs'
-import { servidorMcpACandidato, pluginACandidato, rutasSkillMd } from './catalogos.mjs'
+import { servidorMcpACandidato, pluginACandidato, rutasSkillMd, buscarSkills, buscarSkillsRanqueado, leerSkillCompleta, limpiarMetadato, FUENTES_CATALOGO, LIMITES_SKILL } from './catalogos.mjs'
+import * as catalogosReales from './catalogos.mjs'
 import { entenderNecesidad } from './nucleo.mjs'
 import { crearServidor } from './servidor.mjs'
 
@@ -191,6 +193,127 @@ const app = readFileSync(join(AQUI, 'ui', 'app.js'), 'utf8')
 t(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(app), 'la interfaz no usa innerHTML ni similares')
 t(/\^https\?:/.test(app), 'la interfaz solo enlaza http(s)')
 t(/127\.0\.0\.1/.test(readFileSync(join(AQUI, 'servidor.mjs'), 'utf8')), 'el servidor escucha solo en este equipo')
+
+
+// ───────────── skills.sh como fuente prioritaria (2026-12-18, segunda tanda) ─────────────
+
+// La política de avisos es la de la CLI oficial (isFlaggedAudit).
+t(auditoriaMarcada({ status: 'warn' }) && auditoriaMarcada({ status: 'fail' }) && auditoriaMarcada({ status: 'pass', alerts: 2 }) && auditoriaMarcada({ status: 'pass', riskLevel: 'MEDIUM' }), 'warn, fail, alertas y riesgo medio quedan marcados, como en la CLI oficial')
+t(!auditoriaMarcada({ status: 'pass', riskLevel: 'LOW' }) && !auditoriaMarcada(null), 'pass con riesgo bajo no se marca')
+const auM = resumirAuditorias([{ provider: 'Snyk', slug: 'snyk', status: 'warn', riskLevel: 'MEDIUM', summary: 'x' }], 'dueño/repo', 'mi-skill')
+t(auM.marcada && auM.marcadas[0].revisar === 'https://skills.sh/due%C3%B1o/repo/mi-skill/security/snyk', 'una auditoría marcada enlaza su página de revisión')
+t(!resumirAuditorias(AUDITS_LIMPIAS).marcada, 'auditorías limpias no se marcan')
+
+// Archivos de una skill: ejecutables y rutas que se salen de su carpeta.
+const da = describirArchivos([
+  { path: 'SKILL.md', contents: '---\nname: x\n---' }, { path: 'scripts/run.py', contents: 'print(1)' },
+  { path: 'tools/hacer', contents: '#!/bin/sh\necho' }, { path: '../fuera.md', contents: '' }, { path: '/etc/passwd', contents: '' },
+])
+t(da.ejecutables.join() === 'scripts/run.py,tools/hacer', 'detecta ejecutables por extensión y por #!')
+t(da.rutasSospechosas.length === 2 && da.total === 5, 'detecta rutas que se salen de la carpeta')
+t(rutaSegura('a/b.md') && !rutaSegura('a//b') && !rutaSegura('C:/x') && !rutaSegura('a\\b') && !rutaSegura(''), 'rutaSegura rechaza rutas vacías, absolutas, de Windows y con huecos')
+t(describirArchivos(null) === null, 'sin archivos, null')
+
+t(licenciaDeTexto('                                 Apache License\n                           Version 2.0, January 2004') === 'Apache-2.0', 'reconoce Apache-2.0 por su texto')
+t(licenciaDeTexto('Permission is hereby granted, free of charge, to any person obtaining a copy') === 'MIT', 'reconoce MIT')
+t(licenciaDeTexto('Creative Commons Attribution-NonCommercial 4.0') === 'CC-BY-NC-4.0', 'reconoce una licencia no comercial')
+t(licenciaDeTexto('Todos los derechos reservados.') === null && licenciaDeTexto('') === null, 'lo que no reconoce no lo adivina')
+
+const evScr = evaluarSkill({ ...baseSkill, auditorias: AUDITS_LIMPIAS, archivos: da }, HOY)
+t(evScr.banderas.some((b) => b.id === 'incluye_scripts') && evScr.bloqueado && /rutas/.test(evScr.motivoBloqueo), 'trae guiones → bandera; rutas sospechosas → bloqueada')
+const evLic = evaluarSkill({ ...baseSkill, licencia: 'Apache-2.0', licenciaDelArchivo: true, licenciaDeclarada: 'Complete terms in LICENSE.txt', auditorias: AUDITS_LIMPIAS }, HOY)
+t(evLic.criterios.licencia.puntos === 10 && /archivo LICENSE.*Complete terms/.test(evLic.criterios.licencia.motivo), 'la licencia leída del archivo se dice, con lo que ponía la cabecera')
+
+// Nada de terceros pinta en la terminal.
+t(limpiarMetadato('nom\u001b[31mbre\nfalso\u202e') === 'nombre falso', 'limpiarMetadato quita escapes, saltos y caracteres de control')
+t(sinEscapes('a\u001b[2Jb\u001b]0;t\u0007c\nd') === 'abc\nd', 'sinEscapes quita secuencias de terminal y deja los saltos de línea')
+
+// Búsqueda con el ranking de la CLI oficial.
+const hit = (id, inst = 0) => ({ id, instalaciones: inst })
+const pedidas = []
+const pedirFalso = async (q) => { pedidas.push(q); return q === 'react native ui' ? [hit('a'), hit('b')] : q === 'native ui' ? [hit('b'), hit('c', 5)] : q === 'react ui' ? [hit('c', 5), hit('d', 50)] : q === 'react native' ? [hit('e'), hit('c', 5)] : [] }
+const rk = await buscarSkillsRanqueado('react native ui', {}, {}, pedirFalso)
+t(pedidas.length === 4 && rk.slice(0, 2).every((x) => x.coincidencia === 'exacta'), 'con menos de 10 exactos repite quitando una palabra cada vez')
+t(rk[2].id === 'c' && rk[2].coincidencia === 'parcial' && rk.filter((x) => x.id === 'b').length === 1, 'los parciales se ordenan por veces que salen y no repiten exactos')
+pedidas.length = 0
+await buscarSkillsRanqueado('pdf', {}, {}, pedirFalso)
+t(pedidas.length === 1, 'una sola palabra: una sola petición')
+const diez = Array.from({ length: 10 }, (_, i) => hit(`x${i}`))
+pedidas.length = 0
+await buscarSkillsRanqueado('dos palabras', {}, {}, async (q) => { pedidas.push(q); return diez })
+t(pedidas.length === 1, 'con 10 exactos no hace más peticiones (límite de skills.sh por IP)')
+
+let lanzoEd = false
+try { await buscarSkills('x', { fetchImpl: () => { throw new Error('no debería llamar') } }, { editor: 'no válido/../x' }) } catch (e) { lanzoEd = /Editor no válido/.test(e.message) }
+t(lanzoEd, 'un editor no válido se rechaza antes de salir a la red')
+const urls = []
+const fetchFalso = (resp) => async (url) => { urls.push(url); return { ok: true, status: 200, json: async () => resp, text: async () => '' } }
+const OP = (resp) => ({ fetchImpl: fetchFalso(resp), sinCache: true, sinGuardar: true })
+const bs = await buscarSkills('supabase', OP({ searchType: 'fuzzy', skills: [{ id: 'supabase/agent-skills/supabase', source: 'supabase/agent-skills', skillId: 'supabase', name: 'supa\u001b[2Jbase', installs: 10 }] }), { editor: 'Supabase' })
+t(/[?&]owner=supabase(&|$)/.test(urls.at(-1)) && bs[0].nombre === 'supabase' && bs[0].tipoBusqueda === 'fuzzy', 'el editor viaja como owner y el nombre llega limpio')
+
+// La carpeta entera de una skill, leída sin instalar.
+urls.length = 0
+const carpeta = await leerSkillCompleta({ origen: 'prueba-fake/skills-repo', skillId: 'demo' }, OP({ hash: 'abc', files: [
+  { path: 'SKILL.md', contents: '---\nname: demo\ndescription: Demo skill\nlicense: Complete terms in LICENSE.txt\n---\nHola' },
+  { path: 'LICENSE.txt', contents: 'Permission is hereby granted, free of charge, to any person obtaining a copy' },
+  { path: 'scripts/x.sh', contents: 'echo hola' }, { path: 'grande.txt', contents: 'x'.repeat(LIMITES_SKILL.bytesArchivo + 1) },
+] }))
+t(urls[0] === 'https://skills.sh/api/download/prueba-fake/skills-repo/demo', 'lee la carpeta del endpoint de descarga de la CLI oficial')
+t(carpeta.skillMd.startsWith('---\nname: demo') && /Permission/.test(carpeta.licenciaTexto) && carpeta.hash === 'abc', 'trae SKILL.md, licencia y huella')
+t(carpeta.descripcion.ejecutables.join() === 'scripts/x.sh' && carpeta.recortados.join() === 'grande.txt' && carpeta.files.find((f) => f.path === 'grande.txt').contents === '', 'marca ejecutables y no guarda archivos demasiado grandes')
+t(await leerSkillCompleta({ origen: 'open.feishu.cn', skillId: 'x' }, OP({})) === null && await leerSkillCompleta({ origen: 'a/b', skillId: '../x' }, OP({})) === null, 'orígenes que no son de GitHub o ids raros no se piden')
+
+// verSkill: una skill entera como datos, sin instalar.
+t(leerIdSkill('anthropics/skills/pdf')?.origen === 'anthropics/skills' && leerIdSkill('https://skills.sh/anthropics/skills/pdf')?.skillId === 'pdf' && leerIdSkill('skill:anthropics/skills/pdf'), 'acepta dueño/repo/skill, la URL de skills.sh y el id del resultado')
+t(leerIdSkill('../../etc/passwd') === null && leerIdSkill('a/b') === null && leerIdSkill('a/../b/c') === null && leerIdSkill('a b/c/d') === null, 'rechaza identificadores raros')
+const FALSAS_VER = { ...FALSAS,
+  buscarSkills: async (q, op, o) => o?.editor === 'prueba-fake' ? [{ id: 'skill:prueba-fake/skills-repo/demo', nombre: 'demo', instalaciones: 4321 }] : [],
+  leerSkillCompleta: async () => carpeta,
+  auditoriasSkill: async () => AUDITS_LIMPIAS,
+  leerSkillMd: async () => { throw new Error('no debería hacer falta GitHub') },
+}
+const v = await verSkill({ id: 'prueba-fake/skills-repo/demo', fuentes: FALSAS_VER, hoy: HOY })
+t(v.esquema === ESQUEMA_SKILL && v.instalaciones === 4321 && v.licencia === 'MIT' && v.licenciaDeclarada === 'Complete terms in LICENSE.txt', 'ver: instalaciones de la búsqueda y licencia del archivo LICENSE')
+t(v.skillMd.endsWith('Hola') && v.archivos.length === 4 && v.archivos.find((a) => a.ruta === 'scripts/x.sh').ejecutable, 'ver: SKILL.md y archivos con su contenido')
+t(/terceros/.test(v.aviso) && /\.claude\/skills/.test(v.usoSinInstalar) && v.instalacion.aviso, 'ver: avisa de que es contenido de terceros y de que activarla es otra decisión')
+t(v.evaluacion.banderas.some((b) => b.id === 'incluye_scripts'), 'ver: evalúa la skill con sus archivos')
+const sinCont = await verSkill({ id: 'prueba-fake/skills-repo/demo', fuentes: FALSAS_VER, hoy: HOY, conContenido: false })
+t(sinCont.archivos.every((a) => a.contenido === null), 'ver: puede devolver solo la lista de archivos')
+
+// skills.sh primero, y en la búsqueda universal también la carpeta.
+const FALSAS_CARPETA = { ...FALSAS, FUENTES_CATALOGO, leerSkillCompleta: async (c) => c.skillId === 'pdf' ? { ...carpeta, skillMd: SKILL_MD_PDF, descripcion: describirArchivos([{ path: 'SKILL.md', contents: SKILL_MD_PDF }]), licenciaTexto: null } : null }
+const rc = await buscarUniversal({ necesidad: 'documentos pdf', fuentes: FALSAS_CARPETA, hoy: HOY, limite: 3 })
+t(validarResultado(rc).length === 0 && rc.catalogos[0] === 'skills.sh', 'skills.sh es el primer catálogo consultado')
+const pdfR = rc.resultados.find((x) => x.nombre === 'pdf')
+t(pdfR.datos.archivos.total === 1 && pdfR.verSinInstalar === 'anthropics/skills/pdf', 'cada skill dice sus archivos y cómo verla sin instalar')
+t(!rc.catalogos.includes('glama') && !rc.catalogos.includes('smithery'), 'los catálogos pendientes o descartados no se consultan')
+
+// Fuentes declaradas: Glama pendiente, Smithery descartada, y nadie las llama.
+const fu = Object.fromEntries(FUENTES_CATALOGO.map((x) => [x.id, x]))
+t(fu['skills.sh'].estado === 'activa' && fu['skills.sh'].prioridad === 1, 'skills.sh activa y prioritaria')
+t(fu.glama.estado === 'opcional_pendiente' && fu.glama.clave && /atribución/.test(fu.glama.condiciones), 'Glama queda opcional, con su clave y su atribución documentadas')
+t(fu.smithery.estado === 'descartada' && /31-10-2026/.test(fu.smithery.condiciones), 'Smithery descartada: su API cerró')
+t(!Object.keys(catalogosReales).some((k) => /glama|smithery|pulse/i.test(k)), 'no existe ninguna función que llame a Glama, Smithery o PulseMCP')
+t(!/glama\.ai\/api|smithery\.ai\/api|registry\.smithery|api\.pulsemcp/.test(readFileSync(join(AQUI, 'catalogos.mjs'), 'utf8').replace(/\/\/.*$/gm, '').replace(/condiciones: '[^']*'/g, '')), 'el código no pide nada a sus API')
+
+// Ver una skill no escribe en ninguna carpeta de skills ni ejecuta nada.
+const motorSrc = readFileSync(join(AQUI, 'motor.mjs'), 'utf8') + readFileSync(join(AQUI, 'catalogos.mjs'), 'utf8')
+t(!/child_process|writeFile|mkdir|spawn|exec\(/.test(motorSrc), 'el motor y los catálogos no escriben archivos ni lanzan procesos (la caché vive en fuentes.mjs)')
+t(!/from 'node:fs|from "node:fs|homedir|process\.cwd/.test(motorSrc), 'el motor y los catálogos no tocan el sistema de archivos: no pueden instalar una skill en ninguna carpeta')
+
+// Servidor: ver una skill y las fuentes.
+const srv2 = crearServidor({ fuentes: { ...FALSAS_VER, FUENTES_CATALOGO }, leerRegistro: async () => registro, hoy: () => HOY })
+await new Promise((res) => srv2.listen(0, '127.0.0.1', res))
+const base2 = `http://127.0.0.1:${srv2.address().port}`
+const vs = await fetch(`${base2}/api/skill?id=${encodeURIComponent('prueba-fake/skills-repo/demo')}`)
+t(vs.status === 200 && (await vs.json()).esquema === ESQUEMA_SKILL, 'GET /api/skill devuelve la skill como datos')
+t((await fetch(`${base2}/api/skill?id=..%2F..%2Fetc`)).status === 400, '/api/skill rechaza ids raros')
+t((await fetch(`${base2}/api/skill`, { method: 'POST' })).status === 405, '/api/skill tampoco admite escrituras')
+t((await (await fetch(`${base2}/api/fuentes`)).json()).fuentes.some((x) => x.id === 'glama'), 'GET /api/fuentes lista también las pendientes')
+t((await fetch(`${base2}/api/buscar?q=pdf&editor=${encodeURIComponent('mal editor')}`)).status === 400, 'la API rechaza un editor no válido')
+srv2.close()
+t(/verSkill|\/api\/skill/.test(app) && /pre/.test(app), 'la interfaz enseña la skill en un <pre> con textContent')
 
 console.log(`${mal ? '✖' : '✔'} Buscador universal: ${ok} correctas, ${mal} fallos`)
 if (mal) process.exitCode = 1

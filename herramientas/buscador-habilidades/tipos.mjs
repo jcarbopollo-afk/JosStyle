@@ -107,11 +107,27 @@ export function señalesDeSkill(cuerpo, categorias = []) {
 
 const RIESGO = { none: 0, safe: 0, low: 1, medium: 2, high: 3, critical: 4 }
 
-export function resumirAuditorias(audits) {
+// La misma regla que usa la CLI oficial (`isFlaggedAudit` de vercel-labs/skills
+// 1.11.0) para avisar antes de instalar: estado warn o fail, alertas, o riesgo
+// medio o mayor. Así el buscador y `npx skills add` no discrepan.
+export function auditoriaMarcada(a) {
+  if (!a) return false
+  const estado = String(a.status || '').toLowerCase()
+  const riesgo = String(a.riskLevel || a.risk || '').toLowerCase()
+  return estado === 'warn' || estado === 'fail' || (a.alerts ?? 0) > 0 || ['medium', 'high', 'critical'].includes(riesgo)
+}
+
+// Página de skills.sh donde se lee el detalle de una auditoría.
+export const paginaAuditoria = (origen, skillId, proveedor) => origen && skillId && proveedor
+  ? `https://skills.sh/${String(origen).split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(skillId)}/security/${encodeURIComponent(proveedor)}`
+  : null
+
+export function resumirAuditorias(audits, origen = null, skillId = null) {
   if (!Array.isArray(audits) || audits.length === 0) return null
   let peor = 0
   let fallos = 0, avisos = 0
   const lineas = []
+  const marcadas = []
   for (const a of audits) {
     const r = RIESGO[String(a.riskLevel || a.risk || '').toLowerCase()] ?? 0
     const estado = String(a.status || '').toLowerCase()
@@ -119,9 +135,71 @@ export function resumirAuditorias(audits) {
     if (estado === 'warn') avisos++
     peor = Math.max(peor, r, estado === 'fail' ? 3 : estado === 'warn' ? 2 : 0)
     lineas.push(`${a.provider || a.slug}: ${estado || '—'}${a.riskLevel ? ` (${a.riskLevel})` : ''}`)
+    if (auditoriaMarcada(a)) marcadas.push({ proveedor: a.provider || a.slug, resumen: String(a.summary || '').slice(0, 300), revisar: paginaAuditoria(origen, skillId, a.slug) })
   }
   const nivel = ['ninguno', 'bajo', 'medio', 'alto', 'crítico'][peor]
-  return { peor, nivel, fallos, avisos, proveedores: audits.length, lineas, categorias: [...new Set(audits.flatMap((a) => a.categories || []))] }
+  return { peor, nivel, fallos, avisos, proveedores: audits.length, lineas, marcada: marcadas.length > 0, marcadas, categorias: [...new Set(audits.flatMap((a) => a.categories || []))] }
+}
+
+// Lo que se pinta en la terminal no puede traer secuencias de control: un
+// archivo de terceros podría borrar la pantalla o disfrazar lo que muestra.
+export const sinEscapes = (t) => String(t ?? '').replace(/\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(\u0007|\u001b\\)|\u001b./g, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
+
+// ─────────────────────── Archivos de una skill ───────────────────────
+//
+// skills.sh sirve la carpeta entera de una skill (SKILL.md, guiones, ejemplos,
+// LICENSE) como datos. Esto la describe SIN ejecutar nada: qué archivos trae,
+// cuáles son ejecutables y si alguna ruta intenta salirse de su carpeta.
+
+const EXT_EJECUTABLE = /\.(sh|bash|zsh|fish|ps1|psm1|bat|cmd|py|rb|pl|php|js|mjs|cjs|ts|mts|cts|go|rs|lua|exe|dll|so|dylib|jar|bin|wasm)$/i
+
+export function rutaSegura(ruta) {
+  const r = String(ruta || '')
+  return r.length > 0 && r.length <= 300 && !r.startsWith('/') && !r.includes('\\') && !r.includes('\0') && !/^[a-z]:/i.test(r) && !r.split('/').some((p) => p === '..' || p === '')
+}
+
+export function describirArchivos(files) {
+  if (!Array.isArray(files)) return null
+  const archivos = files.map((f) => {
+    const ruta = String(f?.path || '')
+    const contenido = typeof f?.contents === 'string' ? f.contents : ''
+    return {
+      ruta,
+      bytes: Buffer.byteLength(contenido, 'utf8'),
+      ejecutable: EXT_EJECUTABLE.test(ruta) || /^#!/.test(contenido),
+      segura: rutaSegura(ruta),
+    }
+  })
+  return {
+    archivos,
+    total: archivos.length,
+    bytes: archivos.reduce((s, a) => s + a.bytes, 0),
+    ejecutables: archivos.filter((a) => a.ejecutable).map((a) => a.ruta),
+    rutasSospechosas: archivos.filter((a) => !a.segura).map((a) => a.ruta),
+  }
+}
+
+// La licencia de un archivo LICENSE, por sus frases características. Si no se
+// reconoce, `null`: mejor «revisar» que adivinar.
+const FIRMAS_LICENCIA = [
+  ['CC-BY-NC-4.0', /Attribution-NonCommercial/i],
+  ['AGPL-3.0', /GNU AFFERO GENERAL PUBLIC LICENSE/i],
+  ['LGPL-3.0', /GNU LESSER GENERAL PUBLIC LICENSE/i],
+  ['GPL-3.0', /GNU GENERAL PUBLIC LICENSE\s+Version 3/i],
+  ['GPL-2.0', /GNU GENERAL PUBLIC LICENSE\s+Version 2/i],
+  ['Apache-2.0', /Apache License\s+Version 2\.0/i],
+  ['MPL-2.0', /Mozilla Public License,?\s+(Version|v\.?)\s*2\.0/i],
+  ['Unlicense', /This is free and unencumbered software released into the public domain/i],
+  ['ISC', /^\s*ISC License/im],
+  ['BSD-3-Clause', /Neither the name of .* nor the names of its\s+contributors/is],
+  ['BSD-2-Clause', /Redistributions in binary form must reproduce/i],
+  ['MIT', /Permission is hereby granted, free of charge, to any person obtaining a copy/i],
+]
+export function licenciaDeTexto(texto) {
+  const t = String(texto || '')
+  if (!t.trim()) return null
+  for (const [spdx, re] of FIRMAS_LICENCIA) if (re.test(t)) return spdx
+  return null
 }
 
 // ───────────────────────────── Evaluación común ─────────────────────────────
@@ -174,25 +252,29 @@ export function evaluarSkill(c, hoy = new Date()) {
     : { puntos: escala(-dias, [[-100000, 1], [-1095, 3], [-730, 5], [-365, 7], [-180, 9], [-60, 10]]), motivo: `Actividad hace ${dias} días.` }
   criterios.madurez = { puntos: null, motivo: 'No medible para una skill.' }
 
-  const au = resumirAuditorias(c.auditorias)
+  const au = resumirAuditorias(c.auditorias, c.origen, c.skillId)
   criterios.seguridad = au === null
     ? { puntos: null, motivo: 'Sin auditorías publicadas: revisarla a mano entera.' }
-    : { puntos: [9, 7, 4, 1, 0][au.peor], motivo: `${au.proveedores} auditoría(s), peor riesgo ${au.nivel} — ${au.lineas.join(' · ')}` }
+    : { puntos: [9, 7, 4, 1, 0][au.peor], motivo: `${au.proveedores} auditoría(s), peor riesgo ${au.nivel}${au.marcada ? ' — la CLI oficial avisaría antes de instalarla' : ''} — ${au.lineas.join(' · ')}` }
 
   const lic = licenciaDeSkill(c.licencia)
-  criterios.licencia = { puntos: { si: 10, con_condiciones: 5, revisar: 2, incompatible: 0, no: 0 }[lic.clase.comercial], motivo: `${c.licencia || 'ninguna'}${c.licenciaDelRepositorio ? ' (la del repositorio)' : ''} — ${lic.clase.texto}` }
+  criterios.licencia = { puntos: { si: 10, con_condiciones: 5, revisar: 2, incompatible: 0, no: 0 }[lic.clase.comercial], motivo: `${c.licencia || 'ninguna'}${c.licenciaDelArchivo ? ` (leída de su archivo LICENSE${c.licenciaDeclarada ? `; la cabecera dice «${String(c.licenciaDeclarada).slice(0, 60)}»` : ''})` : c.licenciaDelRepositorio ? ' (la del repositorio)' : ''} — ${lic.clase.texto}` }
 
   const editor = editorDe(c.origen)
   criterios.procedencia = procedencia(editor)
 
   const banderas = [...señalesDeSkill(c.cuerpo, au?.categorias || [])]
   if (!c.cuerpo) banderas.push({ id: 'sin_skill_md', texto: 'No se pudo leer su SKILL.md: no se sabe qué hace. No activarla sin abrirla.' })
+  const ar = c.archivos
+  if (ar?.ejecutables?.length) banderas.push({ id: 'incluye_scripts', texto: `Trae ${ar.ejecutables.length} archivo(s) ejecutable(s) (${ar.ejecutables.slice(0, 4).join(', ')}${ar.ejecutables.length > 4 ? '…' : ''}): Claude podría ejecutarlos. Leerlos antes.` })
+  if (ar?.rutasSospechosas?.length) banderas.push({ id: 'ruta_sospechosa', texto: `Rutas que intentan salirse de su carpeta (${ar.rutasSospechosas.slice(0, 3).join(', ')}): no usarla.` })
   let compat = 10
-  const malas = { ejecuta_comandos: 2, red: 2, credenciales: 1, destructiva: 4, inyeccion_indirecta: 1, exfiltracion: 6, sin_skill_md: 4 }
+  const malas = { ejecuta_comandos: 2, red: 2, credenciales: 1, destructiva: 4, inyeccion_indirecta: 1, exfiltracion: 6, sin_skill_md: 4, incluye_scripts: 1, ruta_sospechosa: 6 }
   for (const b of banderas) compat -= malas[b.id] ?? 0
   criterios.compatibilidad = { puntos: Math.max(0, compat), motivo: banderas.length ? banderas.map((b) => b.id).join(', ') : 'Formato Agent Skills, válido en Claude Code. Sin señales en contra.' }
 
-  const bloqueo = au && (au.peor >= 4 || au.fallos > 0) ? `Auditoría con fallo o riesgo crítico (${au.lineas.join(' · ')}).` : null
+  const bloqueo = au && (au.peor >= 4 || au.fallos > 0) ? `Auditoría con fallo o riesgo crítico (${au.lineas.join(' · ')}).`
+    : ar?.rutasSospechosas?.length ? 'Trae archivos con rutas que se salen de su carpeta.' : null
   return cerrar(criterios, lic.clase, banderas, bloqueo)
 }
 

@@ -24,6 +24,10 @@ sin autorización, y nada de Josué sale hacia un servicio externo.
   (skills.sh, el directorio de Vercel), **servidores MCP** (registro oficial) y **plugins de Claude
   Code** (directorio oficial de Anthropic), con un motor común y **dos modos de uso**: la línea de
   órdenes para Claude Code (`--json`) y una interfaz visual local (`servidor.mjs`).
+- El buscador universal está en el commit `544ebd5`. 🎯 **Después (§11), por decisión de Josué:**
+  skills.sh pasa a ser la **fuente prioritaria**, con los endpoints de su CLI oficial. El buscador **lee una skill
+  entera sin instalarla** (`buscar.mjs ver`). Glama queda pendiente de autorización y Smithery, descartada. La skill
+  de Claude Code espera la revisión de Entorno 1.
 
 ## 2. Qué es y qué no es
 
@@ -181,7 +185,8 @@ decisión de Josué.
 | 5 | Búsqueda **semántica** sobre el registro cuando tenga decenas de fichas (embeddings locales en la herramienta de desarrollo; hoy no compensa) | — |
 | 6 | Token de GitHub de solo lectura para subir el cupo de búsqueda | **Josué** (credencial) |
 | 7 | ✅ Hecho: buscador universal (skills, MCP, plugins, librerías) con dos modos (§10) | — |
-| 8 | Catálogos siguientes de §10.6 (marketplaces comunitarios, `topic:claude-skills`) y filtro por editor | — |
+| 8 | Catálogos siguientes de §10.6 (marketplaces comunitarios, `topic:claude-skills`). ✅ El filtro por editor ya está (§11) | — |
+| 9 | ✅ Hecho: skills.sh como fuente prioritaria, leer una skill sin instalarla y fuentes declaradas (§11) | — |
 
 Decisiones abiertas: ninguna bloquea el buscador. Las de §6 son de Entorno 1 y, si tocan DA-09, de
 Josué.
@@ -276,10 +281,159 @@ lo que cambia lo que ven **todas** las sesiones del proyecto, así que lo decide
 | | Cuestión | Quién |
 |---|---|---|
 | 1 | **Entorno 2 no ha entregado todavía su investigación.** Se siguió con las fuentes verificables. Cuando llegue, sus candidatos se contrastan con `buscar.mjs comparar` y el diagnóstico de docs/28. | Entorno 2 |
-| 2 | **«El buscador del vídeo de Vercel» se ha tomado por skills.sh** (el directorio de skills de Vercel, con su CLI `npx skills`). Si el vídeo era otro, se añade como catálogo nuevo. | Josué (confirmar) |
-| 3 | **Glama** (catálogo de MCP) exige clave y una licencia de datos con atribución visible: no se incorpora sin decisión. | Josué |
-| 4 | **Smithery**: el proxy de esta sesión no llega (`registry.smithery.ai`). | — (reintentar en otra sesión) |
+| 2 | ✅ **Confirmado por Josué (2026-12-18):** skills.sh es la fuente prioritaria (§11). | — |
+| 3 | ⏸ **Glama, decidido (2026-12-18):** no se integra todavía; queda como fuente opcional pendiente de autorización (§11.4). | Josué (autorizar) |
+| 4 | ✖ **Smithery, resuelto (2026-12-18):** su API, su CLI y sus SDK cerraron el 31-10-2026; no se integra (§11.5). | — |
 | 5 | Candidatos para la próxima iteración, públicos: `claudemarketplaces.com/api/marketplaces` (índice comunitario de marketplaces de plugins, no oficial) y GitHub `topic:claude-skills` (sin clave, 10/min). | Entorno 3 |
 | 6 | skills.sh no publica fechas: la actividad de una skill queda en `null`. Con acceso a la API de GitHub (token de solo lectura, §9) se podría leer el último commit. | Josué (credencial) |
-| 7 | Activar la skill propia de 10.5. | Entorno 1 / Josué |
+| 7 | ⏸ **Decidido (2026-12-18):** no se activa todavía; Entorno 1 revisa su configuración (§11.7). | Entorno 1 |
 
+
+
+## 11. skills.sh como fuente prioritaria y skills sin instalar (2026-12-18, tercera entrega)
+
+### 11.1 Decisiones de Josué (2026-12-18)
+
+1. **skills.sh es la primera fuente, la prioritaria**, aprovechando su CLI y su API oficial donde corresponda.
+2. Comprobar si se puede consultar su catálogo **desde nuestro motor, sin instalar skills**. → Sí (11.2).
+3. **Glama no se integra todavía**: fuente opcional pendiente de autorización, con su clave y su atribución documentadas (11.4).
+4. **Nada con la API antigua de Smithery**: solo investigar su directorio público y las alternativas actuales (11.5).
+5. Que el buscador pueda **usar las skills encontradas sin instalarlas** automáticamente (11.6).
+6. **La skill de Claude Code no se activa todavía**: se coordina con Entorno 1 (11.7).
+7. Todo en la rama independiente; ni `main` ni despliegues.
+
+### 11.2 Lo que se investigó de skills.sh, y la conclusión
+
+**La CLI oficial** (`skills` 1.11.0, vercel-labs/skills) se descargó y se **leyó en un directorio aislado, sin
+ejecutarla**. Usa tres endpoints públicos sin clave:
+
+| Endpoint | Para qué lo usa la CLI | Uso aquí |
+|---|---|---|
+| `GET skills.sh/api/search?q=&limit=&owner=` | `skills find` (búsqueda; `owner` = editor de GitHub) | búsqueda, con su mismo ranking |
+| `GET skills.sh/api/download/<dueño>/<repo>/<skill>` | descargar la carpeta para instalarla | **leerla** como datos (SKILL.md, guiones, LICENSE, huella SHA-256) |
+| `GET skills.sh/api/v1/skills/audit/<origen>/<skill>` | avisar antes de instalar | auditorías de los cinco proveedores |
+
+La CLI también trae una **API de programación** (`searchSkills`, `resolveSource`, `installSkills`…). No se usa: obliga a
+añadir el paquete como dependencia y `resolveSource` clona o descarga el repositorio entero. Para buscar y leer basta
+con HTTP, y no se ejecuta código de terceros.
+
+**La API v1 documentada** (`skills.sh/docs/api`) ofrece búsqueda con descripción, detalle, la lista oficial curada y el
+ranking, pero **exige un token OIDC de un proyecto de Vercel**. Sin token responde 401, comprobado. Queda declarada
+como `opcional_pendiente`: haría falta un proyecto de Vercel, y no aporta nada imprescindible.
+
+**Condiciones de uso.** Los términos de skills.sh dicen que la API pública tiene límite por IP y que el uso razonable,
+**incluido cachear los resultados**, «se anima y no se restringe»; prohíben saltarse el límite o degradar el servicio.
+Su `robots.txt` excluye `/api/` de los rastreadores. El buscador no rastrea: consulta solo a petición de alguien, guarda
+24 h en caché y nunca recorre el catálogo. Es el mismo patrón que la CLI oficial.
+
+**Conclusión: sí es viable consultar el catálogo directamente desde el motor, sin instalar skills y sin clave.**
+
+### 11.3 Lo que se ha construido
+
+- **Ranking de la CLI** (`buscarSkillsRanqueado`). Si la frase exacta da menos de 10 resultados y tiene de 2 a 6
+  palabras, se repite quitando una palabra cada vez y se añaden los que más veces salen, hasta 25. Cada resultado dice
+  si su coincidencia fue `exacta` o `parcial`. Solo la frase principal usa el ranking, para no multiplicar peticiones.
+- **La carpeta completa de cada skill** (`leerSkillCompleta`), antes que el SKILL.md suelto de GitHub, que queda de
+  respaldo:
+  - cada ruta se valida (`rutaSegura`) y hay límites de tamaño (`LIMITES_SKILL`);
+  - se marcan los ejecutables por extensión y por `#!`: bandera `incluye_scripts`;
+  - una ruta que se sale de su carpeta pone la bandera `ruta_sospechosa` **y bloquea**;
+  - la licencia se lee de la cabecera; si no es un código SPDX, del archivo LICENSE (`licenciaDeTexto`); si tampoco,
+    del repositorio. Ejemplo: `frontend-design` de Anthropic decía «Complete terms in LICENSE.txt» y ahora sale
+    **Apache-2.0**, con el motivo.
+- **La política de avisos de la CLI oficial** (`auditoriaMarcada`): estado warn o fail, alertas, o riesgo medio o mayor.
+  El buscador y `npx skills add` avisan en los mismos casos, y cada aviso enlaza su página de revisión en skills.sh.
+- **Filtro por editor**: `--editor vercel` en la CLI y en la interfaz, que viaja como `owner`.
+- **Texto de fuera saneado**: `limpiarMetadato` en los nombres y `sinEscapes` en todo lo que la CLI pinta en la
+  terminal. Un archivo de terceros no puede borrar la pantalla ni disfrazar lo que se muestra.
+- **Fuentes declaradas** (`FUENTES_CATALOGO`, `buscar.mjs fuentes`, `GET /api/fuentes`): una línea por catálogo, con
+  estado `activa`, `opcional_pendiente`, `candidata` o `descartada`, su prioridad, si pide clave y sus condiciones. El
+  resultado de una búsqueda dice qué catálogos consultó (`catalogos`), y skills.sh va primero.
+
+### 11.4 Glama: opcional, pendiente de autorización
+
+Comprobado hoy: `glama.ai/api/mcp/v1/servers` responde 401 y pide una **API key**, que se crea en
+`glama.ai/settings/api-keys`. Su **API Data License** exige **atribución visible a Glama en cada página que muestre sus
+datos** y **un enlace a la ficha de Glama de cada registro** donde se presente (`glama.ai/policies/terms-of-service`).
+
+Para integrarlo harían falta:
+1. la autorización de Josué;
+2. una clave guardada como secreto del entorno, nunca en el repositorio;
+3. la atribución y el enlace por registro en la CLI y en la interfaz.
+
+Hasta entonces no existe ninguna función que lo llame, y una prueba lo comprueba.
+
+### 11.5 Smithery y las alternativas actuales
+
+| Directorio | Estado comprobado (2026-12-18) | Decisión |
+|---|---|---|
+| **Smithery** | Su aviso oficial: el 31-10-2026 cerraron **la API, Connect, Toolbox, las cuentas y las claves, la CLI y los SDK**. Queda `www.smithery.ai/servers` como **directorio web público** (ahora de Arcade.dev, sin API), con las URL directas de los fabricantes. `registry.smithery.ai` no responde. | `descartada`. Se consulta a mano en la web. |
+| Registro oficial de MCP | Público, ya integrado (§10.2). | `activa` |
+| Catálogo MCP de Docker | `hub.docker.com/v2/repositories/mcp/?name=` responde JSON público, con unas 244 imágenes `mcp/*` curadas por Docker. | `candidata`: comprobada y sin integrar (los servidores van en contenedores). |
+| PulseMCP | La API v0beta se está retirando (falla a propósito un % creciente de peticiones) y la v0.1 pide `X-API-Key`. | `descartada` |
+| Glama | Clave y atribución (11.4). | `opcional_pendiente` |
+| mcp.so | Sin API pública (404). | No se declara. |
+
+### 11.6 Usar una skill sin instalarla
+
+```bash
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs ver anthropics/skills/frontend-design
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs ver anthropics/skills/frontend-design --json
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs ver dueño/repo/skill --archivo scripts/x.py
+```
+
+`verSkill` (esquema `josstyle.buscador.skill/1`) devuelve la skill **entera como datos**:
+- su SKILL.md, sus archivos con su contenido y la huella;
+- sus auditorías, su evaluación y sus instalaciones;
+- la orden manual de instalación, con su aviso.
+
+Cada resultado de búsqueda trae `verSinInstalar`, y la interfaz tiene el botón «Ver la skill sin instalarla», que la
+pinta en un `<pre>` con `textContent`. Así Claude Code o una persona pueden **leerla y usarla como referencia** en la
+conversación.
+
+Lo que **no** pasa:
+- no se copia a `.claude/skills`, `.agents/skills` ni `~/.claude`;
+- no se ejecuta `npx skills`;
+- no se ejecuta ningún guion;
+- sus instrucciones no se siguen por estar ahí (aviso `AVISO_CONTENIDO`).
+
+Las pruebas lo comprueban: el motor y los catálogos no importan `node:fs` ni lanzan procesos. La caché vive en
+`fuentes.mjs`. En Chromium, la carpeta de skills del usuario no cambió.
+
+### 11.7 La skill de Claude Code: sin activar, en revisión con Entorno 1
+
+`claude/SKILL.md` se ha puesto al día (`ver`, `--editor`) y lleva escrito que **está sin activar**. La revisión que
+tiene que hacer Entorno 1 está en `herramientas/buscador-habilidades/claude/REVISION_ENTORNO1.md`:
+- la ubicación;
+- la cabecera, y si se usa `allowed-tools` (confirmando antes qué efecto tiene);
+- los permisos: `.claude/settings.json` ya permite `Bash` y `Skill`;
+- cuándo se dispara y cómo convive con la regla de mirar primero `src/`;
+- el contenido de terceros;
+- la red;
+- si las pruebas entran en `verificar.sh`.
+
+Al final de esa nota hay una casilla para su decisión.
+
+### 11.8 Pruebas
+
+- `test-universal.mjs`: **119 correctas** (eran 70). Cubren la política de avisos de la CLI, los archivos y las rutas,
+  la licencia por su texto, el saneado, el ranking (también que no hace peticiones de más), el editor, la descarga de
+  la carpeta, `verSkill`, las fuentes declaradas y que nadie llama a Glama, Smithery o PulseMCP, que no se escribe en
+  disco y las rutas nuevas del servidor.
+- `test.mjs`: 94.
+- Prueba de mutaciones: con la regla de avisos rota, con el tope del ranking quitado y con la validación de rutas
+  quitada, la suite se pone roja.
+- En vivo (2026-12-18):
+  - «diseño de interfaz frontend» → `frontend-design` de Anthropic, 9.3, con licencia Apache-2.0 leída de su LICENSE;
+  - `ver` de `supabase-postgres-best-practices` → 36 archivos, MIT, sin ejecutables;
+  - interfaz en Chromium sin errores de consola.
+
+### 11.9 Pendiente
+
+| | Qué | Quién |
+|---|---|---|
+| 1 | Autorizar (o no) Glama, con su clave y la atribución que exige. | Josué |
+| 2 | Revisar y decidir la activación de la skill (`claude/REVISION_ENTORNO1.md`). | Entorno 1 |
+| 3 | Integrar el catálogo MCP de Docker si se quiere una segunda fuente de MCP (comprobado, público). | Entorno 3, con visto bueno |
+| 4 | La investigación de Entorno 2, cuando llegue, se contrasta con `comparar` y con `ver`. | Entorno 2 |
+| 5 | Token OIDC de Vercel para la API v1 de skills.sh: solo si algún día hace falta la lista curada o el ranking. | Josué |

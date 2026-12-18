@@ -10,6 +10,11 @@
 //       --sin-github     no gasta cupo de GitHub (10 consultas/min sin clave)
 //       --limite 8       cuántas candidatas se enriquecen y se enseñan
 //       --sin-cache      vuelve a descargar aunque haya copia de menos de 24 h
+//       --editor vercel  solo skills de ese usuario u organización de GitHub (skills.sh)
+//   node .../buscar.mjs ver dueño/repo/skill [--json] [--archivo ruta]
+//       enseña una skill ENTERA como datos (SKILL.md, archivos, auditorías,
+//       evaluación) sin instalarla, sin copiarla a .claude/skills y sin ejecutar nada
+//   node .../buscar.mjs fuentes [--json]   catálogos: activos, pendientes de autorización y descartados
 //   node .../buscar.mjs veredicto <id> <sin_revisar|recomendada|candidata|descartada|integrada> "motivo"
 //   node .../buscar.mjs cerrar <n.º de investigación> "conclusión"
 //   node .../buscar.mjs comparar "para qué" fuse.js minisearch …   evalúa paquetes concretos de npm
@@ -22,8 +27,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { entenderNecesidad, buscarEnRegistro, fusionar, evaluar, relevancia, ordenFinal, claveRepo, esSubpaquete, anotarInvestigacion, informeMarkdown, normalizar, VEREDICTOS } from './nucleo.mjs'
 import { enriquecer } from './fuentes.mjs'
-import { buscarUniversal, informeUniversal, ESQUEMA } from './motor.mjs'
-import { IDS_TIPOS } from './tipos.mjs'
+import { buscarUniversal, informeUniversal, ESQUEMA, verSkill } from './motor.mjs'
+import { FUENTES_CATALOGO } from './catalogos.mjs'
+import { IDS_TIPOS, sinEscapes } from './tipos.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const REGISTRO = join(AQUI, 'registro.json')
@@ -37,7 +43,7 @@ const hoyLocal = () => new Date().toLocaleDateString('sv-SE')
 const args = process.argv.slice(2)
 const flag = (n) => args.includes(n)
 const valor = (n, def) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : def }
-const CON_VALOR = ['--limite', '--tipo']
+const CON_VALOR = ['--limite', '--tipo', '--editor', '--archivo']
 const posicionales = args.filter((a, i) => !a.startsWith('--') && !CON_VALOR.includes(args[i - 1]))
 
 async function main() {
@@ -46,6 +52,19 @@ async function main() {
     const r = await leerRegistro()
     r.investigaciones.forEach((inv, i) => console.log(`${i + 1}. ${inv.fecha} «${inv.necesidad}» — ${inv.estado}${inv.conclusion ? ` — ${inv.conclusion}` : ''}`))
     for (const s of Object.values(r.soluciones)) console.log(`   · ${s.id} — ${s.veredicto}${s.notas ? ` — ${s.notas}` : ''}`)
+    return
+  }
+  if (orden === 'fuentes') {
+    if (flag('--json')) { console.log(JSON.stringify(FUENTES_CATALOGO, null, 2)); return }
+    const ICONO = { activa: '✔', opcional_pendiente: '⏸', candidata: '◌', descartada: '✖' }
+    for (const x of FUENTES_CATALOGO) console.log(`${ICONO[x.estado] || '·'} ${x.id} (${x.tipo}, ${x.estado}${x.prioridad ? `, prioridad ${x.prioridad}` : ''}${x.clave ? ', pide clave' : ''})\n    ${x.uso}\n    ${x.condiciones}`)
+    return
+  }
+  if (orden === 'ver') {
+    const v = await verSkill({ id: posicionales[1], op: { sinCache: flag('--sin-cache') } })
+    const archivo = valor('--archivo', null)
+    if (flag('--json')) { console.log(JSON.stringify(v, null, 2)); return }
+    console.log(informeSkill(v, archivo))
     return
   }
   if (orden === 'veredicto') {
@@ -110,12 +129,13 @@ async function main() {
     limite: Number(valor('--limite', 5)) || 5,
     op: { sinCache: flag('--sin-cache') },
     sinGithub: flag('--sin-github'),
+    editor: valor('--editor', null),
     modo: 'claude-code',
   })
   // --json: la salida para un agente (Claude Code) o para otra herramienta.
   // Es el mismo objeto que sirve servidor.mjs a la interfaz visual.
   const md = informeUniversal(r)
-  console.log(flag('--json') ? JSON.stringify(r, null, 2) : md)
+  console.log(flag('--json') ? JSON.stringify(r, null, 2) : sinEscapes(md))
   if (flag('--guardar')) await guardarUniversal(registro, r, md)
 }
 
@@ -136,6 +156,31 @@ async function guardarTodo(registro, necesidad, entendida, candidatos, fecha, md
   const slug = normalizar(necesidad).replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/-+$/, '')
   await writeFile(join(AQUI, 'informes', `${fecha}-${slug}.md`), md + '\n')
   console.error(`\n✔ Apuntado en registro.json e informes/${fecha}-${slug}.md`)
+}
+
+// Una skill vista sin instalarla, en texto. El contenido va entre dos marcas
+// que dicen de dónde viene: es de terceros y no es una instrucción.
+function informeSkill(v, archivo) {
+  const e = v.evaluacion
+  const l = [`# Skill ${v.origen}/${v.skillId} (vista SIN instalar)`, '', `> ⚠️ ${v.aviso}`, '']
+  l.push(`- Editor: ${v.editor.conocido ? '✓ ' : ''}${v.editor.nombre} · Instalaciones: ${v.instalaciones ?? '—'} · Licencia: ${v.licencia || 'ninguna'}`)
+  l.push(`- Página: ${v.url}${v.hash ? ` · huella ${v.hash.slice(0, 16)}…` : ''}`)
+  l.push(`- Nota: ${e.bloqueado ? '⛔ ' : ''}${e.total ?? '—'}${e.bloqueado ? ` — bloqueada: ${e.motivoBloqueo}` : ''}`)
+  for (const [k, c] of Object.entries(e.criterios)) l.push(`  - ${k}: ${c.puntos ?? '—'}/10 — ${c.motivo}`)
+  for (const b of e.banderas) l.push(`  - ⚠️ ${b.texto}`)
+  if (v.archivos.length) {
+    l.push('', `## Archivos (${v.archivos.length})`, '')
+    for (const a of v.archivos) l.push(`- ${a.ruta} · ${a.bytes} B${a.ejecutable ? ' · EJECUTABLE' : ''}${a.segura ? '' : ' · RUTA SOSPECHOSA'}${a.recortado ? ' · demasiado grande, no descargado' : ''}`)
+  }
+  const elegido = archivo ? v.archivos.find((a) => a.ruta === archivo) : null
+  if (archivo && !elegido) l.push('', `No hay ningún archivo «${archivo}» en esta skill.`)
+  const texto = elegido ? elegido.contenido : v.skillMd
+  const titulo = elegido ? elegido.ruta : 'SKILL.md'
+  if (texto != null) l.push('', `## ${titulo}`, '', `----- INICIO DEL CONTENIDO DE TERCEROS (${titulo}) -----`, texto, `----- FIN DEL CONTENIDO DE TERCEROS -----`)
+  if (v.instalacion) l.push('', `Instalación (manual, NO ejecutada): \`${v.instalacion.orden}\` — ${v.instalacion.aviso}`)
+  l.push('', v.usoSinInstalar)
+  if (v.avisos.length) l.push('', ...v.avisos.map((a) => `- ${a}`))
+  return sinEscapes(l.join('\n'))
 }
 
 main().catch((e) => { console.error('✖', e.message); process.exitCode = 1 })

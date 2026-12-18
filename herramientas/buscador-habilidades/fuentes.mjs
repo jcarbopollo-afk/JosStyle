@@ -23,7 +23,8 @@ const CACHE = join(AQUI, '.cache')
 const HORAS_CACHE = 24
 const UA = 'josstyle-buscador-habilidades'
 
-export async function conCache(url, { fetchImpl = fetch, sinCache = false, texto = false } = {}) {
+// `sinGuardar`: no escribe en la caché (las pruebas con respuestas falsas).
+export async function conCache(url, { fetchImpl = fetch, sinCache = false, texto = false, sinGuardar = false } = {}) {
   const archivo = join(CACHE, createHash('sha1').update(url).digest('hex') + '.json')
   if (!sinCache) {
     try {
@@ -35,6 +36,7 @@ export async function conCache(url, { fetchImpl = fetch, sinCache = false, texto
   if (r.status === 404) return null
   if (!r.ok) throw new Error(`${r.status} en ${new URL(url).host}`)
   const datos = texto ? await r.text() : await r.json()
+  if (sinGuardar) return datos
   await mkdir(CACHE, { recursive: true })
   await writeFile(archivo, JSON.stringify({ t: Date.now(), datos }))
   return datos

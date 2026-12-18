@@ -52,7 +52,47 @@ function tarjeta(x) {
   det.append(ul)
   if (x.instalacion) det.append(el('p', { class: 'meta', text: 'Instalación manual (no se ejecuta desde aquí): ' }), el('code', { text: x.instalacion.orden }), el('p', { class: 'meta', text: x.instalacion.aviso }))
   t.append(det)
+  if (x.verSinInstalar) {
+    const b = el('button', { type: 'button', class: 'secundario', text: 'Ver la skill sin instalarla' })
+    b.addEventListener('click', () => verSkill(x.verSinInstalar, b))
+    t.append(b)
+  }
   return t
+}
+
+// Una skill entera como datos (GET /api/skill). Su texto es de terceros: va en
+// un <pre> con textContent, nunca como HTML ni como Markdown interpretado.
+async function verSkill(id, boton) {
+  const caja = $('#vista')
+  boton.disabled = true
+  caja.replaceChildren(el('p', { class: 'meta', text: `Leyendo ${id} de skills.sh…` }))
+  try {
+    const resp = await fetch(`/api/skill?id=${encodeURIComponent(id)}`)
+    const v = await resp.json()
+    if (!resp.ok) throw new Error(v.error || `Error ${resp.status}`)
+    const e = v.evaluacion
+    caja.replaceChildren(
+      el('h2', { text: `${v.origen}/${v.skillId} — vista sin instalar` }),
+      el('p', { class: 'aviso-terceros', text: v.aviso }),
+      el('p', { class: 'meta', text: `${v.editor.conocido ? '✓ ' : ''}${v.editor.nombre} · ${v.instalaciones ?? '—'} instalaciones · licencia ${v.licencia || 'ninguna'} · nota ${e.bloqueado ? '⛔ bloqueada' : `${e.total ?? '—'}/10`}` }),
+    )
+    if (e.banderas.length) {
+      const ul = el('ul', { class: 'criterios' })
+      for (const b of e.banderas) ul.append(el('li', { text: `⚠️ ${b.texto}` }))
+      caja.append(ul)
+    }
+    const lista = el('ul', { class: 'criterios' })
+    for (const a of v.archivos) lista.append(el('li', { text: `${a.ruta} · ${a.bytes} B${a.ejecutable ? ' · EJECUTABLE' : ''}${a.segura ? '' : ' · RUTA SOSPECHOSA'}` }))
+    if (v.archivos.length) caja.append(el('h3', { text: `Archivos (${v.archivos.length})` }), lista)
+    if (v.skillMd) caja.append(el('h3', { text: 'SKILL.md' }), el('pre', { class: 'contenido', text: v.skillMd }))
+    caja.append(el('p', { class: 'meta', text: v.usoSinInstalar }))
+    if (v.instalacion) caja.append(el('p', { class: 'meta', text: 'Instalación manual (no se ejecuta desde aquí): ' }), el('code', { text: v.instalacion.orden }))
+    caja.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  } catch (err) {
+    caja.replaceChildren(el('p', { class: 'meta', text: `No se pudo leer la skill: ${err.message}` }))
+  } finally {
+    boton.disabled = false
+  }
 }
 
 function pintar(r, tipos) {
@@ -64,6 +104,7 @@ function pintar(r, tipos) {
     for (const s of r.previos.soluciones) ul.append(el('li', { text: `${s.nombre} — ${s.veredicto}${s.notas ? ` — ${s.notas}` : ''}` }))
     previos.append(ul)
   }
+  $('#vista').replaceChildren()
   const caja = $('#resultados'); caja.replaceChildren()
   for (const tipo of r.tipos) {
     const lista = r.resultados.filter((x) => x.tipo === tipo)
@@ -84,7 +125,8 @@ $('#form').addEventListener('submit', async (ev) => {
   $('#boton').disabled = true
   $('#estado').textContent = 'Buscando en los catálogos…'
   try {
-    const resp = await fetch(`/api/buscar?q=${encodeURIComponent(q)}&tipos=${elegidos.join(',')}`)
+    const editor = $('#editor').value.trim()
+    const resp = await fetch(`/api/buscar?q=${encodeURIComponent(q)}&tipos=${elegidos.join(',')}${editor ? `&editor=${encodeURIComponent(editor)}` : ''}`)
     const r = await resp.json()
     if (!resp.ok) throw new Error(r.error || `Error ${resp.status}`)
     pintar(r, tipos)
