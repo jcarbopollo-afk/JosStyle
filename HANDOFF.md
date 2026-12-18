@@ -2,6 +2,14 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-14 — 🧠 Horarios · C-112, comprensión del Asistente por intención, v3.173.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `61a6dd5` (C-105 a C-108 ya subidos), sin
+> integrar ni publicar):** capa determinista `src/lib/asistenteComprension.js` delante del motor de reglas (lemas, marcos,
+> papeles, erratas, horas; «¿Qué le cambio a X?»), contexto a 20 turnos. Causa de las capturas: «que se llame» se leía
+> como renombrar «llame». Batería `test-asistente-comprension` en cuatro series (primera pasada de las no vistas 79 / 83 /
+> 88 %). Todo en `docs/26`; decisiones C-112 en `docs/03`. Pendiente de Josué: autorizar commit y push, Preview, probarlo en
+> el iPhone y con voz. Un entendimiento abierto exigiría IA, es decir, cambiar DA-09 (lo decide él).
+
 > **📅 ACTUALIZACIÓN (2026-12-13 — 🗂 Horarios · C-108, actividades con el mismo nombre, v3.172.0; rama
 > `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `d2eee5e` con C-105, C-106 y C-107, sin integrar
 > ni publicar):** decisión de Josué. Si hay varias actividades con el mismo nombre y la orden no dice cuál, se pregunta,

@@ -2833,3 +2833,25 @@ nombre, añadir una clase dice a cuál va. Que pregunte cuál es una decisión p
 
 **Lo que no cambia:** C-103 a C-106, N-1, la propuesta revisable, un paso del borrador, las actividades vacías tras unir
 (se conservan: el borrador nunca quita actividades y Deshacer las necesita), DEP-35 y C-84.
+
+### C-112 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-14) · Horarios: entender la intención sin IA
+
+**Choque.** El encargo C-112 pide que el Asistente entienda la intención (sinónimos, coloquial, erratas, frases
+incompletas con contexto, correcciones, varias órdenes) y no palabras clave. DA-09 y el propio encargo prohíben red,
+modelos de IA, claves y costes sin autorización expresa.
+
+**Lectura que respeta las dos** (`docs/26`). Una capa de comprensión **determinista y local** delante del motor de reglas:
+verbos por lema agrupados en marcos, erratas acotadas, papeles (actividad, nombre nuevo, días, horas, duración, profesor,
+aula), decisión con el horario y una orden canónica que ejecuta el motor de siempre. El límite (cobertura finita de un
+léxico) se dice en `docs/26` §7; pasar a un modelo de lenguaje sería cambiar DA-09 y lo decide Josué.
+
+**Decisiones tomadas por el camino (Regla 49):**
+1. Una actividad existente + día u hora, **sin verbo** («historia el viernes a las 5 mejor») = **moverla**, no añadir otra
+   clase. Es una propuesta: nada se aplica sin «Añadir al borrador».
+2. `TURNOS_MEMORIA` 8 → 20 (el contexto ya no caduca tras unas consultas); el nombre pendiente de C-106 sigue a 8
+   (`TURNOS_NOMBRE_PENDIENTE`). La prueba de entendimiento lee la constante, no el número.
+3. En el dictado, «no» rectifica solo con coma detrás («no, el martes»); «el martes, no el lunes» es un contraste.
+4. «Cambia X» sin decir qué → «¿Qué le cambio a X?» con botones (hora o día, duración, nombre, profesor, aula, quitarla).
+5. `RE_RELACION` acepta «después del / antes del…»: «quita la que tengo después del recreo» quitaba el Recreo.
+
+**Lo que no cambia:** C-103 a C-108, N-1, la propuesta revisable, Deshacer, DEP-35, C-84 y DA-09.

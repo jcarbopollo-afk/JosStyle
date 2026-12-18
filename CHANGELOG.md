@@ -1,5 +1,38 @@
 # CHANGELOG.md
 
+## 2026-12-14 — 🧠 Horarios · el Asistente entiende la intención, no frases concretas (C-112, v3.173.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: revisión profunda del entendimiento del Asistente. Detalle en `docs/26`; decisiones C-112 en
+> `docs/03`. Local y determinista (DA-09: sin IA, sin red, sin claves). **Sin commit ni push (no autorizados). Sin probar
+> en el iPhone ni con voz.**
+
+### 🐞 Causa de las capturas
+- «… que se llame entrene» se leía como **renombrar** una actividad llamada «llame»: la intención salía de la primera
+  expresión regular que casaba con la frase entera. «a las 17 horas» tampoco se leía bien.
+
+### ✅ Qué cambia
+- Capa nueva `src/lib/asistenteComprension.js` delante del motor: verbos por lema (con pronombres pegados y erratas),
+  agrupados por lo que significan (quitar, crear, mover, cambiar, nombrar, alargar…); papeles de la frase (actividad,
+  nombre nuevo, días, horas, duración, profesor, aula, «todos los días»); decisión con el horario; y una orden que el
+  motor de siempre ejecuta, con su identidad, Deshacer y nombres repetidos intactos.
+- Las dos frases de las capturas crean «Entrene» los siete días a las 17:00 (hora y media / una hora).
+- Entiende, entre otras: «me sobra música», «ya no voy a música», «deshazte de música», «la da Pedro», «Pedro es el
+  nuevo profe de Física», «cárgate…», «historia el viernes a las 5 mejor» (mover), «física a las 12 en vez de a las
+  10», «música ahora es coro», «Música → Coro», «borra la que sigue al recreo», «la clase del final del martes»,
+  «…, bueno, mejor el martes», «añde/elimna/mueev».
+- «Cambia historia» sin decir qué pregunta **«¿Qué le cambio a Historia?»** con botones (hora o día, duración, nombre,
+  profesor, aula, quitarla).
+- 🚨 «Quita la que tengo después del recreo» proponía quitar **el Recreo**; ahora quita la clase siguiente.
+- Contexto: «esa» se recuerda 20 turnos (antes 8) aunque entre medias haya consultas; tras cambiar el profesor o el aula,
+  «y ponle el aula…» va a esa actividad.
+
+### 🧪 Pruebas
+- `test-asistente-comprension` (nuevo): 20 intenciones en cuatro series. Motor anterior: 53 % / 37 % / 45 % / 39 %.
+  Primera pasada de las series no vistas: reservadas **79 %**, ciegas **83 %**, ciegas 2 **88 %**. Final: 100 % en las
+  cuatro (ya vistas). En `verificar.sh`: el desarrollo para la verificación; las otras tres se informan.
+- Entendimiento, identidad (con reservados 101/101), fiabilidad (con reservados) y horario, en verde.
+- Recorrido de Chromium: paso «C-112» con las dos frases de las capturas.
+
 ## 2026-12-13 — 🗂 Horarios · actividades con el mismo nombre: se pregunta cuál (C-108, v3.172.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
 
 > Decisión de Josué tras la auditoría C-107. Detalle en `docs/25` §10; decisión C-108 en `docs/03`. Por reglas (sin IA

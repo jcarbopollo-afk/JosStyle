@@ -70,7 +70,7 @@ function trozoExcepcion(t) {
   return [desde, m.index + m[0].length + (fin === -1 ? resto.length : fin)];
 }
 
-const RE_RELACION = /\b(justo\s+)?(despues de|detras de|tras|antes de|siguiente a|anterior a|seguida de|a continuacion de)\s+(?:la\s+(?:clase\s+)?de\s+|el\s+|la\s+)?(?!las?\s+\d|las?\s+(?:una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b)/;
+const RE_RELACION = /\b(justo\s+)?(despues del?|detras del?|tras(?: el)?|antes del?|siguiente al?|anterior al?|seguida del?|a continuacion del?)\s+(?:la\s+(?:clase\s+)?de\s+|el\s+|la\s+)?(?!las?\s+\d|las?\s+(?:una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b)/;
 const ORDINALES = { primera: 1, primer: 1, primero: 1, primeras: 1, primeros: 1, segunda: 2, segundo: 2, tercera: 3, tercero: 3 };
 
 function posicionDe(t) {

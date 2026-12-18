@@ -28,6 +28,7 @@ import {
   separarOrdenes, RE_VERBO_ORDEN, horasEnTexto, resolverHora, lecturasDeHora, resolverRango, desplazamientoDelTexto,
 } from './asistenteLenguaje';
 import { entenderOrden } from './asistenteEntender';
+import { comprenderMensaje, pareceOrden, preguntaQueCambiar, respuestaQueCambiar } from './asistenteComprension';
 import { planificarOrden, resolverObjetivo, clasesDeVista, aplicarEnVista, TEXTOS_PLAN } from './asistentePlan';
 import { claveNombre, resolverNombre } from './asistenteNombres';
 
@@ -660,7 +661,7 @@ export function pasarPropuesta(estadoAhora, borrador, cambios = [], { hoy, asign
 
 export const sesionVacia = () => ({
   intencion: null, pendiente: null, propuesta: null, mensajes: [],
-  orden: null, pregunta: null, ordenDeIntencion: null, cola: [], hechas: [], respuestas: [], avisos: [], memoria: null,
+  orden: null, pregunta: null, ordenDeIntencion: null, cola: [], hechas: [], respuestas: [], avisos: [], memoria: null, queCambiar: null,
 });
 
 /** Un dato contestado a una pregunta (escrito o con un botón) → la intención con ese dato. `null` si no se entiende. */
@@ -739,7 +740,7 @@ const esOrdenNueva = (texto) => {
   const t = normalizarTexto(limpiarDictado(texto)).trim();
   /* «Cancelar» o «deshazlo» escrito en una pregunta también es una orden (C-106): nunca se toma como la respuesta. */
   if (/^(?:cancela(?:lo)?|cancelar|dejalo|olvidalo|olvida(?:lo)?|da igual|no hagas nada|deshaz(?:lo)?|deshacer)$/.test(t)) return true;
-  return RE_VERBO_ORDEN.test(t) || VERBOS.some(([id, re]) => id !== 'consultar' && re.test(t));
+  return RE_VERBO_ORDEN.test(t) || VERBOS.some(([id, re]) => id !== 'consultar' && re.test(t)) || pareceOrden(texto);
 };
 
 /* ── 6 bis · Memoria de la conversación (`docs/24` §4.5) ───────────────────
@@ -747,7 +748,10 @@ const esOrdenNueva = (texto) => {
    ya no apunta a nada. Las clases recientes se guardan como descripción (id, nombre, día, hora), porque al añadir al
    borrador una clase nueva su id todavía no existe. Los alias son correcciones confirmadas por Josué en esta
    conversación («imformatica» → Informática): nunca cambian el nombre oficial. */
-export const TURNOS_MEMORIA = 8;
+/* C-112: 8 turnos se quedaban cortos (preguntar, contestar y consultar gastan turnos: «esa» se perdía a los pocos
+   intercambios). Ahora son 20; sigue habiendo caducidad (nunca se aplica una referencia muy vieja sin volver a decirla). */
+export const TURNOS_MEMORIA = 20;
+export const TURNOS_NOMBRE_PENDIENTE = 8;
 /* C-105: `nombrePendiente` (un nombre nuevo dicho sin saber aún a qué clase), `foco` (la clase de la que se está hablando
    en una pregunta), `otras` (las que encajaban con lo dicho y no se eligieron: «no, la otra») y `renombres` (viejo →
    nuevo, para reconocer una actividad por el nombre que tenía). */
@@ -780,13 +784,17 @@ function memoriaDe(s, borrador) {
   const id = borrador ? borrador.horarioId : null;
   if (!esObjeto(m) || m.horarioId !== id) return memoriaNueva(id);
   if (m.turnos >= TURNOS_MEMORIA) return { ...memoriaNueva(id), alias: m.alias || {} };
+  /* Un nombre nuevo a medias es más delicado que una referencia: caduca antes (los 8 turnos de siempre, C-106). */
+  if (m.turnos >= TURNOS_NOMBRE_PENDIENTE && m.nombrePendiente) return { ...m, nombrePendiente: '' };
   return m;
 }
 function idsRecientes(m, clases) {
-  return lista(m.recientes).map((r) => {
-    if (r.id && clases.some((c) => c.id === r.id)) return r.id;
+  return lista(m.recientes).flatMap((r) => {
+    /* C-112: un cambio de la ACTIVIDAD (profesor, aula de la actividad) no tiene clase ni día: «esa» son sus clases. */
+    if (!r.id && r.dia == null && r.nombre) return clases.filter((c) => claveNombre(c.nombre) === claveNombre(r.nombre)).map((c) => c.id);
+    if (r.id && clases.some((c) => c.id === r.id)) return [r.id];
     const x = clases.find((c) => c.nombre === r.nombre && c.dia === r.dia && c.inicio === r.inicio);
-    return x ? x.id : null;
+    return x ? [x.id] : [];
   }).filter(Boolean);
 }
 const descripcion = (id, nombre, dia, inicio, fin) => ({ id, nombre, dia, inicio, fin });
@@ -1131,6 +1139,13 @@ function seguir(s, ctx, responder) {
     /* Lo que se reconoce por su nombre: lo que hay en este horario y, para crear, las actividades y asignaturas que ya
        existen (Informática aunque se acabe de quitar), para no crear «imformatica» como actividad nueva. */
     const catalogo = [...new Set([...vista.map((c) => c.nombre), ...nombresConocidos])];
+    /* C-112 · Se sabe la actividad pero no qué cambiarle: se pregunta, con las opciones de verdad. «Esa» pasa a ser ella. */
+    if (esObjeto(item) && item.queCambiar) {
+      const q = preguntaQueCambiar(item.queCambiar, item.ref);
+      const ids = vista.filter((c) => claveNombre(c.nombre) === claveNombre(item.queCambiar)).map((c) => c.id);
+      memoria = { ...memoria, foco: ids, ultimaActividad: item.queCambiar };
+      return parar({ pendiente: 'queCambiar', queCambiar: { nombre: item.queCambiar, ref: item.ref }, orden: null, pregunta: null, intencion: null }, { texto: [...respuestas, q.texto].join('\n'), botones: q.botones, escribir: true });
+    }
     let orden = typeof item === 'string' ? entenderOrden(item, { catalogo, alias: memoria.alias, hoy: ctx.hoy }) : item;
 
     /* «No, me refería a la otra» (C-105): la orden anterior, con las que encajaban y no se eligieron. */
@@ -1290,6 +1305,11 @@ function seguir(s, ctx, responder) {
 }
 
 const sesionConMemoria = (memoria) => ({ ...sesionVacia(), memoria });
+/** Los nombres que se reconocen en este borrador (sus clases y las actividades y asignaturas que ya existen). */
+function catalogoDe(ctx) {
+  const vista = clasesDeVista(ctx.borrador, { asignaturas: ctx.asignaturas });
+  return [...new Set([...vista.map((c) => c.nombre), ...actividadesParaPlan(ctx).map((a) => a.nombre), ...lista(ctx.asignaturas).map((x) => x && x.nombre)].filter((x) => typeof x === 'string' && x.trim()))];
+}
 /** Las actividades del borrador con su nombre de verdad (el de Estudios si está vinculada): el plan las mira para saber
  *  si un nombre nuevo ya es de otra actividad y qué datos tiene cada una (C-106). */
 const actividadesParaPlan = (ctx) => lista(ctx.borrador && ctx.borrador.estado && ctx.borrador.estado.actividades)
@@ -1342,21 +1362,36 @@ export function dialogoAsistente(sesion, entrada, ctx = {}) {
     return seguir({ ...s, intencion: null, pendiente: null, cola: [{ intencionLista: sig, orden: s.ordenDeIntencion || null }, ...lista(s.cola)] }, ctx, responder);
   };
 
+  /* C-112 · «¿Qué le cambio a X?»: cada botón es una orden a medias que el motor completa preguntando el dato. */
+  const reformular = (orden) => dialogoAsistente({ ...s, memoria: { ...s.memoria, turnos: Math.max(0, s.memoria.turnos - 1) }, pendiente: null, orden: null, pregunta: null, intencion: null, queCambiar: null }, { texto: orden }, ctx);
   if (entrada.boton && esObjeto(entrada.boton)) {
     const { campo, valor } = entrada.boton;
     if (campo === 'cancelar') return responder(sesionConMemoria(sinPendiente(s.memoria)), { texto: TEXTOS_ASISTENTE.cancelado });
+    if (campo === 'reformular' && typeof valor === 'string') return reformular(valor);
     return conDato(campo, valor, '');
   }
   const texto = String(entrada.texto ?? '').trim();
   if (!texto) return responder(s0, { texto: TEXTOS_ASISTENTE.saludo });
+  const catalogoAhora = catalogoDe(ctx);
+  if (s.pendiente === 'queCambiar' && s.queCambiar) {
+    const orden = respuestaQueCambiar(texto, s.queCambiar.ref);
+    if (orden) return reformular(orden);
+    if (!esOrdenNueva(texto)) {
+      const q = preguntaQueCambiar(s.queCambiar.nombre, s.queCambiar.ref);
+      return responder(s, { texto: `${TEXTOS_ASISTENTE.noLoEntiendo} ${q.texto}`, botones: q.botones, escribir: true });
+    }
+  }
   if (s.pendiente && (s.orden || s.intencion) && !esOrdenNueva(texto)) return conDato(s.pendiente, texto, texto);
 
-  /* Una orden nueva (o varias). Si hay una propuesta sin añadir y llega un fragmento («no, el jueves»), la corrige. */
-  const trozos = separarOrdenes(limpiarDictado(texto));
+  /* Una orden nueva (o varias). Si hay una propuesta sin añadir y llega un fragmento («no, el jueves»), la corrige.
+     C-112: el mensaje pasa antes por la capa de comprensión (`asistenteComprension.js`): erratas, verbos por su lema,
+     cláusulas sin verbo, y la decisión de qué se quiere hacer con los papeles de la frase y el horario delante. */
+  const trozos = comprenderMensaje(texto, { catalogo: catalogoAhora, alias: (s.memoria || {}).alias, hoy: ctx.hoy });
   const hechasPrevias = s.propuesta && lista(s.hechas).length ? s.hechas : [];
   /* «y también el viernes», «además…» con una propuesta sin añadir: se suma a ella (no la sustituye). */
-  const seSuma = /^(?:y\s+|e\s+)?(?:tambien|ademas)\b/.test(normalizarTexto(trozos[0] || '')) || esRestriccion(trozos[0], s, borrador, ctx);
-  return seguir({ ...sesionConMemoria(s.memoria), hechas: hechasPrevias.length && (seSuma || esFragmento(trozos[0], s, borrador, ctx)) ? hechasPrevias : [], propuestaAnterior: Boolean(s.propuesta), cola: trozos.length ? trozos : [texto] }, ctx, responder);
+  const primero = typeof trozos[0] === 'string' ? trozos[0] : '';
+  const seSuma = /^(?:y\s+|e\s+)?(?:tambien|ademas)\b/.test(normalizarTexto(primero)) || esRestriccion(primero, s, borrador, ctx);
+  return seguir({ ...sesionConMemoria(s.memoria), hechas: hechasPrevias.length && (seSuma || esFragmento(primero, s, borrador, ctx)) ? hechasPrevias : [], propuestaAnterior: Boolean(s.propuesta), cola: trozos.length ? trozos : [texto] }, ctx, responder);
 }
 
 /** ¿El primer trozo corrige el alcance de la propuesta («solo la del viernes», «una, no todas»)? */

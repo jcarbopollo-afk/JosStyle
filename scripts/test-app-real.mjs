@@ -23165,6 +23165,20 @@ await page.waitForTimeout(350);
 }
 ok(await toca_e6('[data-asistente-descartar]'), 'C-105 — descartar');
 
+/* C-112 (`docs/26`) · las dos frases de las capturas de Josué, escritas en la pantalla de verdad: crear «Entrene» todos los
+   días a las 17:00 (una con «que se llame» al final, otra en medio), nunca «no hay ninguna que se llame «llame»». */
+for (const [frase, fin] of [
+  ['Pon una actividad repita todos los días a las 17 horas que dura una hora y media que se llame entrene', '18:30'],
+  ['Añade una actividad que se llame entrene que se haga todos los días a las 17 horas durante una hora', '18:00'],
+]) {
+  ok(await decir_e6(frase), `C-112 — «${frase}»`);
+  const l = await lineas_e6();
+  const m = await page.evaluate(() => document.querySelector('[data-asistente-horario]').innerText);
+  ok(l.length === 7 && l.every((x) => new RegExp(`^\\+ Entrene · \\S+ 17:00–${fin}\\b`).test(x.texto)) && !/se llame «llame»|ninguna actividad que se llame/.test(m),
+    `🚨 C-112 — …siete líneas «+ Entrene · … 17:00–${fin}», una por día, y nada de «llame» (${JSON.stringify(l.map((x) => x.texto))})`);
+  ok(await toca_e6('[data-asistente-descartar]'), 'C-112 — descartar');
+}
+
 /* 3 · «Cambia todas las de Matemáticas a Álgebra» (R8: no es moverla) → al borrador → Deshacer. */
 ok(await decir_e6('Cambia todas las de Matemáticas a Álgebra'), 'C-105 — «Cambia todas las de Matemáticas a Álgebra»');
 {

@@ -353,7 +353,7 @@ for (const [k, v] of Object.entries(marcador)) if (v.total) console.log(`  · ${
 
 /* ══ Ni IA, ni red, ni guardado (DA-09, C-103) ═══════════════════════════ */
 seccion('DA-09: sin IA generativa ni red');
-for (const f of ['src/lib/asistenteEntender.js', 'src/lib/asistentePlan.js', 'src/lib/asistenteHorario.js', 'src/lib/asistenteNombres.js', 'src/lib/asistenteLenguaje.js']) {
+for (const f of ['src/lib/asistenteEntender.js', 'src/lib/asistentePlan.js', 'src/lib/asistenteHorario.js', 'src/lib/asistenteNombres.js', 'src/lib/asistenteLenguaje.js', 'src/lib/asistenteComprension.js']) {
   const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   ok(!/fetch\(|XMLHttpRequest|anthropic|openai|\/api\/ask-ai|localStorage|SpeechRecognition/i.test(src), `${f}: ni red, ni modelos, ni guardado, ni voz`);
 }

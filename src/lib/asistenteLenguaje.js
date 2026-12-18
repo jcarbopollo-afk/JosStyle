@@ -84,7 +84,8 @@ export function limpiarDictado(texto) {
   s = reemplazar(s, MULETILLAS, (m) => m[1]);
   s = reemplazar(s, /\b([a-z]+)\s+\1\b/g, (m, orig) => orig.split(/\s+/)[0]);
   /* Autocorrecciones dichas: «el martes, no, el jueves» → «el jueves»; «a las 5, perdón, a las 6» → «a las 6». */
-  const ARREPIENTE = '(?:no|perdon|digo|mejor dicho|quiero decir|mejor)';
+  /* «el martes, no, el jueves» corrige; «el martes, no el lunes» contrasta (vale el martes): «no» solo corrige con pausa. */
+  const ARREPIENTE = '(?:no\\s*,|perdon|digo|mejor dicho|quiero decir|mejor)';
   s = reemplazar(s, new RegExp(`\\b(?:el|los|del|al)?\\s*${DIA_RE}s?\\s*,?\\s*${ARREPIENTE}\\s*,?\\s+(?=(?:el|los|del|al)?\\s*${DIA_RE})`, 'g'), () => '');
   const HORA_DICHA = '(?:\\d{1,2}(?:[:.]\\d{2})?|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:\\s+y\\s+(?:media|cuarto))?';
   s = reemplazar(s, new RegExp(`\\b(?:a|de|desde|hasta)\\s+las?\\s+${HORA_DICHA}\\s*,?\\s*(?:no|perdon|digo|mejor dicho|quiero decir)\\s*,?\\s+(?=(?:a|de|desde|hasta)\\s+las?\\s+${HORA_DICHA}\\b)`, 'g'), () => '');

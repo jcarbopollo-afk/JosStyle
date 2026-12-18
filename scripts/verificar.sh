@@ -2355,6 +2355,19 @@ else
   fallo "Falla la fiabilidad del Asistente de Horarios (docs/25 §8)"; grep '✗' /tmp/jc_asistente_fiabilidad.log
 fi
 
+# Horarios · comprensión del Asistente (`docs/26`, C-112): una capa determinista delante del motor de reglas (verbos por
+# lema y marco, erratas en verbos y días, papeles: actividad, nombre nuevo, días, horas, duración, profesor, aula) que
+# entiende la intención y no la frase concreta. La serie de desarrollo para la verificación; las reservadas y las dos
+# ciegas se informan tal cual (miden la generalización a frases no usadas al construir) y no la paran.
+if node --import ./scripts/resolver-vite.mjs scripts/test-asistente-comprension.mjs >/tmp/jc_asistente_comprension.log 2>&1; then
+  RC_RES=$(node --import ./scripts/resolver-vite.mjs scripts/test-asistente-comprension.mjs --reservados --sin-fallar 2>&1 | grep -oE '[0-9]+/[0-9]+ formulaciones' | head -1)
+  RC_C1=$(node --import ./scripts/resolver-vite.mjs scripts/test-asistente-comprension.mjs --ciegas --sin-fallar 2>&1 | grep -oE '[0-9]+/[0-9]+ formulaciones' | head -1)
+  RC_C2=$(node --import ./scripts/resolver-vite.mjs scripts/test-asistente-comprension.mjs --ciegas2 --sin-fallar 2>&1 | grep -oE '[0-9]+/[0-9]+ formulaciones' | head -1)
+  ok "Comprensión del Asistente de Horarios (docs/26) — $(grep -oE '[0-9]+/[0-9]+ formulaciones' /tmp/jc_asistente_comprension.log | head -1); reservadas: ${RC_RES}; ciegas: ${RC_C1}; ciegas 2: ${RC_C2}"
+else
+  fallo "Falla la comprensión del Asistente de Horarios (docs/26)"; grep '✗' /tmp/jc_asistente_comprension.log
+fi
+
 # Horarios F4-7 · exportación visual (D-H7): el plan del día y de la semana sale de la agenda de la pantalla, la regla
 # de color de la pantalla (decisión B), no escribe nada, y el escritor de PDF (xref, A4, DCTDecode) sin dependencias.
 if node --import ./scripts/resolver-vite.mjs scripts/test-exportacion-horario.mjs >/tmp/jc_exportacion_horario.log 2>&1; then
