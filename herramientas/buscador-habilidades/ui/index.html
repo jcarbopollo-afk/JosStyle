@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buscador universal de skills y proyectos · JosStyle (Entorno 3)</title>
+<style>
+  :root { color-scheme: light dark; --fondo: #f6f6f4; --caja: #fff; --texto: #1d1d1b; --suave: #66665f; --linea: #deded8; --acento: #2f6f5e; --malo: #a3352b; --aviso: #8a6200; }
+  @media (prefers-color-scheme: dark) { :root { --fondo: #151514; --caja: #1f1f1d; --texto: #ececea; --suave: #a3a39c; --linea: #33332f; --acento: #7cc4ad; --malo: #f08a7e; --aviso: #e0b84f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fondo); color: var(--texto); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--suave); margin: 0 0 20px; }
+  form { display: grid; gap: 12px; background: var(--caja); border: 1px solid var(--linea); border-radius: 12px; padding: 16px; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type=search] { flex: 1 1 320px; min-height: 44px; font: inherit; padding: 8px 12px; border: 1px solid var(--linea); border-radius: 8px; background: var(--fondo); color: var(--texto); }
+  button { min-height: 44px; font: inherit; font-weight: 600; padding: 0 18px; border: 0; border-radius: 8px; background: var(--acento); color: var(--caja); cursor: pointer; }
+  button:disabled { opacity: .6; cursor: progress; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+  legend { font-size: 13px; color: var(--suave); margin-bottom: 4px; }
+  label.tipo { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 999px; cursor: pointer; }
+  #estado { min-height: 22px; color: var(--suave); margin: 16px 0 8px; }
+  .grupo h2 { font-size: 17px; margin: 28px 0 4px; }
+  .grupo .para { color: var(--suave); font-size: 13px; margin: 0 0 10px; }
+  .tarjeta { background: var(--caja); border: 1px solid var(--linea); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .tarjeta.bloqueada { border-color: var(--malo); }
+  .cab { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .cab a { font-weight: 700; color: var(--texto); }
+  .nota { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .meta { color: var(--suave); font-size: 13px; }
+  .desc { margin: 6px 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--linea); }
+  .chip.aviso { border-color: var(--aviso); color: var(--aviso); }
+  .chip.malo { border-color: var(--malo); color: var(--malo); }
+  details summary { cursor: pointer; color: var(--acento); min-height: 32px; }
+  ul.criterios { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+  code { font-size: 12.5px; background: var(--fondo); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .pie { color: var(--suave); font-size: 12px; margin-top: 32px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Buscador universal de skills y proyectos</h1>
+  <p class="sub">Busca skills, servidores MCP, plugins de Claude Code y librerías, y evalúa cada uno: seguridad, licencia, procedencia, adopción y si encaja. Herramienta de desarrollo de JosStyle (Entorno 3): no instala nada.</p>
+  <form id="form">
+    <div class="fila">
+      <input id="q" type="search" name="q" placeholder="Qué necesitas, en español. Ej.: revisar la seguridad del código" aria-label="Qué necesitas" required maxlength="300">
+      <button id="boton" type="submit">Buscar</button>
+    </div>
+    <fieldset id="tipos"><legend>Dónde buscar</legend></fieldset>
+  </form>
+  <p id="estado" role="status" aria-live="polite"></p>
+  <section id="previos"></section>
+  <section id="resultados"></section>
+  <p class="pie">Datos de skills.sh, el registro oficial de MCP, el directorio oficial de plugins de Claude Code, npm, GitHub y deps.dev en el momento de la búsqueda. Los números solo ordenan; ningún resultado se declara seguro. Las órdenes de instalación son manuales y se revisan antes.</p>
+</main>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

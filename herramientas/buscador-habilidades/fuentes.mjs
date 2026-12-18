@@ -23,7 +23,7 @@ const CACHE = join(AQUI, '.cache')
 const HORAS_CACHE = 24
 const UA = 'josstyle-buscador-habilidades'
 
-async function conCache(url, { fetchImpl = fetch, sinCache = false } = {}) {
+export async function conCache(url, { fetchImpl = fetch, sinCache = false, texto = false } = {}) {
   const archivo = join(CACHE, createHash('sha1').update(url).digest('hex') + '.json')
   if (!sinCache) {
     try {
@@ -31,10 +31,10 @@ async function conCache(url, { fetchImpl = fetch, sinCache = false } = {}) {
       if (Date.now() - g.t < HORAS_CACHE * 3600e3) return g.datos
     } catch { /* sin caché: se descarga */ }
   }
-  const r = await fetchImpl(url, { headers: { 'user-agent': UA, accept: 'application/json' } })
+  const r = await fetchImpl(url, { headers: { 'user-agent': UA, accept: texto ? 'text/plain' : 'application/json' } })
   if (r.status === 404) return null
   if (!r.ok) throw new Error(`${r.status} en ${new URL(url).host}`)
-  const datos = await r.json()
+  const datos = texto ? await r.text() : await r.json()
   await mkdir(CACHE, { recursive: true })
   await writeFile(archivo, JSON.stringify({ t: Date.now(), datos }))
   return datos

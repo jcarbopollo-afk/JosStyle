@@ -417,6 +417,318 @@
       "veredicto": "candidata",
       "notas": "La más ligera (4,2 KB gzip, medido), MIT. Buena para listas cortas de nombres; menos documentación.",
       "revisada": "2026-12-18"
+    },
+    "plugin:claude-security": {
+      "id": "plugin:claude-security",
+      "nombre": "claude-security",
+      "paquete": null,
+      "repositorio": "https://github.com/anthropics/claude-plugins-official",
+      "descripcion": "Find and fix vulnerabilities before attackers exploit them. A team of agents maps your code, hunts for exploitable flaws and challenges every finding, so you spend your time on real bugs. Get patches analyzed by a panel of agents, and apply them when you choose. Triage other scanners' results, build a threat model, review pull requests with a GitHub Action, and see your hosted Claude Security find",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 49606,
+        "descargasSemana": null,
+        "ultimaActividad": null,
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8.7,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "plugin"
+    },
+    "plugin:security-guidance": {
+      "id": "plugin:security-guidance",
+      "nombre": "security-guidance",
+      "paquete": null,
+      "repositorio": "https://github.com/anthropics/claude-plugins-official",
+      "descripcion": "Security review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff review on Stop, and an agentic commit reviewer that catches injection, XSS, SSRF, hardcoded secrets, and 25+ other vulnerability classes.",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 49606,
+        "descargasSemana": null,
+        "ultimaActividad": null,
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8.7,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "plugin"
+    },
+    "plugin:aws-agents-for-devsecops": {
+      "id": "plugin:aws-agents-for-devsecops",
+      "nombre": "aws-agents-for-devsecops",
+      "paquete": null,
+      "repositorio": "https://github.com/aws/agent-toolkit-for-aws",
+      "descripcion": "Investigate incidents, review code and execute UAT for release readiness, scan code for vulnerabilities, and run penetration tests with AWS DevOps Agent and AWS Security Agent.",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 3810,
+        "descargasSemana": null,
+        "ultimaActividad": null,
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 7.5,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "plugin"
+    },
+    "github.com/hack-with-github/awesome-hacking": {
+      "id": "github.com/hack-with-github/awesome-hacking",
+      "nombre": "Hack-with-Github/Awesome-Hacking",
+      "paquete": null,
+      "repositorio": "https://github.com/Hack-with-Github/Awesome-Hacking",
+      "descripcion": "A collection of various awesome lists for hackers, pentesters and security researchers",
+      "licencia": "CC0-1.0",
+      "datos": {
+        "estrellas": 128559,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-10-27T01:45:58Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 10,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "libreria"
+    },
+    "github.com/eslint-community/eslint-plugin-security": {
+      "id": "github.com/eslint-community/eslint-plugin-security",
+      "nombre": "eslint-plugin-security",
+      "paquete": "eslint-plugin-security",
+      "repositorio": "git+https://github.com/eslint-community/eslint-plugin-security.git",
+      "descripcion": "Security rules for eslint",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 2381,
+        "descargasSemana": 6065438,
+        "ultimaActividad": "2026-10-30T08:49:54.947Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 9.3,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "libreria"
+    },
+    "github.com/cloudflare/security-audit-skill": {
+      "id": "github.com/cloudflare/security-audit-skill",
+      "nombre": "cloudflare/security-audit-skill",
+      "paquete": null,
+      "repositorio": "https://github.com/cloudflare/security-audit-skill",
+      "descripcion": "A coding-agent skill for multi-phase security audits with independently verified, machine-readable findings",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 88764,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-12-17T12:50:39Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 9.3,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "libreria"
+    },
+    "skill:obra/superpowers/receiving-code-review": {
+      "id": "skill:obra/superpowers/receiving-code-review",
+      "nombre": "receiving-code-review",
+      "paquete": null,
+      "repositorio": "https://github.com/obra/superpowers",
+      "descripcion": "Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 336905,
+        "descargasSemana": 274128,
+        "ultimaActividad": null,
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 7.8,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "skill"
+    },
+    "skill:addyosmani/agent-skills/code-review-and-quality": {
+      "id": "skill:addyosmani/agent-skills/code-review-and-quality",
+      "nombre": "code-review-and-quality",
+      "paquete": null,
+      "repositorio": "https://github.com/addyosmani/agent-skills",
+      "descripcion": "Conducts multi-axis code review. Use before merging any change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch. Use when asked to review a diff or a pull request, even when the diff is pasted inline and the review looks quick to do from reading it.",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 125342,
+        "descargasSemana": 109050,
+        "ultimaActividad": null,
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 7.1,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "skill"
+    },
+    "skill:firebase/agent-skills/firebase-security-rules-auditor": {
+      "id": "skill:firebase/agent-skills/firebase-security-rules-auditor",
+      "nombre": "firebase-security-rules-auditor",
+      "paquete": null,
+      "repositorio": "https://github.com/firebase/agent-skills",
+      "descripcion": ">-",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 542,
+        "descargasSemana": 163787,
+        "ultimaActividad": null,
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 6.7,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "skill"
+    },
+    "mcp:co.eazetech/website-security-audit": {
+      "id": "mcp:co.eazetech/website-security-audit",
+      "nombre": "Website Security Audit",
+      "paquete": null,
+      "repositorio": "https://github.com/eazetech-co/website-security-audit-mcp",
+      "descripcion": "Passive security audit of a public website: HTTPS, headers, cookies, TLS, DNS, email, security.txt",
+      "licencia": null,
+      "datos": {
+        "estrellas": null,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-11-16T08:07:12.271243Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 6.1,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "mcp"
+    },
+    "mcp:ai.homouniversalis/a2a-agent2agent-mcp-symbiotic-bridge-macaroons-capability-attenuation-tool-poisoning-rug-pull-schema-drift-merkle-dag-provenance-confused-deputy-swarm-security": {
+      "id": "mcp:ai.homouniversalis/a2a-agent2agent-mcp-symbiotic-bridge-macaroons-capability-attenuation-tool-poisoning-rug-pull-schema-drift-merkle-dag-provenance-confused-deputy-swarm-security",
+      "nombre": "Homo Universalis — A2A-MCP Symbiotic Bridge, Macaroons, PQ C2PA, MPC & Agentic Office Governance",
+      "paquete": null,
+      "repositorio": "https://github.com/David-Porto-Baraldes/Viveka_Web",
+      "descripcion": "Zero-auth A2A-MCP Bridge: ES256+Macaroon, rug-pull gate, PQ C2PA, BGW MPC, Justice & Scholar.",
+      "licencia": null,
+      "datos": {
+        "estrellas": null,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-12-02T13:44:03.973349Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 5.4,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "mcp"
+    },
+    "mcp:ai.selectd/security-brain": {
+      "id": "mcp:ai.selectd/security-brain",
+      "nombre": "Selectd",
+      "paquete": null,
+      "repositorio": null,
+      "descripcion": "Security Brain for AI agents: check CVEs against your company and read its security context.",
+      "licencia": null,
+      "datos": {
+        "estrellas": null,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-11-24T15:46:46.703334Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 5.4,
+        "bloqueado": false
+      },
+      "usos": [
+        "revisar código y seguridad"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "mcp"
     }
   },
   "investigaciones": [
@@ -503,6 +815,31 @@
       ],
       "conclusion": "Si se decide tocar el buscador: Fuse.js (general) o MiniSearch (textos largos); uFuzzy para listas cortas.",
       "estado": "cerrada"
+    },
+    {
+      "fecha": "2026-12-18",
+      "necesidad": "revisar código y seguridad",
+      "terminos": [
+        "code review",
+        "security",
+        "security audit"
+      ],
+      "candidatos": [
+        "plugin:claude-security",
+        "plugin:security-guidance",
+        "plugin:aws-agents-for-devsecops",
+        "github.com/hack-with-github/awesome-hacking",
+        "github.com/eslint-community/eslint-plugin-security",
+        "github.com/cloudflare/security-audit-skill",
+        "skill:obra/superpowers/receiving-code-review",
+        "skill:addyosmani/agent-skills/code-review-and-quality",
+        "skill:firebase/agent-skills/firebase-security-rules-auditor",
+        "mcp:co.eazetech/website-security-audit",
+        "mcp:ai.homouniversalis/a2a-agent2agent-mcp-symbiotic-bridge-macaroons-capability-attenuation-tool-poisoning-rug-pull-schema-drift-merkle-dag-provenance-confused-deputy-swarm-security",
+        "mcp:ai.selectd/security-brain"
+      ],
+      "conclusion": "",
+      "estado": "abierta"
     }
   ]
 }

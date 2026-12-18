@@ -19,8 +19,11 @@ sin autorización, y nada de Josué sale hacia un servicio externo.
   aplicación (`src/lib/indiceBusqueda.js`) es otra cosa: busca pantallas de JosStyle, no soluciones.
 - **Hoy existe** una herramienta de desarrollo que funciona de extremo a extremo, con pruebas, y una
   primera investigación real cerrada (§6).
-- **Sin commit** (orden del encargo). Todo está en el árbol de trabajo de esta sesión, en
-  `herramientas/buscador-habilidades/` y en este documento.
+- La primera versión está en el commit `60ce1ac` de la rama `claude/fervent-johnson-yy5u65`.
+- 🌐 **Ampliado el mismo día a BUSCADOR UNIVERSAL** (§10): además de librerías, busca **skills**
+  (skills.sh, el directorio de Vercel), **servidores MCP** (registro oficial) y **plugins de Claude
+  Code** (directorio oficial de Anthropic), con un motor común y **dos modos de uso**: la línea de
+  órdenes para Claude Code (`--json`) y una interfaz visual local (`servidor.mjs`).
 
 ## 2. Qué es y qué no es
 
@@ -177,6 +180,106 @@ decisión de Josué.
 | 4 | Ampliar `VOCABULARIO` con las necesidades que vayan saliendo (PDF, gráficas, notificaciones, sincronización) | — |
 | 5 | Búsqueda **semántica** sobre el registro cuando tenga decenas de fichas (embeddings locales en la herramienta de desarrollo; hoy no compensa) | — |
 | 6 | Token de GitHub de solo lectura para subir el cupo de búsqueda | **Josué** (credencial) |
+| 7 | ✅ Hecho: buscador universal (skills, MCP, plugins, librerías) con dos modos (§10) | — |
+| 8 | Catálogos siguientes de §10.6 (marketplaces comunitarios, `topic:claude-skills`) y filtro por editor | — |
 
 Decisiones abiertas: ninguna bloquea el buscador. Las de §6 son de Entorno 1 y, si tocan DA-09, de
 Josué.
+
+## 10. Buscador universal de skills y proyectos (2026-12-18, segunda entrega)
+
+Encargo de Josué: *«construir el BUSCADOR UNIVERSAL DE SKILLS Y PROYECTOS con dos modalidades de
+uso»*, reutilizando lo que ya había y sin esperar a Entorno 2. Lo que existe y funciona:
+
+### 10.1 Arquitectura compartida
+
+```
+herramientas/buscador-habilidades/
+├── nucleo.mjs       (ya existía) texto, vocabulario, licencias, evaluación de librerías — puro
+├── tipos.mjs        NUEVO · evaluación de skill, mcp y plugin con la MISMA forma — puro
+├── fuentes.mjs      (ya existía) npm, GitHub, deps.dev + caché de 24 h (`conCache`, ahora exportada)
+├── catalogos.mjs    NUEVO · skills.sh, auditorías, SKILL.md, registro MCP, plugins oficiales
+├── motor.mjs        NUEVO · buscarUniversal() → objeto `josstyle.buscador/1` + validarResultado()
+├── buscar.mjs       modo Claude Code: Markdown o --json (mismo objeto)
+├── servidor.mjs     NUEVO · modo visual: 127.0.0.1, solo GET, /api/buscar, /api/tipos, /api/registro
+├── ui/              NUEVO · index.html + app.js, sin dependencias ni nada de fuera
+├── claude/SKILL.md  NUEVO · skill propia lista para activar (ver 10.5)
+├── test.mjs         82 comprobaciones (núcleo)
+└── test-universal.mjs NUEVO · 70 comprobaciones (tipos, catálogos, motor, contrato, servidor, interfaz)
+```
+
+**Un solo motor y un solo contrato.** La CLI y la interfaz reciben exactamente el mismo objeto
+(`esquema: "josstyle.buscador/1"`): `necesidad`, `tipos`, `entendida`, `previos` (lo ya investigado
+en `registro.json`), `porTipo`, `resultados[]` y `avisos[]`. Cada resultado lleva `tipo`, `editor`,
+`relevancia`, `orden`, `evaluacion` (criterios 0-10 con motivo, `banderas`, `licencia`, `bloqueado` y
+`motivoBloqueo`), `datos` e `instalacion` (orden **manual** con su aviso). `validarResultado` es el
+contrato: la interfaz futura puede darlo por hecho, y la prueba demuestra que se pone rojo con un
+resultado roto. **Ninguna capa vuelve a puntuar**: si cambia una regla, cambia en el motor.
+
+```bash
+# Modo Claude Code
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs "base de datos supabase" --tipo skill,mcp --json
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs "revisar código y seguridad" --guardar
+# Modo visual → http://127.0.0.1:5288
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/servidor.mjs
+# Pruebas (sin red)
+node herramientas/buscador-habilidades/test.mjs && node herramientas/buscador-habilidades/test-universal.mjs
+```
+
+### 10.2 Catálogos incorporados (comprobados hoy, públicos y sin clave)
+
+| Catálogo | Qué aporta | Cómo se llegó |
+|---|---|---|
+| **skills.sh** (Vercel) — `GET skills.sh/api/search?q=&limit=` | skills, editor, instalaciones | Es lo que usa la CLI oficial `npx skills find` (paquete `skills` 1.11.0, vercel-labs/skills), **leído en un sandbox sin ejecutarlo**. Se toma por «el buscador del vídeo de Vercel» (ver 10.6). |
+| **skills.sh — auditorías** — `GET skills.sh/api/v1/skills/audit/<origen>/<skill>` | Gen Agent Trust Hub, Socket, Snyk, Runlayer, ZeroLeaks: estado, riesgo, categorías | Mismo paquete. Se usa solo la ruta pública de detalle (la otra, `/tele/audit`, es de telemetría). |
+| **SKILL.md** — `raw.githubusercontent.com/<origen>/HEAD/<ruta>` | descripción, licencia y el texto que se analiza | La API `repos/` de GitHub da 403 en esta sesión; `raw` sí funciona. Sin licencia en la cabecera, vale la del repositorio (deps.dev). |
+| **Registro oficial de MCP** — `registry.modelcontextprotocol.io/v0/servers?search=` | servidores, local (npm/PyPI/OCI) o remoto, si pide secreto, estado y fechas | ⚠️ Busca por subcadena del **nombre** y de una palabra: la relevancia real se decide luego sobre la descripción. |
+| **Plugins oficiales de Claude Code** — `anthropics/claude-plugins-official` (`marketplace.json`) | 316 plugins con categoría, autor, origen y commit fijado | `raw.githubusercontent.com`. |
+| npm, GitHub, deps.dev | librerías (ya existía) | §4. |
+
+### 10.3 Cómo se evalúa cada tipo (misma forma, criterios propios)
+
+- **Skill.** Adopción = instalaciones. Seguridad = el **peor** riesgo de las auditorías (un CRITICAL de
+  un proveedor manda sobre dos «pass»); **un fallo o un riesgo crítico bloquea**, aunque sea de
+  Anthropic. Sin auditorías ni SKILL.md: `null` y bandera, nunca «seguro». Señales del texto y de las
+  categorías de la auditoría: `ejecuta_comandos`, `red`, `credenciales`, `destructiva`,
+  `inyeccion_indirecta`, `exfiltracion`. Procedencia: editor conocido (`EDITORES_CONOCIDOS`, una línea
+  por editor) = 9 con el aviso de que no es garantía; desconocido = 4.
+- **MCP.** Remoto = `servicio_externo` (lo que Claude le pase sale a un tercero: nunca con datos de
+  Josué); pide secreto = `credenciales`; PyPI = Python; OCI = contenedor; retirado = bloqueado.
+  Estrellas y Scorecard del repositorio vía deps.dev.
+- **Plugin.** Directorio curado y versión fijada a un commit; bandera `paquete_completo` (puede traer
+  órdenes, hooks y MCP: revisar cada pieza).
+- **Licencias de herramientas.** Una skill, un MCP o un plugin **no entran en la aplicación**: el
+  copyleft no contagia a JosStyle y la falta de licencia **no bloquea**, obliga a aclararla
+  (`licenciaDeHerramienta`). Lo **no comercial sigue bloqueando**. Para librerías, las reglas de §3.1
+  no cambian.
+- **Instalación.** Siempre `instalacion.orden` + `aviso`; el buscador **no instala ni ejecuta nada**
+  (`npx skills add …`, `/plugin install …`, `claude mcp add …`, `npm install …`, este último con el
+  paso obligado por Entorno 1).
+
+### 10.4 Seguridad de la interfaz visual
+
+Solo `127.0.0.1`, solo `GET` (un `POST` da 405), ninguna ruta escribe o instala, sirve solo sus dos
+archivos, política de contenido `default-src 'self'`. Las descripciones de los catálogos son texto de
+terceros: se pintan con `textContent` (la prueba barre `innerHTML` y parecidos) y solo se enlaza
+`http(s)`. Comprobado en Chromium: 20 resultados para «base de datos supabase», cero errores de consola.
+
+### 10.5 Modo Claude Code: la skill propia
+
+`claude/SKILL.md` enseña a un agente a usar el buscador (registro primero, `--json`, leer los
+motivos, no instalar). **No está activada**: activarla es copiarla a `.claude/skills/buscador-universal/`,
+lo que cambia lo que ven **todas** las sesiones del proyecto, así que lo decide Entorno 1 o Josué.
+
+### 10.6 Cuestiones pendientes (documentadas, no bloquean)
+
+| | Cuestión | Quién |
+|---|---|---|
+| 1 | **Entorno 2 no ha entregado todavía su investigación.** Se siguió con las fuentes verificables. Cuando llegue, sus candidatos se contrastan con `buscar.mjs comparar` y el diagnóstico de docs/28. | Entorno 2 |
+| 2 | **«El buscador del vídeo de Vercel» se ha tomado por skills.sh** (el directorio de skills de Vercel, con su CLI `npx skills`). Si el vídeo era otro, se añade como catálogo nuevo. | Josué (confirmar) |
+| 3 | **Glama** (catálogo de MCP) exige clave y una licencia de datos con atribución visible: no se incorpora sin decisión. | Josué |
+| 4 | **Smithery**: el proxy de esta sesión no llega (`registry.smithery.ai`). | — (reintentar en otra sesión) |
+| 5 | Candidatos para la próxima iteración, públicos: `claudemarketplaces.com/api/marketplaces` (índice comunitario de marketplaces de plugins, no oficial) y GitHub `topic:claude-skills` (sin clave, 10/min). | Entorno 3 |
+| 6 | skills.sh no publica fechas: la actividad de una skill queda en `null`. Con acceso a la API de GitHub (token de solo lectura, §9) se podría leer el último commit. | Josué (credencial) |
+| 7 | Activar la skill propia de 10.5. | Entorno 1 / Josué |
+

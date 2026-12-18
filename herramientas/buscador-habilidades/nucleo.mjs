@@ -25,6 +25,7 @@ const VACIAS = new Set(
    'necesitamos para pero por que quiero queremos se sea ser sin sobre su sus tener un una uno ' +
    'unos unas y o u ya buscar busca encontrar algo alguna alguno libreria herramienta solucion ' +
    'escribe escriba dice diga hace haga pueda puede poder usar usa lo que cosa cosas manera forma bien mejor ' +
+   'crear generar hacer gestionar manejar trabajar ayude ayuda ayudar claude code skill skills ' +
    'the of for and to in with a an')
     .split(' '),
 )
@@ -69,6 +70,19 @@ export const VOCABULARIO = [
   { si: ['clasificar', 'clasificacion', 'categorizar'], en: ['classification', 'classifier'] },
   { si: ['reglas', 'motor de reglas'], en: ['rules engine'] },
   { si: ['estadistica', 'estadisticas', 'tendencias', 'correlacion'], en: ['statistics', 'trend'] },
+  // Necesidades de DESARROLLO (skills, servidores MCP, plugins de Claude Code).
+  { si: ['presentacion', 'presentaciones', 'diapositivas', 'powerpoint'], en: ['pptx', 'slides', 'presentation'] },
+  { si: ['word', 'docx', 'documento de texto'], en: ['docx', 'word document'] },
+  { si: ['diseno', 'interfaz', 'maquetacion', 'frontend'], en: ['frontend design', 'ui design'] },
+  { si: ['revisar codigo', 'revision de codigo', 'code review'], en: ['code review'] },
+  { si: ['seguridad', 'vulnerabilidades', 'auditoria de seguridad'], en: ['security', 'security audit'] },
+  { si: ['base de datos', 'sql', 'postgres'], en: ['database', 'postgres'] },
+  { si: ['desplegar', 'despliegue', 'deploy'], en: ['deploy', 'deployment'] },
+  { si: ['correo', 'email', 'gmail'], en: ['email'] },
+  { si: ['navegador automatico', 'automatizar navegador', 'capturas de pantalla', 'playwright'], en: ['browser automation', 'playwright'] },
+  { si: ['documentacion', 'documentar'], en: ['documentation', 'docs'] },
+  { si: ['commits', 'git', 'pull request'], en: ['git', 'github'] },
+  { si: ['rendimiento', 'optimizar', 'lento'], en: ['performance', 'optimization'] },
 ]
 
 // Convierte una necesidad escrita en español en: los términos que la activan,
@@ -232,6 +246,7 @@ export function diasDesde(fechaISO, hoy = new Date()) {
 }
 
 const escala = (v, pasos) => { let p = 0; for (const [umbral, puntos] of pasos) if (v >= umbral) p = puntos; return p }
+export const escalaPublica = escala
 
 // Lo que la necesidad pide y la candidata no declara. Hoy: el idioma. Una
 // librería de lenguaje natural sin soporte de español no sirve a JosStyle por

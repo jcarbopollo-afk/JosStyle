@@ -1,11 +1,21 @@
-# Buscador de habilidades (Entorno 3)
+# Buscador universal de skills y proyectos (Entorno 3)
 
-Herramienta de desarrollo para encontrar y evaluar soluciones existentes antes de construir algo
-desde cero. **No forma parte de la aplicación.** Documentación completa: `docs/27_BUSCADOR_HABILIDADES.md`.
+Herramienta de desarrollo para encontrar y evaluar **skills, servidores MCP, plugins de Claude Code y
+librerías** antes de construir algo desde cero. **No forma parte de la aplicación y no instala nada.**
+Documentación completa: `docs/27_BUSCADOR_HABILIDADES.md` (§10 para el buscador universal).
 
 ```bash
-node herramientas/buscador-habilidades/buscar.mjs "búsqueda tolerante a erratas en el navegador"
+# Modo Claude Code (Markdown, o --json con el esquema josstyle.buscador/1)
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs "revisar la seguridad del código"
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs "base de datos supabase" --tipo skill,mcp,plugin --json
+node herramientas/buscador-habilidades/buscar.mjs "necesidad" --solo-registro     # sin red: lo ya investigado
 node herramientas/buscador-habilidades/buscar.mjs comparar "para qué" fuse.js minisearch --guardar
 node herramientas/buscador-habilidades/buscar.mjs registro
+
+# Modo visual → http://127.0.0.1:5288 (solo este equipo, solo lectura)
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/servidor.mjs
+
+# Pruebas, sin red
 node herramientas/buscador-habilidades/test.mjs
+node herramientas/buscador-habilidades/test-universal.mjs
 ```

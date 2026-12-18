@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Buscador de habilidades de JosStyle — línea de órdenes (Entorno 3).
 //
-//   node herramientas/buscador-habilidades/buscar.mjs "entender lo que escribe en español sin IA"
+// BUSCADOR UNIVERSAL de skills, servidores MCP, plugins de Claude Code y librerías:
+//   node herramientas/buscador-habilidades/buscar.mjs "revisar la seguridad del código"
+//       --tipo skill,mcp,plugin,libreria   (por defecto: todos)
+//       --json           salida JSON (esquema josstyle.buscador/1) para Claude Code u otra herramienta
 //       --guardar        apunta la investigación en registro.json y el informe en informes/
 //       --solo-registro  no sale a la red: solo lo ya investigado
 //       --sin-github     no gasta cupo de GitHub (10 consultas/min sin clave)
@@ -18,7 +21,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { entenderNecesidad, buscarEnRegistro, fusionar, evaluar, relevancia, ordenFinal, claveRepo, esSubpaquete, anotarInvestigacion, informeMarkdown, normalizar, VEREDICTOS } from './nucleo.mjs'
-import { buscarNpm, buscarGitHub, enriquecer } from './fuentes.mjs'
+import { enriquecer } from './fuentes.mjs'
+import { buscarUniversal, informeUniversal, ESQUEMA } from './motor.mjs'
+import { IDS_TIPOS } from './tipos.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const REGISTRO = join(AQUI, 'registro.json')
@@ -32,7 +37,8 @@ const hoyLocal = () => new Date().toLocaleDateString('sv-SE')
 const args = process.argv.slice(2)
 const flag = (n) => args.includes(n)
 const valor = (n, def) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : def }
-const posicionales = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--limite')
+const CON_VALOR = ['--limite', '--tipo']
+const posicionales = args.filter((a, i) => !a.startsWith('--') && !CON_VALOR.includes(args[i - 1]))
 
 async function main() {
   const orden = posicionales[0]
@@ -88,57 +94,44 @@ async function main() {
   }
 
   const necesidad = posicionales.join(' ').trim()
-  if (!necesidad) { console.log('Escribe la necesidad entre comillas. Ejemplo: buscar.mjs "búsqueda tolerante a erratas en el navegador"'); process.exitCode = 1; return }
+  if (!necesidad) { console.log('Escribe la necesidad entre comillas. Ejemplo: buscar.mjs "revisar la seguridad del código" --tipo skill,plugin'); process.exitCode = 1; return }
 
   const registro = await leerRegistro()
-  const entendida = entenderNecesidad(necesidad)
-  const previos = buscarEnRegistro(registro, necesidad)
-  const fecha = hoyLocal()
-
   if (flag('--solo-registro')) {
-    console.log(informeMarkdown({ necesidad, entendida: { ...entendida, consultas: [] }, previos, candidatos: [], fecha }))
+    const entendida = entenderNecesidad(necesidad)
+    const previos = buscarEnRegistro(registro, necesidad)
+    if (flag('--json')) console.log(JSON.stringify({ esquema: ESQUEMA, necesidad, previos }, null, 2))
+    else console.log(informeMarkdown({ necesidad, entendida: { ...entendida, consultas: [] }, previos, candidatos: [], fecha: hoyLocal() }))
     return
   }
-
-  const op = { sinCache: flag('--sin-cache') }
-  const listas = []
-  const avisos = []
-  for (const q of entendida.consultas) {
-    try { listas.push(await buscarNpm(q, op)) } catch (e) { avisos.push(`npm «${q}»: ${e.message}`) }
-    if (!flag('--sin-github')) {
-      try { listas.push(await buscarGitHub(q, op)) } catch (e) { avisos.push(`GitHub «${q}»: ${e.message}`) }
-    }
-  }
-  const limite = Number(valor('--limite', 8)) || 8
-  // Orden provisional (sin enriquecer) para no gastar llamadas en las peores.
-  const todas = fusionar(listas).map((c) => ({ ...c, relevancia: relevancia(c, entendida) }))
-  const descartadasPorRelevancia = todas.filter((c) => c.relevancia === 0).length
-  const preliminar = todas
-    .filter((c) => c.relevancia > 0)
-    .map((c) => ({ c, e: evaluar(c, new Date(), entendida) }))
-    .sort((a, b) => ordenFinal({ ...b.c, evaluacion: b.e }) - ordenFinal({ ...a.c, evaluacion: a.e }))
-    .slice(0, limite * 2)
-    .map((x) => x.c)
-
-  const candidatos = []
-  for (const c of preliminar) {
-    const rico = await enriquecer(c, op)
-    if (rico.fallosFuentes) avisos.push(`${c.nombre}: ${rico.fallosFuentes.join('; ')}`)
-    candidatos.push({ ...rico, evaluacion: evaluar(rico, new Date(), entendida) })
-  }
-  candidatos.sort((a, b) => ordenFinal(b) - ordenFinal(a))
-  if (descartadasPorRelevancia) avisos.push(`${descartadasPorRelevancia} resultado(s) descartados por no tratar de lo que se busca.`)
-  const finales = candidatos.slice(0, limite)
-
-  const md = informeMarkdown({ necesidad, entendida, previos, candidatos: finales, fecha })
-  console.log(md)
-  if (avisos.length) console.error('\nAvisos de las fuentes:\n- ' + avisos.join('\n- '))
-
-  if (flag('--guardar')) await guardarTodo(registro, necesidad, entendida, finales, fecha, md)
+  const tipos = String(valor('--tipo', 'todo')) === 'todo' ? IDS_TIPOS : String(valor('--tipo')).split(',').map((t) => t.trim())
+  const r = await buscarUniversal({
+    necesidad, tipos, registro,
+    limite: Number(valor('--limite', 5)) || 5,
+    op: { sinCache: flag('--sin-cache') },
+    sinGithub: flag('--sin-github'),
+    modo: 'claude-code',
+  })
+  // --json: la salida para un agente (Claude Code) o para otra herramienta.
+  // Es el mismo objeto que sirve servidor.mjs a la interfaz visual.
+  const md = informeUniversal(r)
+  console.log(flag('--json') ? JSON.stringify(r, null, 2) : md)
+  if (flag('--guardar')) await guardarUniversal(registro, r, md)
 }
 
-async function guardarTodo(registro, necesidad, entendida, candidatos, fecha, md) {
-  await guardarRegistro(anotarInvestigacion(registro, { necesidad, terminos: entendida.terminos, candidatos, fecha }))
+async function guardarUniversal(registro, r, md) {
+  const candidatos = r.resultados.map((x) => ({
+    id: x.id, nombre: x.nombre, paquete: x.paquete, repositorio: x.repositorio, descripcion: x.descripcion, licencia: x.licencia,
+    estrellas: x.datos.estrellas, descargasSemana: x.datos.descargasSemana ?? x.datos.instalaciones, ultimaActividad: x.datos.ultimaActividad,
+    evaluacion: x.evaluacion,
+  }))
+  const nuevo = anotarInvestigacion(registro, { necesidad: r.necesidad, terminos: r.entendida.terminos, candidatos, fecha: r.fecha })
+  for (const x of r.resultados) nuevo.soluciones[x.id].tipo = x.tipo
+  await guardarTodo(nuevo, r.necesidad, null, null, r.fecha, md, true)
+}
+
+async function guardarTodo(registro, necesidad, entendida, candidatos, fecha, md, yaAnotado = false) {
+  await guardarRegistro(yaAnotado ? registro : anotarInvestigacion(registro, { necesidad, terminos: entendida.terminos, candidatos, fecha }))
   await mkdir(join(AQUI, 'informes'), { recursive: true })
   const slug = normalizar(necesidad).replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/-+$/, '')
   await writeFile(join(AQUI, 'informes', `${fecha}-${slug}.md`), md + '\n')
