@@ -1,0 +1,508 @@
+{
+  "version": 1,
+  "soluciones": {
+    "npm:compromise": {
+      "id": "npm:compromise",
+      "nombre": "compromise",
+      "paquete": "compromise",
+      "repositorio": "github:spencermountain/compromise",
+      "descripcion": "modest natural language processing",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": null,
+        "descargasSemana": 1904822,
+        "ultimaActividad": "2026-11-26T20:20:47Z",
+        "scorecard": null,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8.3,
+        "bloqueado": false
+      },
+      "usos": [
+        "entender la intención de una frase en español en el navegador, sin IA generativa"
+      ],
+      "veredicto": "descartada",
+      "notas": "Solo inglés. Para español existe es-compromise (ficha aparte).",
+      "revisada": "2026-12-18"
+    },
+    "github.com/naturalnode/natural": {
+      "id": "github.com/naturalnode/natural",
+      "nombre": "natural",
+      "paquete": "natural",
+      "repositorio": "git://github.com/NaturalNode/natural.git",
+      "descripcion": "General natural language (tokenizing, stemming (English, Russian, Spanish), part-of-speech tagging, sentiment analysis, classification, inflection, phonetics, tfidf, WordNet, jaro-winkler, Levenshtein distance, Dice's Coefficient) facilities for node.",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 10881,
+        "descargasSemana": 1987962,
+        "ultimaActividad": "2026-10-26T07:37:01Z",
+        "scorecard": 4,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 7.8,
+        "bloqueado": false
+      },
+      "usos": [
+        "entender la intención de una frase en español en el navegador, sin IA generativa",
+        "lematizar y corregir erratas en verbos y días en español"
+      ],
+      "veredicto": "descartada",
+      "notas": "Depende de mongoose, pg, redis, memjs y dotenv (verificado en package.json): no apto para la PWA. Su lematizador Porter-es no mejora el de nlp.js.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/axa-group/nlp.js": {
+      "id": "github.com/axa-group/nlp.js",
+      "nombre": "@nlpjs/nlu",
+      "paquete": "@nlpjs/nlu",
+      "repositorio": "git+https://github.com/axa-group/nlp.js.git",
+      "descripcion": "Natural Language Understanding",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 6585,
+        "descargasSemana": 25927,
+        "ultimaActividad": "2025-01-23T09:16:43Z",
+        "scorecard": 3.7,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 6.5,
+        "bloqueado": false
+      },
+      "usos": [
+        "entender la intención de una frase en español en el navegador, sin IA generativa"
+      ],
+      "veredicto": "candidata",
+      "notas": "Español real (lang-es: lematizador, tokenizador, normalizador, verificado en el paquete); la señal sin_espanol de node-nlp es un falso positivo. PERO npm 'latest' es 5.0.0-alpha.5 (ene 2025) y la última estable 4.27.0 es de may 2023: mantenimiento parado. NLU = clasificador entrenado (62 KB gzip con español, medido): menos explicable que reglas y sin corpus real (lo que ya argumentó docs/26 de Horarios). Su lematizador no trata tildes ni pronombres pegados (quítamela→quítamel, probado). No aporta frente a la capa propia.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/winkjs/wink-nlp": {
+      "id": "github.com/winkjs/wink-nlp",
+      "nombre": "wink-nlp",
+      "paquete": "wink-nlp",
+      "repositorio": "git+https://github.com/winkjs/wink-nlp.git",
+      "descripcion": "Developer friendly Natural Language Processing ✨",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 1397,
+        "descargasSemana": 728445,
+        "ultimaActividad": "2025-06-30T14:29:43Z",
+        "scorecard": 3.8,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 7.2,
+        "bloqueado": false
+      },
+      "usos": [
+        "entender la intención de una frase en español en el navegador, sin IA generativa"
+      ],
+      "veredicto": "descartada",
+      "notas": "Solo inglés (modelo wink-eng-lite).",
+      "revisada": "2026-12-18"
+    },
+    "github.com/huggingface/transformers.js": {
+      "id": "github.com/huggingface/transformers.js",
+      "nombre": "@huggingface/transformers",
+      "paquete": "@huggingface/transformers",
+      "repositorio": "git+https://github.com/huggingface/transformers.js.git",
+      "descripcion": "State-of-the-art Machine Learning for the web. Run 🤗 Transformers directly in your browser, with no need for a server!",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 16491,
+        "descargasSemana": 4692336,
+        "ultimaActividad": "2026-10-27T18:15:37Z",
+        "scorecard": null,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 7,
+        "bloqueado": false
+      },
+      "usos": [
+        "entender la intención de una frase en español en el navegador, sin IA generativa"
+      ],
+      "veredicto": "candidata",
+      "notas": "Futuro, no ahora. Embeddings/clasificación locales en el navegador sin API; NO es IA generativa si solo se usan embeddings, pero modelos multilingües pesan decenas de MB (no medido), resultados no deterministas y cambia la arquitectura: decisión de Josué/Entorno 1 (DA-09). Opción seria para búsqueda semántica más adelante.",
+      "revisada": "2026-12-18"
+    },
+    "npm:es-compromise": {
+      "id": "npm:es-compromise",
+      "nombre": "es-compromise",
+      "paquete": "es-compromise",
+      "repositorio": null,
+      "descripcion": "Modesto procesamiento del lenguaje natural",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": null,
+        "descargasSemana": 687,
+        "ultimaActividad": "2026-11-29T17:05:14Z",
+        "scorecard": null,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8,
+        "bloqueado": false
+      },
+      "usos": [
+        "lematizar y corregir erratas en verbos y días en español"
+      ],
+      "veredicto": "descartada",
+      "notas": "NO RECOMENDADO (D-001, docs/28_integraciones): contra las 198 frases de la batería del Asistente de Horarios gana 0 verbos de orden y pierde 3; falla imperativos de vosotros (sacadla→sacad); 126 KB gzip. Aporta solo una lista de verbos que faltan al léxico propio (reprogramar, aplazar, posponer, reagendar).",
+      "revisada": "2026-12-18"
+    },
+    "github.com/tad-lispy/node-damerau-levenshtein": {
+      "id": "github.com/tad-lispy/node-damerau-levenshtein",
+      "nombre": "damerau-levenshtein",
+      "paquete": "damerau-levenshtein",
+      "repositorio": "git+https://github.com/tad-lispy/node-damerau-levenshtein.git",
+      "descripcion": "Damerau - Levenshtein distance by The Spanish Inquisition + relative distance",
+      "licencia": "BSD-2-Clause",
+      "datos": {
+        "estrellas": 53,
+        "descargasSemana": 67475605,
+        "ultimaActividad": "2022-01-06T20:32:49Z",
+        "scorecard": 2.5,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 7.3,
+        "bloqueado": false
+      },
+      "usos": [
+        "lematizar y corregir erratas en verbos y días en español"
+      ],
+      "veredicto": "descartada",
+      "notas": "Algoritmo de ~30 líneas que el Asistente de Horarios ya tiene; sin actividad desde 2021. Una dependencia para esto no compensa.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/ka-weihe/fastest-levenshtein": {
+      "id": "github.com/ka-weihe/fastest-levenshtein",
+      "nombre": "fastest-levenshtein",
+      "paquete": "fastest-levenshtein",
+      "repositorio": "git+https://github.com/ka-weihe/fastest-levenshtein.git",
+      "descripcion": "Fastest Levenshtein distance implementation in JS.",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 774,
+        "descargasSemana": 38610975,
+        "ultimaActividad": "2022-08-02T19:15:44Z",
+        "scorecard": 2.3,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 6.4,
+        "bloqueado": false
+      },
+      "usos": [
+        "lematizar y corregir erratas en verbos y días en español"
+      ],
+      "veredicto": "descartada",
+      "notas": "Levenshtein sin transposiciones (no Damerau) y el algoritmo ya existe en el proyecto. La señal sin_espanol es un falso positivo (la necesidad mezclaba lematizar y erratas).",
+      "revisada": "2026-12-18"
+    },
+    "github.com/mazko/jssnowball": {
+      "id": "github.com/mazko/jssnowball",
+      "nombre": "snowball-stemmers",
+      "paquete": "snowball-stemmers",
+      "repositorio": "git+https://github.com/mazko/jssnowball.git",
+      "descripcion": "JS Port from Snowball Stemmers http://snowball.tartarus.org/",
+      "licencia": "ISC",
+      "datos": {
+        "estrellas": 47,
+        "descargasSemana": 81852,
+        "ultimaActividad": "2016-02-01T11:51:28Z",
+        "scorecard": 1.7,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 5.8,
+        "bloqueado": false
+      },
+      "usos": [
+        "lematizar y corregir erratas en verbos y días en español"
+      ],
+      "veredicto": "descartada",
+      "notas": "Sin actividad desde hace ~11 años.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/wanasit/chrono": {
+      "id": "github.com/wanasit/chrono",
+      "nombre": "chrono-node",
+      "paquete": "chrono-node",
+      "repositorio": "git+https://github.com/wanasit/chrono.git",
+      "descripcion": "A natural language date parser in Javascript",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 5306,
+        "descargasSemana": 4740932,
+        "ultimaActividad": "2026-10-12T01:22:35Z",
+        "scorecard": 4,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8,
+        "bloqueado": false
+      },
+      "usos": [
+        "entender fechas y horas escritas en español"
+      ],
+      "veredicto": "descartada",
+      "notas": "Para este uso. Locale es real y activo (MIT, 15 KB gzip medido), pero en la prueba falló 'nueve y media', 'pasado mañana', 'de 8 a 9' y 'tres menos cuarto', y elige el jueves pasado sin forwardDate. La capa propia de horas cubre más español coloquial. Útil solo para fechas numéricas.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/krisk/fuse": {
+      "id": "github.com/krisk/fuse",
+      "nombre": "fuse.js",
+      "paquete": "fuse.js",
+      "repositorio": "git+https://github.com/krisk/Fuse.git",
+      "descripcion": "Lightweight fuzzy-search",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 20548,
+        "descargasSemana": 21706950,
+        "ultimaActividad": "2026-07-13T17:23:36Z",
+        "scorecard": 4.1,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 9,
+        "bloqueado": false
+      },
+      "usos": [
+        "búsqueda tolerante a erratas en el navegador"
+      ],
+      "veredicto": "candidata",
+      "notas": "Búsqueda difusa por defecto: Apache-2.0, 0 dependencias, 9,5 KB gzip (medido), 21 M descargas/semana, Scorecard disponible. Opción segura si algún día se toca el buscador global (decisión aparte: DA-09/CX-05 dice que 🔍 no se cambia sin decisión).",
+      "revisada": "2026-12-18"
+    },
+    "github.com/farzher/fuzzysort": {
+      "id": "github.com/farzher/fuzzysort",
+      "nombre": "fuzzysort",
+      "paquete": "fuzzysort",
+      "repositorio": "git+https://github.com/farzher/fuzzysort.git",
+      "descripcion": "Fast SublimeText-like fuzzy search for JavaScript",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 4353,
+        "descargasSemana": 23767405,
+        "ultimaActividad": "2026-08-13T07:17:32Z",
+        "scorecard": 3.5,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 9,
+        "bloqueado": false
+      },
+      "usos": [
+        "búsqueda tolerante a erratas en el navegador"
+      ],
+      "veredicto": "candidata",
+      "notas": "Rápida para nombres cortos (8,4 KB gzip, medido), MIT. Alternativa a uFuzzy.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/nextapps-de/flexsearch": {
+      "id": "github.com/nextapps-de/flexsearch",
+      "nombre": "flexsearch",
+      "paquete": "flexsearch",
+      "repositorio": "git+https://github.com/nextapps-de/flexsearch.git",
+      "descripcion": "Next-Generation full-text search library for Browser and Node.js",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 13823,
+        "descargasSemana": 1460367,
+        "ultimaActividad": "2025-09-06T23:41:14Z",
+        "scorecard": 5.5,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8.3,
+        "bloqueado": false
+      },
+      "usos": [
+        "búsqueda tolerante a erratas en el navegador"
+      ],
+      "veredicto": "descartada",
+      "notas": "Más grande (17 KB gzip) y orientada a índices grandes; JosStyle no los necesita.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/oramasearch/orama": {
+      "id": "github.com/oramasearch/orama",
+      "nombre": "@orama/orama",
+      "paquete": "@orama/orama",
+      "repositorio": "git+https://github.com/oramasearch/orama.git",
+      "descripcion": "A complete search engine and RAG pipeline in your browser, server, or edge network with support for full-text, vector, and hybrid search in less than 2kb.",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 10636,
+        "descargasSemana": 2076204,
+        "ultimaActividad": "2025-12-19T22:14:30Z",
+        "scorecard": null,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8.3,
+        "bloqueado": false
+      },
+      "usos": [
+        "búsqueda tolerante a erratas en el navegador"
+      ],
+      "veredicto": "descartada",
+      "notas": "Para hoy: más capacidades (vectorial, facetas) a 21,6 KB gzip; sobra. GitHub declara licencia no estándar y npm Apache-2.0: aclarar si se reconsidera.",
+      "revisada": "2026-12-18"
+    },
+    "github.com/lucaong/minisearch": {
+      "id": "github.com/lucaong/minisearch",
+      "nombre": "minisearch",
+      "paquete": "minisearch",
+      "repositorio": "https://github.com/lucaong/minisearch.git",
+      "descripcion": "Tiny but powerful full-text search engine for browser and Node",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 6223,
+        "descargasSemana": 7775652,
+        "ultimaActividad": "2025-09-16T12:42:12Z",
+        "scorecard": 3.8,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8.2,
+        "bloqueado": false
+      },
+      "usos": [
+        "búsqueda tolerante a erratas en el navegador"
+      ],
+      "veredicto": "candidata",
+      "notas": "Índice de texto completo con prefijo y tolerancia a erratas, MIT, 5,9 KB gzip (medido). Mejor que Fuse si se busca en textos largos (notas, documentos).",
+      "revisada": "2026-12-18"
+    },
+    "github.com/leeoniya/ufuzzy": {
+      "id": "github.com/leeoniya/ufuzzy",
+      "nombre": "@leeoniya/ufuzzy",
+      "paquete": "@leeoniya/ufuzzy",
+      "repositorio": "git+https://github.com/leeoniya/uFuzzy.git",
+      "descripcion": "A tiny, efficient fuzzy matcher that doesn't suck",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 3046,
+        "descargasSemana": 727024,
+        "ultimaActividad": "2025-08-22T03:16:45Z",
+        "scorecard": null,
+        "vulnerabilidades": 0,
+        "fecha": "2026-12-18"
+      },
+      "evaluacion": {
+        "total": 8.1,
+        "bloqueado": false
+      },
+      "usos": [
+        "búsqueda tolerante a erratas en el navegador"
+      ],
+      "veredicto": "candidata",
+      "notas": "La más ligera (4,2 KB gzip, medido), MIT. Buena para listas cortas de nombres; menos documentación.",
+      "revisada": "2026-12-18"
+    }
+  },
+  "investigaciones": [
+    {
+      "fecha": "2026-12-18",
+      "necesidad": "entender la intención de una frase en español en el navegador, sin IA generativa",
+      "terminos": [
+        "nlp",
+        "natural language understanding",
+        "nlu",
+        "intent classification",
+        "intent recognition",
+        "spanish",
+        "browser",
+        "offline"
+      ],
+      "candidatos": [
+        "npm:compromise",
+        "github.com/naturalnode/natural",
+        "github.com/axa-group/nlp.js",
+        "github.com/axa-group/nlp.js",
+        "github.com/winkjs/wink-nlp",
+        "github.com/huggingface/transformers.js",
+        "github.com/axa-group/nlp.js"
+      ],
+      "conclusion": "No hay una librería de NLU en español, local y determinista que mejore la capa propia del Asistente. Candidata para estudiar: es-compromise (raíz verbal). transformers.js, solo si Josué reabre DA-09 para embeddings.",
+      "estado": "cerrada"
+    },
+    {
+      "fecha": "2026-12-18",
+      "necesidad": "lematizar y corregir erratas en verbos y días en español",
+      "terminos": [
+        "stemmer",
+        "lemmatizer",
+        "spanish",
+        "fuzzy search",
+        "typo tolerance"
+      ],
+      "candidatos": [
+        "npm:es-compromise",
+        "github.com/naturalnode/natural",
+        "github.com/tad-lispy/node-damerau-levenshtein",
+        "github.com/ka-weihe/fastest-levenshtein",
+        "github.com/mazko/jssnowball"
+      ],
+      "conclusion": "es-compromise para raíces verbales (a probar contra la batería); Damerau-Levenshtein y lematizadores: no compensan.",
+      "estado": "cerrada"
+    },
+    {
+      "fecha": "2026-12-18",
+      "necesidad": "entender fechas y horas escritas en español",
+      "terminos": [
+        "nlp",
+        "natural language understanding",
+        "nlu",
+        "spanish",
+        "date parsing",
+        "natural language date"
+      ],
+      "candidatos": [
+        "github.com/wanasit/chrono"
+      ],
+      "conclusion": "chrono-node no cubre el español coloquial (probado). Mantener la capa propia.",
+      "estado": "cerrada"
+    },
+    {
+      "fecha": "2026-12-18",
+      "necesidad": "búsqueda tolerante a erratas en el navegador",
+      "terminos": [
+        "browser",
+        "offline",
+        "search",
+        "full text search",
+        "fuzzy search",
+        "typo tolerance"
+      ],
+      "candidatos": [
+        "github.com/krisk/fuse",
+        "github.com/farzher/fuzzysort",
+        "github.com/nextapps-de/flexsearch",
+        "github.com/oramasearch/orama",
+        "github.com/lucaong/minisearch",
+        "github.com/leeoniya/ufuzzy"
+      ],
+      "conclusion": "Si se decide tocar el buscador: Fuse.js (general) o MiniSearch (textos largos); uFuzzy para listas cortas.",
+      "estado": "cerrada"
+    }
+  ]
+}

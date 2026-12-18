@@ -316,6 +316,25 @@ que haya subido él desde otro sitio.
 en la especificación de Josué, así que **el desglose es el que manda sobre el trabajo**; el rótulo se
 conserva para no romper las referencias de los ocho documentos que lo citan. No bloquea nada.
 
+## Los tres entornos (2026-12-18)
+
+Josué trabaja con **tres sesiones a la vez**, y cada una **se identifica en la primera línea** de cada
+conversación o sesión nueva:
+
+- **Entorno 1 — Desarrollo principal**: el desarrollo habitual de JosStyle.
+- **Entorno 2 — Investigador**: busca proyectos existentes, compara alternativas y prepara informes de
+  compatibilidad.
+- **Entorno 3 — Implementador** (`ENTORNO 3 — IMPLEMENTADOR DE PROYECTOS`): recibe los proyectos
+  elegidos, hace su propia auditoría en un entorno aislado y prepara su integración en una rama aparte
+  (`claude/integracion-<proyecto>`). Ni merge a `main` ni despliegue sin autorización expresa.
+
+Ningún entorno habla con otro automáticamente: se pasan archivos del repositorio. Protocolo y
+diagnósticos (APTO · APTO CON ADAPTACIONES · NO RECOMENDADO) en **`docs/28_INTEGRACION_PROYECTOS.md`**;
+la herramienta compartida para buscar y evaluar soluciones, en **`docs/27_BUSCADOR_HABILIDADES.md`** y
+`herramientas/buscador-habilidades/` (fuera de `src/`). Antes de construir desde cero algo complejo,
+mirar si ya se investigó: `node herramientas/buscador-habilidades/buscar.mjs "necesidad" --solo-registro`.
+⚠️ Este reparto sustituye al de la mañana del mismo día (Entorno 2 = diseño rápido, Entorno 3 = buscador).
+
 ## Decisiones cerradas de Josué (no reabrir)
 
 Las contestó él por escrito al empezar la Entrega 2. Están desarrolladas en
