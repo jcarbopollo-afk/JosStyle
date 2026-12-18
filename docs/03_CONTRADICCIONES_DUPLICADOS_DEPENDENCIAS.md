@@ -2433,3 +2433,425 @@ en manual), las decisiones D1–D5, DEP-31, DEP-34 y DEP-35, y la prohibición d
 `horarios-regla-revision.sql` en producción.
 
 **Versión:** 3.164.3 → **3.165.0** (documentación y versión, más la corrección de la prueba FIT F25 `scripts/test-resumen-rangos.mjs`, que ahora fija su reloj; ningún cambio en el código de la aplicación).
+
+---
+
+### C-93 — ⏸ ABIERTA (2026-12-04) · Inicio de la Fase 4 (Constructor manual) y dónde vive el borrador
+
+**Inicio:** Josué abre la Fase 4 con el encargo «INICIO OFICIAL — FASE 4: CONSTRUCTOR MANUAL», que define el sistema de
+trabajo autónomo exigido por C-91 como requisito de entrada: bloques largos, criterios técnicos documentados, pruebas por
+bloque, registro en `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`, aviso al móvil por bloque, y parar solo ante una decisión
+funcional no documentada, una contradicción, algo irreversible, un riesgo para datos o seguridad o una autorización suya.
+Commits, push, `main`, Supabase y Vercel siguen exigiendo su autorización expresa. Rama local
+`claude/horarios-fase4-constructor` desde `f26da00`.
+
+**Contradicción:** `docs/19` §6.1 y el Anexo §8 de `docs/17` quieren un borrador persistente («se conservan al salir»,
+`horarioBorradores`), pero su escritor es de la entrega B, que C-92 deja sin poder empezar (TP-4, TP-12, `versionMinima`,
+P4). Igual con «este día y los siguientes», la vigencia por actividad, las categorías y `diasOcultos` (modelo v2).
+
+**Lectura provisional que respeta las dos partes:** el motor del borrador (`src/lib/borradorHorario.js`) no depende de dónde
+se guarde. Se pregunta a Josué la persistencia (A en memoria, B persistente ya, C esperar a la entrega B); detalle y
+recomendación en `docs/21` §6. Lo que depende del modelo v2 no se ofrece en la pantalla (regla 8).
+
+**Lo que no cambia:** C-91, C-92, N-1, DEP-31, DEP-34, DEP-35, C-84 y las decisiones sobre fechas, vigencias y excepciones.
+
+**Resolución (Josué, 2026-12-04): opción A, el borrador vive en memoria.** Mientras el editor está abierto; al salir con
+cambios sin guardar se avisa antes. Sin SQL ni claves nuevas. La persistencia llegará con la entrega B sin rehacer el
+motor. La hoja ofrece solo «Solo este día» y «Todos los días»; «este día y los siguientes», la vigencia por actividad,
+las categorías y `diasOcultos` esperan a la entrega B. C-93 queda ✅ decidida.
+
+#### C-93 · cierre de la Fase 4 — 🗂 TERMINADA CON LIMITACIONES DOCUMENTADAS (2026-12-05) · sin integrar ni publicar
+
+La Fase 4 (Constructor manual) queda hecha en código en `claude/horarios-fase4-constructor` (v3.166.0), con todo el
+alcance de `docs/21` §2 que no depende del modelo v2, y `verificar.sh` en verde. **Limitaciones que no se dan por
+buenas:** lo del modelo v2 espera a la entrega B (borrador persistente, «este día y los siguientes», vigencia por
+actividad, categorías, `diasOcultos`); dos cuestiones de diseño de F4-6 siguen abiertas para Josué (`docs/21` §6: cuándo
+preguntar el tipo con una plantilla; «Una plantilla tuya»); R-1 a R-3 sin corregir; sin probar en el iPhone, Safari,
+Supabase real ni PostgREST. Integrar en `main` exige antes la instalación en producción (C-90) y su autorización. Informe
+final: `docs/21` §10.
+
+### C-94 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-05) · Fase 5: ¿una importación con conflictos se bloquea entera o por filas?
+
+**Contradicción:** la política de conflictos de `docs/19` dice «Importar: se bloquea ante un conflicto y se conserva la
+importación preparada». Josué (encargo del 2026-12-05) aprueba: «Se aceptan las filas válidas. Se rechazan únicamente las
+filas que provoquen coincidencias nuevas o agravadas. No se rechaza un archivo entero por contener algunas filas
+incorrectas.»
+
+**Lectura que respeta las dos partes (regla 49):** el bloqueo es **por fila**. La fila que introduce una coincidencia nueva
+o agravada (N-1, `comprobarCambio`, sin tocar el motor) **no entra** en el borrador y **se conserva** en la importación
+preparada con su motivo, para corregirla; las válidas entran. Seguimiento: `docs/22_HORARIOS_IMPORTACION.md`.
+
+**Lo que no cambia:** N-1, C-92, C-93 A (borrador en memoria), la confirmación del borrador (vuelve a comprobar N-1 sobre
+todo), DEP-35 y que nada se incorpora sin revisión (`docs/17` §C).
+
+### C-95 — ✅ DECIDIDA POR JOSUÉ, CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-05) · Fase 5: D-I1 a D-I5 de la importación
+
+**Decisiones de Josué («Continuación autorizada», 2026-12-05):** D-I1 OCR con `tesseract.js` dentro del aparato, sin
+enviar imágenes fuera (evaluar tamaño, rendimiento, consumo e iPhone; no afirmar que está validado en iPhone sin
+probarlo); D-I2 elegir el horario de destino antes de importar; D-I3 la importación preparada en memoria, como el
+borrador, sin guardarse sola; D-I4 duplicados detectados, no importados y mostrados con su motivo; D-I5 coincidencias entre
+filas del mismo archivo detectadas, sin elegir arbitrariamente cuál conservar, presentadas para resolverlas antes de
+confirmar, respetando N-1.
+
+**Contradicciones resueltas al aplicarlas (regla 49):**
+- **D-I5 contra la lectura anterior de C-94** («de dos filas que coinciden entre sí, entra la primera»): se da la vuelta.
+  Ninguna de las filas que se pisan entre sí entra; las dos se muestran («Coinciden entre sí», cada una dice con cuál) y
+  Josué las resuelve corrigiendo una o con «No importar» en la que elija.
+- **D-I5 («antes de confirmar la importación») contra C-94** («entran las válidas; no se rechaza el archivo entero»):
+  «Añadir N al borrador» añade solo las filas listas; las que coinciden entre sí, las dudosas sin revisar y las rechazadas
+  se quedan en la importación preparada para después. Ninguna se elige por él y el archivo no se rechaza entero.
+- **D-I2 con un horario que aún no existe:** el destino es un horario existente que se pueda editar. Para uno nuevo, se crea
+  antes con «Crear un horario» (crear escribe, y la importación no escribe por su cuenta).
+- **D-I4, qué es «el mismo»:** mismo día, inicio, fin y nombre (sin mayúsculas, acentos ni espacios de más). Contra el
+  horario de destino tal como está en el borrador y entre las filas del archivo (se importa una).
+
+**Lo que no cambia:** el motor de conflictos (`comprobarCambio`), N-1, C-92, C-93 A, C-94 (por filas), DEP-35 (nada se
+escribe hasta «Revisar y guardar» del borrador, por el escritor protegido) y `aplicarImportacion` (sigue sin usarse en
+ninguna pantalla). Seguimiento y medidas: `docs/22_HORARIOS_IMPORTACION.md` §3.1, §5 y §8.
+
+### C-96 — ✅ DECIDIDA POR JOSUÉ, CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-07) · Importación: D-I9, D-I10 y D-I11
+
+**Decisiones de Josué (2026-12-07):**
+- **D-I9 B:** una sola planificación con dos temporadas (octubre a mayo; septiembre y junio). La app elige la de la fecha,
+  y se puede consultar y cambiar a mano. Sin duplicar actividades.
+- **D-I10:** los descansos son franjas «Descanso». Huecos de 20–30 min, descansos; de 15 min, a revisión. Ningún descanso
+  sin hueco, ni confundido con una celda vacía. Se conservan al cambiar de temporada.
+- **D-I11:**
+  - el contexto se usa al crear el horario nuevo;
+  - el título solo si está claro; si no, se pregunta el nombre y nunca se inventa;
+  - «1HCS» es el grupo o clase, no el título;
+  - el tipo queda registrado.
+
+**Contradicciones resueltas al aplicarlas (regla 49):**
+- **D-I10 (minutos sin contexto) contra el encargo del 2026-12-07** («no aplicar las reglas del colegio a todo»): los
+  20–30 min se aplican donde están registrados (colegio e instituto, `CONTEXTOS_HORARIO`). En otro contexto, o sin
+  confirmar, todo hueco se enseña a revisar y Josué lo convierte en descanso con un toque. Nunca se crea un descanso que
+  él no vea.
+- **D-I11 («crear el nuevo horario») contra D-I2 (destino antes de importar):** el horario nuevo se crea vacío y después
+  se importa en él. En un destino sin actividades, el nombre (el título, o el que él escriba; vacío = el que tiene) y el
+  tipo se toman del documento. En uno con actividades no se cambian; el contexto y el grupo se registran solo si no los
+  tiene.
+- **D-I9 contra «la otra hora va a las notas»** (§11 de `docs/22`): con la temporada guardada en la clase, la otra hora
+  ya no va a las notas (sería el mismo dato dos veces). Si Josué corrigió las horas de la fila, sí va a las notas, como
+  antes, para no perderla.
+
+**Lo que no cambia:**
+- D-I1 a D-I8 y N-1 (que ahora mira cada temporada);
+- DEP-35: elegir la temporada a mano también va por el borrador y el escritor protegido;
+- C-84;
+- `VERSION_HORARIO` sigue en 1 (subirla es de la entrega B).
+
+Detalle: `docs/22_HORARIOS_IMPORTACION.md` §12.
+
+### C-97 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-07) · Horarios: descansos por días y la temporada que se edita
+
+**Encargo de Josué (2026-12-07, antes de probar la Preview):** cada descanso conserva su temporada y **los días en que
+existe**; no aparece donde no hay un hueco real entre dos clases; sigue siendo independiente de las actividades; sin
+inventar descansos ni cambiar los criterios aprobados; sin cambios de esquema. Y comprobar que la cuadrícula del editor de
+siempre (horas de octubre a mayo) no permite cambiar sin querer las horas de otra temporada.
+
+**Lecturas tomadas (regla 49):**
+- **«Los días en los que existe» contra «no cambies los criterios de detección»:** los minutos (20–30 descanso, 15 a
+  revisar, contexto) no cambian. Lo que cambia es **a qué días se asigna** un hueco: antes, a los días con clase en
+  *alguna* franja antes y en *alguna* después; ahora, a los días con clase en la franja de **justo** antes y en la de
+  **justo** después, que es lo que D-I10 llama «hueco entre dos clases» («horas reales de fin y de inicio»). Un hueco
+  que no es real ningún día no se lista. Con la foto real el resultado no cambia (los huecos de 20 y 30 min, lunes a
+  viernes; el de 15 min, lunes, martes y jueves).
+- **El modelo:** `fila.enDias` (1 = lunes; vacío o ausente = todos), opcional como `enTemporadas`. Es un campo del
+  horario dentro de `horarioTop`: ni tabla, ni clave de `app_data`, ni SQL, ni la entrega B. Una franja de siempre no lo
+  recibe (su forma y su huella no cambian), y la versión anterior lo conserva al guardar (probado con su código, copiado
+  en `scripts/compat/horario-v3.167.0/`).
+- **La cuadrícula:** no se rediseña. Dice «Horas de Octubre a mayo…», no enseña las franjas de otra temporada y pinta un
+  descanso solo en sus días.
+- **El riesgo real encontrado:** la hoja de una clase abierta desde la agenda en septiembre o junio venía con las horas
+  de septiembre y junio, pero «Todos los días iguales» las escribía como horas de octubre a mayo, en silencio. Ahora
+  `editarBloque` recibe la temporada en que se abrió la clase y cambia **solo** las horas de esa temporada (y comprueba
+  las coincidencias con las horas de esa temporada). La hoja lo dice: «Cambias las horas de Septiembre y junio. Las de
+  las demás temporadas no cambian.». Desde la cuadrícula, la temporada es la principal, como siempre.
+- **Duplicar en el borrador:** la copia iba detrás de la original solo en octubre a mayo; en septiembre y junio quedaba
+  encima de ella. Ahora va detrás en cada temporada.
+
+**Lo que no cambia:** D-I1 a D-I11, N-1, DEP-35 (todo por el borrador o el escritor protegido), C-84, `VERSION_HORARIO`
+en 1, y el parche I-6a sin aplicar.
+
+Detalle: `docs/22_HORARIOS_IMPORTACION.md` §13.
+
+### C-98 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-08) · Horarios: cuadrícula semanal del horario importado y su tema
+
+**Encargo de Josué (2026-12-08):** una cuadrícula semanal (lunes a domingo arriba, horas en punto a la izquierda, cada
+actividad en su día, a su hora y con su duración, sin horas dentro de la celda), el nombre entero con «(profesor)» debajo
+solo si existe, sin «…» ni recortes; colores suaves y coherentes por asignatura; tema claro u oscuro elegido al importar
+(claro por defecto), guardado en ese horario, que no cambia el tema de la aplicación y no duplica nada; vistas y
+exportación coherentes; sin romper temporadas, días, descansos, profesores, importación, guardado protegido ni N-1.
+
+**Lecturas tomadas (regla 49):**
+- **«Sin recortar» contra «alineada a su hora y su duración»:** la escala vertical (píxeles por minuto) es **una para toda
+  la cuadrícula** y crece lo que haga falta para que quepa la celda que más texto necesita; así la duración sigue siendo
+  proporcional (90 min = 3 × 30 min) y nada se corta. La letra es una sola en toda la cuadrícula; solo la baja (hasta
+  8,5 px en pantalla) la celda que aun así no cabría. Una palabra que no cabe en una columna estrecha se parte por sílabas
+  con guion («INFORMÀ-TICA»), nunca a menos de 3 letras: no se pierde ni una letra.
+- **«El tema se elige al importar» contra «se guarda para ese horario» y DEP-35:** el tema es un campo opcional del horario,
+  `horario.presentacion = { tema }`, dentro de `horarioTop`: ni tabla, ni clave, ni SQL, ni `VERSION_HORARIO` nuevo. Un
+  horario sin tema no recibe el campo (conserva su forma y su huella); la versión anterior (v3.167.0) lo conserva al
+  guardar (probado con su código en `scripts/compat/`). Se elige en la revisión de la importación y en el borrador; entra
+  con el mismo paso del borrador que la importación (un Deshacer quita las dos cosas) y se guarda por el escritor
+  protegido, con N-1.
+- **La reimplementación que no se hizo:** la lista por días del borrador (para editar) y la de la Semana siguen; la
+  cuadrícula se añade encima. La cuadrícula del editor de siempre (franjas) y la exportación del día no cambian.
+- **Varios horarios a la vez (Semana y exportación):** el tema de esos horarios si coinciden; si no, el claro.
+- **Colores:** los de `PALETA_ACTIVIDADES` (el que el usuario puso a una actividad manda); por asignatura y estable. Con
+  más de 10 asignaturas se repiten. Tinte suave (15 % en claro, 26 % en oscuro) con una marca a la izquierda; el texto
+  llega a 4,5 : 1 con los 10 colores en los dos temas.
+- **Descansos:** se pintan solo los días en que hay clase antes y después (C-97), también en franjas antiguas sin días.
+
+**Lo que no cambia:** D-I1 a D-I11, C-97, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y el parche I-6a sin aplicar.
+
+### C-99 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-09) · Horarios: intervalos reales y celdas fusionadas
+
+**Encargo de Josué (2026-12-09):** la cuadrícula semanal con los intervalos reales (límites comunes a toda la semana,
+sin horas en punto ni redondeos), una sola celda fusionada cuando una actividad cruza varios límites, «Horario: [nombre]»
+en lugar del rango de la semana, asignaturas sin duplicados en sus listas, y la exportación con el mismo sistema.
+
+**Lecturas tomadas (regla 49):**
+- **«Las horas legibles» contra «la escala proporcional» y «sin granularidad fija»:** la escala es una y proporcional;
+  para que dos horas muy cercanas no se pisen, la escala crece hasta un tope y, si aun así se pisarían, el texto baja y la
+  línea no se mueve. No se añade ninguna división que no ponga una actividad o un descanso.
+- **«Fusionar solo la misma actividad» contra «no fusionar actividades distintas aunque se llamen igual» y «si una
+  termina y otra empieza, celdas independientes»:** «actividad» es cada clase del horario (bloque). Se fusionan los
+  intervalos que cruza UNA clase; dos clases seguidas, aunque sean de la misma asignatura, son dos celdas.
+- **Quitar «Semana del …» contra navegar por semanas:** se quita el texto; las flechas y «Esta semana» siguen, y el número
+  de cada día sigue en el mapa. El Calendario conserva su «Semana del …».
+- **Asignaturas sin duplicados:** las listas ya eran por id; no se cambian, se fijan con pruebas.
+
+**Lo que no cambia:** C-98 (texto, colores, tema), C-97 (descansos por días), D-I1 a D-I11, N-1, DEP-35, C-84,
+`VERSION_HORARIO` en 1, ni el modelo de datos (la fusión es solo de presentación), y el parche I-6a sin aplicar.
+
+### C-100 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: optativas una vez en la exportación y el ⋯ de Mis horarios por grupos
+
+**Encargo de Josué (2026-12-10):** en la exportación, cada opción de una optativa una sola vez aunque esté en varias
+clases, sin quitar ni juntar ninguna clase y sin juntar dos asignaturas distintas que se llamen igual; y el `⋯` de
+«Mis horarios» en cuatro grupos (nombre y fechas, duplicar · versiones · desactivar, archivar · eliminar), con «Editar»
+fuera y cada acción haciendo exactamente lo de antes.
+
+**Lecturas tomadas (regla 49):**
+- **Dónde se repetían las opciones:** la exportación nunca ha escrito las notas del bloque (donde la importación guarda
+  las opciones NO elegidas, D-I7 b). Lo que se repetía era el NOMBRE de una optativa que se dejó sin elegir: la
+  importación lo compone con todas sus opciones («GREC (KARINA) / ECONOMIA (LOLES)») y sale entero en cada clase. Eso es
+  lo que se cambia; las notas de una optativa elegida siguen sin exportarse (no se añade información que no estaba).
+- **«Cada opción una vez» contra «las clases siguen en sus días y horas» y «no cambiar las actividades»:** cada clase
+  sigue en su sitio, con su duración, su profesor y su temporada, y lleva «Optativa» («Optativa A», «B»… si hay varias);
+  las opciones, con su profesor entre paréntesis, van una vez en «Optativas», debajo de la cuadrícula. Nada guardado
+  cambia: es solo cómo se escribe en el papel.
+- **«Identidad estable, no el texto»:** la optativa es la actividad (`actividadId`). Dos actividades con el mismo texto
+  son dos optativas (dos letras). Qué nombre es de una optativa se decide con la regla de la importación
+  (`analizarCelda`) y, para no tocar un nombre puesto a mano como «Física / Química», solo si al menos dos opciones traen
+  su paréntesis.
+- **«Editar fuera del menú» contra el desactivado, cuya acción principal es «Activar» (`docs/20` §7.3):** en el
+  desactivado «Activar» sigue siendo la principal y «Editar» sale del `⋯` y va a su lado. En el catálogo
+  (`accionesDeEstado`) «Editar» sigue en la lista del desactivado: quien la saca es la tarjeta (`repartoDelMenu`).
+- **«Eliminar» con tratamiento destructivo:** su línea del `⋯` va en el color negative (el de su confirmación), en su
+  propio grupo; el resto del `⋯` sigue sin colores. La confirmación, la protección y el texto no cambian.
+
+**Lo que no cambia:** C-98 y C-99 (la cuadrícula), D-I7 (cómo se importan las optativas), la exportación del día, las
+acciones y sus permisos (`ACCIONES_DISPONIBLES`, `aplicarAccionDeGestion`), N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y
+el parche I-6a sin aplicar.
+
+
+### C-103 — ✅ RESUELTA CON LA JERARQUÍA DOCUMENTAL (2026-12-12) · Horarios Fase 6: «organizar mediante IA» y el Asistente por reglas
+
+**Encargo de Josué (2026-12-12):** empezar la Fase 6 («Asistente y organización automática»), «incluyendo la posible
+construcción y organización de horarios mediante IA», respetando la jerarquía documental.
+
+**Lectura:** el Anexo de `docs/17` (§1) prevalece y es una decisión cerrada: el Asistente se llama «Asistente», nunca «IA», y
+funciona **por reglas, sin API generativa ni coste por petición** (DA-09). Por tanto, la Fase 6 construye y organiza
+horarios con reglas deterministas (interpretar órdenes, preguntar lo que falta, buscar huecos, proponer un reparto) y nada
+sale de la aplicación. Un modelo generativo sería una decisión nueva de Josué (coste, claves, privacidad), no una lectura.
+
+**Lo que no cambia:** el Anexo, DA-09, el registro de chatbots (`ASISTENTES`), `CLAVES_QUE_NINGUN_ASISTENTE_LEE`, N-1, el
+escritor protegido. Detalle en `docs/23`.
+
+**Dónde entra «Organizar» (regla 49, 2026-12-12):** `docs/20` §8.3 lo pone en el `⋯` de Horario; `docs/19` §11 exige que el
+Asistente no escriba y que todo pase por el borrador. Lectura que respeta las dos: «Organizar» vive en el **editor del
+borrador**, junto a «Asistente» e «Importar», con la misma propuesta revisable y deshacible. «Crear un horario» ofrece las
+tres maneras de `docs/20` §8.1 (Crear a mano primero) solo cuando el borrador está disponible. Detalle en `docs/23` §6.
+
+### C-102 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: asignaturas y profesores agrupados al importar
+
+**Encargo de Josué (2026-12-10):** que la importación reconozca las asignaturas (el grupo de sesiones que nombran lo
+mismo) y sus profesores, y pregunte solo lo que no puede decidir con seguridad. Detalle en `docs/22` §18.
+
+**Lecturas tomadas (regla 49):**
+- **«La asignatura con identidad estable» contra «sin una segunda fuente de verdad»:** la asignatura de la importación es
+  un grupo DERIVADO de sus sesiones (`asig:<clave>`), no se guarda; en el horario guardado ya es la actividad, y Estudios
+  se enlaza por `asignaturaId`.
+- **«No preguntar por el profesor de cada clase» contra D-I8 b («solo si Josué lo confirma»):** UNA confirmación para
+  todo el documento, que enseña la lista de asignaturas y profesores. No confirmarla no bloquea (la sesión conserva su
+  paréntesis, como antes).
+- **«Agrupar variantes de escritura» contra «no normalizar el texto OCR» (C-101 opción A):** se agrupan las variantes de
+  acentos que el motor marca, pero su ortografía se pregunta UNA vez por palabra; nada se elige por mayoría.
+- **«Abreviaturas reconocibles» contra «no juntar lo distinto»:** solo la palabra con punto, de 4 letras o más, que
+  completa UNA sola asignatura; se enseña y se puede separar.
+- **«Varios profesores por asignatura» contra un solo `persona` en la actividad:** el de la mayoría va a la actividad y
+  cada excepción, a las notas de su clase (antes se perdía).
+
+**Lo que no cambia:** D-I1…D-I11, C-101, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, el escritor protegido y el parche
+I-6a sin aplicar.
+
+### C-101 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-10) · Horarios: una pregunta por decisión al revisar una importación
+
+**Encargo de Josué (2026-12-10, con vídeo):** en la revisión de una importación, una decisión que plantean varias
+sesiones (la optativa, el profesor) se pregunta una vez y vale para todas; cada sesión sigue siendo su actividad, con
+su día, sus horas y sus datos; no se reutiliza una respuesta entre asignaturas distintas, opciones distintas, profesores
+distintos o cuando una sesión tiene algo propio. Detalle en `docs/22` §17.
+
+**Lecturas tomadas (regla 49):**
+- **«Una pregunta» contra «cada sesión conserva sus datos»:** la respuesta solo cambia lo que resuelve (el nombre, la
+  opción, las notas de las otras opciones, el profesor). Día, horas, franja, versión, otras dudas, «Está bien» y «No
+  importar» siguen siendo de cada sesión; una sesión con una duda propia recibe la respuesta y sigue por revisar.
+- **«Identificadores estables o una clave semántica, no solo el texto visible»:** la clave es la estructura de la celda
+  analizada (cada opción con su asignatura y sus paréntesis con su tipo), sin importar el orden; el profesor, con su
+  opción y el nombre resultante. Solo se normalizan espacios y NFC: una diferencia de letras es otra pregunta (mejor
+  preguntar de más que juntar lo que quizá no es igual).
+- **Una sesión corregida a mano** deja de compartir: ya no es lo que dice su celda. Pregunta lo suyo, sola, y la
+  respuesta compartida no la pisa.
+- **Cambiar una respuesta** se aplica a todo el grupo (también «Quitar»), para que ninguna sesión quede con la
+  respuesta vieja; por eso, contestada, el control para cambiarla sale también en una sola fila.
+- **Una descartada** no pregunta (no está en la importación), pero si se vuelve a incluir trae la respuesta del grupo.
+- **Variantes de acentos (opción A, decidida por Josué el 2026-12-10, con el horario real):** «una letra distinta es otra
+  pregunta» contra «una pregunta por optativa» (OPT4 salía dos veces porque el OCR leyó «INFORMÀTICA» e «INFORMÁTICA»).
+  Se comparan sin acentos solo las palabras que el motor ya marca como escritas de varias formas en el documento (duda
+  `acentos`), y solo fuera de los paréntesis; el texto de cada sesión no se corrige (conserva el suyo y su aviso de
+  revisar el nombre). Otra letra, otra palabra, otra opción o un profesor distinto siguen siendo otra pregunta.
+
+**Lo que no cambia:** D-I7 y D-I8 (qué hace elegir una optativa o confirmar un profesor en una sesión), las decisiones
+de todo el documento, N-1, DEP-35, C-84, `VERSION_HORARIO` en 1, y el parche I-6a sin aplicar.
+
+### C-104 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-12) · Horarios Fase 6: horas con el contexto del horario, y lo que se deduce frente a lo que se rellena
+
+**Choque.** `docs/23` §6 (decisión técnica mía, Fase 6): «no se rellena nada; "a las 3" es las 03:00, no se adivina
+tarde». El encargo de Josué del rediseño del entendimiento (2026-12-12): «elimina todas las actividades que haya a las
+seis» debe entenderse como las 18:00 «según el contexto temporal», «ponme Inglés de cinco a seis» no puede acabar a las
+05:00, y «no preguntes por información que ya aparece en el borrador o que puede deducirse de manera inequívoca».
+
+**Lectura que respeta las dos.** Lo que se **deduce sin duda** del borrador o de la conversación no es «rellenar»: se usa,
+y la propuesta lo escribe (la hora resuelta, «18:00»), así que Josué lo ve antes de añadir nada. Lo que tiene **dos
+lecturas posibles** se sigue preguntando (con botones). Reglas de las horas (`docs/24` §4.2): marca explícita o 24 h →
+esa; para seleccionar, la lectura en la que existe la clase; para crear o mover, la que cae dentro de lo que ocupa el
+horario (o 07:00–22:00 si está vacío); si caben las dos, se pregunta. Igual con «Y también el miércoles» (la actividad y
+la hora de la orden anterior) o «a primera hora» (la hora de la primera clase de ese día): se toma lo que ya está dicho o
+escrito en el borrador, nunca un dato que no existe. `horasDelTexto` sigue leyendo el texto tal cual («a las 3» →
+03:00): la resolución es una capa aparte, con el borrador delante.
+
+**Dependencias que quedan para Josué (no bloquean):**
+- **DEP-36 — reconocimiento de voz propio.** La app no tiene: Josué dicta con el teclado del iPhone, que solo entrega el
+  texto final (sin alternativas ni confianza). Usar la Web Speech API de Safari exige el permiso de micrófono, envía el
+  audio a Apple y contradice lo que Ajustes promete («no pide micrófono»). Solo con su decisión expresa.
+- **DEP-37 — recordar alias entre sesiones.** Una corrección confirmada («imformatica» → Informática) se recuerda durante
+  la conversación del borrador. Guardarla entre sesiones necesita un sitio en sus datos (y en `horarioTop` solo escribe el
+  escritor protegido, DEP-35): solo con su decisión.
+
+**Lo que no cambia:** C-103 (reglas, sin IA), N-1, la revisión línea a línea, un paso del borrador, DEP-35, C-84.
+
+### C-105 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-12) · Horarios: renombrar sin perder la identidad de la actividad
+
+**Choque.** La Fase 4 (`guardarHojaEnBorrador`, `docs/21`): cambiar el nombre de una clase la pasa a la actividad que se
+llama así o a una nueva, y **no renombra la actividad de antes**, «que es de todos sus días y horarios». El encargo C-105
+de Josué: una actividad tiene que «seguir siendo la misma» cuando se le cambia el nombre, y renombrar no puede llevarse
+por delante lo que no se ha pedido (profesor, color…). Medido en v3.169.0: renombrar todas las Matemáticas a «Álgebra»
+crea una actividad nueva y pierde la profesora y el color (`docs/25` §2.2).
+
+**Lectura que respeta las dos** (`docs/25` §3.2, R6). El **bloque** (la clase) conserva siempre su id, día, horas, aula
+y notas. La **actividad**: si ya existe una con el nombre nuevo, la clase pasa a ella (es «cambiarle la asignatura»); si
+se renombran **todas** las clases de la actividad, en todos los horarios, y no es una asignatura de Estudios, se
+renombra **la actividad misma** (mismo id, profesor, color y material) — no cambia nada fuera de lo pedido, que es lo que
+protegía la Fase 4; en otro caso, una actividad nueva que **hereda** color, profesor y material (no el vínculo con
+Estudios). La hoja de actividad del editor manual no cambia (no es del Asistente).
+
+**Más reglas de C-105** (`docs/25` §3.2): papeles de cada trozo (R1: una hora o un día nunca es un nombre), primero la
+clase y luego el nombre (R2), lo dicho a medias se recuerda (R3), renombrar con un nombre que tiene varias clases se
+pregunta (R4), poner el mismo nombre a actividades distintas se confirma aparte (R5).
+
+**Implementado (v3.170.0, `docs/25` §3.3 y §6).** Un cambio sobre el diseño, con su motivo: el nombre dicho a medias se
+**usa diciéndolo** («Le pongo «Entrene», el nombre que me has dicho antes») en vez de ofrecerlo como botón; ahorra un toque
+y sigue pasando por la propuesta y su revisión. Una expectativa de la batería (I9) contradecía C-104 (una orden nueva
+sustituye la propuesta sin añadir): manda C-104 y la prueba se corrigió diciéndolo.
+
+**Lo que no cambia:** C-103, C-104, N-1, la propuesta revisable, un paso del borrador, D-I8 (el profesor es de la
+actividad), DEP-35 y C-84.
+
+### C-106 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-13) · Horarios: juntar actividades sin perder datos en silencio
+
+**Choque.** C-105 R6: si ya hay una actividad con el nombre nuevo, la clase pasa a ella (y R5 «Sí, a todas» juntaba
+actividades distintas en la primera), sin decir qué dejaba de verse. El encargo C-106 de Josué: juntar no puede perder
+profesor, aula, color, material, nombre ni identidad en silencio; nunca inventar un valor común; enseñar las diferencias
+antes de confirmar; Cancelar no cambia nada y Deshacer devuelve exactamente; un renombrado no puede convertirse en una
+fusión sin que se pida. C-105 a su vez protegía que «cambia Matemáticas por Física» con Física existente es cambiar de
+asignatura (no crear una segunda Física).
+
+**Lectura que respeta las dos** (`docs/25` §8.2). Se mantiene que la clase **puede** pasar a la actividad existente
+(cambiar la relación, nunca fusionar entidades: la de origen se conserva guardada), pero **solo sin pérdidas o con la
+decisión de Josué**: sin datos que dejen de verse se junta como en C-105 (sin pregunta de más); con diferencias se
+pregunta enseñándolas, con «Unir a X» (dejan de verse, dicho) o «Que siga aparte, con lo suyo» (dos actividades con el
+mismo nombre, cada una con sus datos) y Cancelar. El borrador se niega a juntar con pérdidas sin esa decisión
+(`juntar_sin_decidir`). El aula de la actividad de origen pasa a la clase al unir. Cuatro expectativas de
+`test-asistente-identidad` (R11, R16, I3, X3), que pedían el juntar silencioso, se dieron la vuelta (🔄) diciéndolo.
+
+**Más de C-106** (`docs/25` §8.3–8.4): nombre pendiente atado a su borrador y su orden (se olvida al cancelar, al deshacer
+o con otra pregunta; «cancela» escrito nunca es respuesta; una respuesta sin rasgos no elige nada), y un papel por trozo
+antes de leer horas y días (cantidades «las tres de…», el valor del aula o del profesor y el nombre nuevo), con reglas de
+duración relativa antes de quitar y añadir.
+
+**Lo que no cambia:** C-103, C-104, C-105 (salvo R6 en lo dicho), N-1, la propuesta revisable, un paso del borrador,
+la protección de coincidencias, la revisión de cambios en masa, DEP-35 y C-84.
+
+### C-108 — ✅ DECIDIDA POR JOSUÉ (2026-12-13) · Horarios: dos actividades con el mismo nombre → se pregunta cuál
+
+**Choque.** C-106 permite «Que sigan aparte», con dos actividades del mismo nombre. C-104 y C-105 leen un nombre sin
+artículo como «todas las de ese nombre», y C-107 (D4) dejó «añadir» yendo a la primera con un aviso. Juntas, «Cambia el
+profesor de Física a Pedro» tocaba las dos actividades y «Pon Física…» o unir iban a la primera.
+
+**Decisión de Josué (encargo C-108).** Si la orden no permite distinguirlas, se pregunta cuál, con una opción por
+actividad. Nunca todas, nunca la primera, nunca como si fueran la misma. Si la orden ya dice cuál, o solo hay una, no se
+pregunta. Una respuesta ambigua vuelve a preguntar. Deshacer revierte exacto. «Todas», dicho por Josué, sigue siendo
+todas. **Sustituye el aviso de C-107 D4** (K15 se da la vuelta). Detalle: `docs/25` §10.
+
+**Lo que no cambia:** C-103 a C-107 (R7 exacto, «la otra», la hora junto al aula), N-1, la propuesta revisable, un paso
+del borrador, DEP-35 y C-84.
+
+### C-107 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-13) · Horarios: el nombre de antes y «la otra» tras unir o deshacer
+
+**Choque.** C-105 R7: una actividad renombrada en la conversación se sigue reconociendo por su nombre de antes. C-106
+añadió «Unir» (las clases pasan a una actividad que ya tiene otras) y «Que sigan aparte» (dos actividades con el mismo
+nombre). Juntas, R7 traducía «Matemáticas» a TODAS las clases de Física, también la que nunca fue Matemáticas. El
+encargo C-107: nunca modificar una actividad por una referencia de contexto dudosa, y no preguntar de más cuando la
+referencia es inequívoca.
+
+**Lectura que respeta las dos** (`docs/25` §9.5). R7 se mantiene, pero solo cuando el nombre nuevo designa **exactamente**
+las clases renombradas (se recuerdan sus ids). Si no, el nombre de antes no se traduce y se resuelve como cualquier otro.
+«La otra» nunca es la clase de la que se acaba de hablar: si no hay otra, se pregunta. Con dos actividades del mismo
+nombre, añadir una clase dice a cuál va. Que pregunte cuál es una decisión pendiente de Josué (`docs/25` §9.8).
+
+**Lo que no cambia:** C-103 a C-106, N-1, la propuesta revisable, un paso del borrador, las actividades vacías tras unir
+(se conservan: el borrador nunca quita actividades y Deshacer las necesita), DEP-35 y C-84.
+
+### C-112 — ✅ RESUELTA CON LA LECTURA QUE RESPETA LAS DOS PARTES (2026-12-14) · Horarios: entender la intención sin IA
+
+**Choque.** El encargo C-112 pide que el Asistente entienda la intención (sinónimos, coloquial, erratas, frases
+incompletas con contexto, correcciones, varias órdenes) y no palabras clave. DA-09 y el propio encargo prohíben red,
+modelos de IA, claves y costes sin autorización expresa.
+
+**Lectura que respeta las dos** (`docs/26`). Una capa de comprensión **determinista y local** delante del motor de reglas:
+verbos por lema agrupados en marcos, erratas acotadas, papeles (actividad, nombre nuevo, días, horas, duración, profesor,
+aula), decisión con el horario y una orden canónica que ejecuta el motor de siempre. El límite (cobertura finita de un
+léxico) se dice en `docs/26` §7; pasar a un modelo de lenguaje sería cambiar DA-09 y lo decide Josué.
+
+**Decisiones tomadas por el camino (Regla 49):**
+1. Una actividad existente + día u hora, **sin verbo** («historia el viernes a las 5 mejor») = **moverla**, no añadir otra
+   clase. Es una propuesta: nada se aplica sin «Añadir al borrador».
+2. `TURNOS_MEMORIA` 8 → 20 (el contexto ya no caduca tras unas consultas); el nombre pendiente de C-106 sigue a 8
+   (`TURNOS_NOMBRE_PENDIENTE`). La prueba de entendimiento lee la constante, no el número.
+3. En el dictado, «no» rectifica solo con coma detrás («no, el martes»); «el martes, no el lunes» es un contraste.
+4. «Cambia X» sin decir qué → «¿Qué le cambio a X?» con botones (hora o día, duración, nombre, profesor, aula, quitarla).
+5. `RE_RELACION` acepta «después del / antes del…»: «quita la que tengo después del recreo» quitaba el Recreo.
+
+**Lo que no cambia:** C-103 a C-108, N-1, la propuesta revisable, Deshacer, DEP-35, C-84 y DA-09.

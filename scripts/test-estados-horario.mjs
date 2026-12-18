@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ESTADOS_HORARIO, estadoDeHorario, horariosQueCuentan, GRUPOS_MIS_HORARIOS, gruposDeMisHorarios,
-  ACCIONES_MIS_HORARIOS, accionesDeEstado,
+  ACCIONES_MIS_HORARIOS, accionesDeEstado, GRUPOS_DEL_MENU, repartoDelMenu,
 } from '../src/lib/estadosHorario.js';
 import { horarioVigente, resolverDia, normalizarHorarioTop, normalizarHorarioObj } from '../src/lib/horario.js';
 import { misHorarios } from '../src/lib/misHorarios.js';
@@ -248,16 +248,19 @@ console.log('\n── 6. Las acciones de cada estado (docs/20 §7.3, sin lo excl
 {
   const etiquetas = (x) => ({ principal: x.principal.label, menu: x.menu.map((a) => a.label) });
   // Lo de docs/20 §7.3, quitando: «Ver solo este» (no existe todavía), «Exportar» (Fase 4) y la papelera (C-92).
-  const ACTIVO = { principal: 'Editar', menu: ['Cambiar nombre y fechas', 'Desactivar', 'Duplicar', 'Guardar una versión', 'Versiones anteriores', 'Archivar', 'Eliminar'] };
+  // 🔄 C-100 (2026-12-10) — el `⋯` va en el orden de sus grupos: nombre y fechas, duplicar · versiones · desactivar,
+  // archivar · eliminar (antes: Cambiar nombre y fechas, Desactivar, Duplicar, Guardar…, Versiones…, Archivar, Eliminar).
+  const ACTIVO = { principal: 'Editar', menu: ['Cambiar nombre y fechas', 'Duplicar', 'Guardar una versión', 'Versiones anteriores', 'Desactivar', 'Archivar', 'Eliminar'] };
   eq(etiquetas(accionesDeEstado('activo')), ACTIVO, 'Activo: «Editar» y el ⋯ de §7.3');
   eq(etiquetas(accionesDeEstado('activo_no_vigente')), ACTIVO, 'Activo todavía no vigente: las mismas (§7.3 solo distingue «Activo»)');
   eq(etiquetas(accionesDeEstado('activo_caducado')), ACTIVO, 'Activo ya caducado: las mismas');
   eq(etiquetas(accionesDeEstado('desactivado')),
     { principal: 'Activar', menu: ['Editar', 'Cambiar nombre y fechas', 'Duplicar', 'Guardar una versión', 'Versiones anteriores', 'Archivar', 'Eliminar'] },
     'Desactivado: «Activar» como principal, y «Editar» en el ⋯');
-  eq(etiquetas(accionesDeEstado('archivado')), { principal: 'Recuperar', menu: ['Versiones anteriores', 'Duplicar', 'Eliminar'] },
-    'Archivado: «Recuperar», y sus versiones, duplicar y eliminar');
-  ok(accionesDeEstado('archivado').menu[0].soloVer === true && !accionesDeEstado('activo').menu.some((a) => a.soloVer),
+  // 🔄 C-100 — en el orden de los grupos: duplicar, versiones (antes: versiones, duplicar).
+  eq(etiquetas(accionesDeEstado('archivado')), { principal: 'Recuperar', menu: ['Duplicar', 'Versiones anteriores', 'Eliminar'] },
+    'Archivado: «Recuperar», y duplicar, sus versiones y eliminar');
+  ok(accionesDeEstado('archivado').menu.find((a) => a.id === 'versiones_anteriores').soloVer === true && !accionesDeEstado('activo').menu.some((a) => a.soloVer),
     '…las versiones de un archivado son solo para ver (docs/19 §6.5); las de un activo, no');
   ok(!accionesDeEstado('archivado').menu.some((a) => ['editar', 'desactivar', 'activar', 'guardar_version'].includes(a.id)),
     'un archivado no ofrece Editar, Desactivar, Activar ni Guardar una versión');
@@ -283,6 +286,49 @@ console.log('\n── 6. Las acciones de cada estado (docs/20 §7.3, sin lo excl
   }
   ok(Object.isFrozen(ACCIONES_MIS_HORARIOS) && Object.isFrozen(accionesDeEstado('activo')) && Object.isFrozen(accionesDeEstado('activo').menu)
     && Object.isFrozen(accionesDeEstado('activo').principal), 'el catálogo de acciones no se puede cambiar desde fuera');
+}
+
+/* ═════════════════════════════════════════════════════════════════════════ */
+console.log('\n── 6 bis. C-100 — el ⋯ por grupos (repartoDelMenu) ──');
+{
+  const ids = (r) => ({ principal: r.principal && r.principal.id, fuera: r.fuera.map((a) => a.id), grupos: r.grupos.map((g) => g.map((a) => a.id)) });
+  const de = (e) => { const x = accionesDeEstado(e); return [x.principal, ...x.menu]; };
+  eq(GRUPOS_DEL_MENU.map((g) => [...g]), [['cambiar_nombre_y_fechas', 'duplicar'], ['guardar_version', 'versiones_anteriores'], ['desactivar', 'archivar'], ['eliminar']],
+    'los cuatro grupos, en el orden acordado');
+  ok(Object.isFrozen(GRUPOS_DEL_MENU) && GRUPOS_DEL_MENU.every((g) => Object.isFrozen(g)), 'los grupos no se pueden cambiar desde fuera');
+  for (const e of ['activo', 'activo_no_vigente', 'activo_caducado']) {
+    eq(ids(repartoDelMenu(de(e))), {
+      principal: 'editar', fuera: [],
+      grupos: [['cambiar_nombre_y_fechas', 'duplicar'], ['guardar_version', 'versiones_anteriores'], ['desactivar', 'archivar'], ['eliminar']],
+    }, `${e}: «Editar» principal y fuera; el ⋯ en cuatro grupos, «Eliminar» solo en el último`);
+  }
+  eq(ids(repartoDelMenu(de('desactivado'))), {
+    principal: 'activar', fuera: ['editar'],
+    grupos: [['cambiar_nombre_y_fechas', 'duplicar'], ['guardar_version', 'versiones_anteriores'], ['archivar'], ['eliminar']],
+  }, 'desactivado: «Activar» (reactivar) principal, «Editar» fuera del ⋯, a su lado; nunca dentro');
+  eq(ids(repartoDelMenu(de('archivado'))), {
+    principal: 'recuperar', fuera: [],
+    grupos: [['duplicar'], ['versiones_anteriores'], ['eliminar']],
+  }, 'archivado: «Recuperar» principal; sin grupos vacíos');
+  // Ninguna acción se pierde ni se repite: lo que entra es lo que sale.
+  for (const e of ['activo', 'desactivado', 'archivado']) {
+    const r = repartoDelMenu(de(e));
+    const salen = [r.principal, ...r.fuera, ...r.grupos.flat()].map((a) => a.id).sort();
+    eq(salen, de(e).map((a) => a.id).sort(), `${e}: el reparto no quita ni repite ninguna acción`);
+    ok(r.grupos.at(-1).length === 1 && r.grupos.at(-1)[0].id === 'eliminar' && r.grupos.at(-1)[0].destructiva === true,
+      `${e}: «Eliminar» va solo, en el último grupo, y sigue siendo la destructiva`);
+    ok(!r.grupos.flat().some((a) => a.id === 'editar'), `${e}: «Editar» nunca está dentro del ⋯`);
+  }
+  // Con menos acciones disponibles (las que esta pantalla sabe hacer), los grupos vacíos desaparecen.
+  eq(ids(repartoDelMenu([ACCIONES_MIS_HORARIOS.editar, ACCIONES_MIS_HORARIOS.desactivar, ACCIONES_MIS_HORARIOS.eliminar])),
+    { principal: 'editar', fuera: [], grupos: [['desactivar'], ['eliminar']] }, 'sin algunas acciones, sin grupos vacíos');
+  // Una acción desconocida no se pierde: va en un grupo propio, antes de «Eliminar».
+  const rara = { id: 'otra', label: 'Otra' };
+  eq(ids(repartoDelMenu([ACCIONES_MIS_HORARIOS.editar, rara, ACCIONES_MIS_HORARIOS.eliminar])),
+    { principal: 'editar', fuera: [], grupos: [['otra'], ['eliminar']] }, 'una acción fuera de los grupos no se pierde (antes de Eliminar)');
+  for (const raro of [undefined, null, [], 'x', [null, {}, 3]]) {
+    eq(ids(repartoDelMenu(raro)), { principal: null, fuera: [], grupos: [] }, `entrada rara (${JSON.stringify(raro) ?? 'undefined'}) → nada, sin romper`);
+  }
 }
 
 /* ═════════════════════════════════════════════════════════════════════════ */

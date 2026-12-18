@@ -251,7 +251,9 @@ comprobar('el «Hoy» de arriba no se pinta en Día (ya está en su cabecera, so
 comprobar('al cambiar de día, la transición de contenido de siempre (MS F2)', /<CambioDeContenido clave=\{linea\.fecha\}/.test(trozo) && (VISTA.match(/import \{[^}]*\} from '\.\.\/components\/motion';/g) || []).length === 1);
 comprobar('ni textos de menos de 12 px en la vista Día', !/text-\[(9|10|11)px\]/.test(trozo));
 comprobar('ni colores sueltos', !/#[0-9a-fA-F]{3,8}\b/.test(trozo));
-comprobar('ni controles de lo que no está (añadir desde la agenda, quitar día libre, exportar, próximamente)', !/Añadir solo este día|Quitar el día libre|Exportar|[Pp]róximamente|Fase \d/.test(trozo));
+comprobar('ni controles de lo que no está (añadir desde la agenda, quitar día libre, próximamente)', !/Añadir solo este día|Quitar el día libre|[Pp]róximamente|Fase \d/.test(trozo));
+/* Vuelta (F4-7): «Exportar» ya existe de verdad; solo se pinta si hay a quién llamar y abre la hoja de exportar. */
+comprobar('«Exportar» (F4-7) es real: solo con onExportar, y abre la hoja', /\{onExportar && \(/.test(trozo) && /onClick=\{onExportar\} data-horario-exportar="dia"/.test(trozo) && /onExportar=\{\(\) => setExportando\('dia'\)\}/.test(VISTA) && /<HojaExportarHorario /.test(VISTA));
 comprobar('ni campos nuevos: vista, choques o categorías no aparecen', !/\.vista\b|choques|categoria/.test(LIB));
 
 console.log(`\n${fallos === 0 ? '✓' : '✗'} ${pasa} comprobaciones correctas, ${fallos} fallos`);

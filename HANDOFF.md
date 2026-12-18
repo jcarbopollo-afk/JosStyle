@@ -2,6 +2,94 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-14 — 🧠 Horarios · C-112, comprensión del Asistente por intención, v3.173.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `61a6dd5` (C-105 a C-108 ya subidos), sin
+> integrar ni publicar):** capa determinista `src/lib/asistenteComprension.js` delante del motor de reglas (lemas, marcos,
+> papeles, erratas, horas; «¿Qué le cambio a X?»), contexto a 20 turnos. Causa de las capturas: «que se llame» se leía
+> como renombrar «llame». Batería `test-asistente-comprension` en cuatro series (primera pasada de las no vistas 79 / 83 /
+> 88 %). Todo en `docs/26`; decisiones C-112 en `docs/03`. Pendiente de Josué: autorizar commit y push, Preview, probarlo en
+> el iPhone y con voz. Un entendimiento abierto exigiría IA, es decir, cambiar DA-09 (lo decide él).
+
+> **📅 ACTUALIZACIÓN (2026-12-13 — 🗂 Horarios · C-108, actividades con el mismo nombre, v3.172.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `d2eee5e` con C-105, C-106 y C-107, sin integrar
+> ni publicar):** decisión de Josué. Si hay varias actividades con el mismo nombre y la orden no dice cuál, se pregunta,
+> con una opción por actividad. Está en el plan (`resolverObjetivo`, añadir y unir de `asistentePlan.js`), en la
+> respuesta escrita (`botonDeRespuesta` en `asistenteHorario.js`) y en el borrador (`conActividadElegida` en
+> `importacionHorario.js`, `destinoId` en `renombrarClasesEnBorrador`). Casos L1–L33. `main` sigue en `13b5056`: solo
+> conflictos de texto; el merge de `main` en la rama sigue siendo viable. **Para la Preview, lo autoriza Josué:**
+> 1. commit en la rama;
+> 2. push;
+> 3. (si la quiere al día) merge de `main` en la rama, los 3 conflictos de texto y `verificar.sh`;
+> 4. comprobar la Preview de Vercel de ese commit.
+>
+> Integrar en `main` exige antes el SQL de Horarios en producción. Detalle en `docs/25` §10.
+>
+> **📅 ACTUALIZACIÓN (2026-12-13 — 🔎 Horarios · C-107, auditoría final de C-105/C-106, v3.171.1; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `d2eee5e` con C-105 y C-106, sin integrar ni
+> publicar):** cuatro defectos corregidos con el cambio mínimo: R7 tras unir (`renombresDe`/`juntarRenombres` en
+> `asistenteHorario.js`, `mismasClases` en `asistentePlan.js`), la hora perdida junto a un aula (texto tapado en
+> `entenderOrden`), «la otra» que era la misma, y el aviso con dos actividades del mismo nombre. Casos K1–K15. `main`
+> está en `13b5056` (Exámenes v1, v3.168.0): solo conflictos de texto. **Pendiente de Josué:** si con dos actividades del
+> mismo nombre el Asistente debe preguntar cuál (`docs/25` §9.8); autorizar commit, push y Preview; la integración en
+> `main` exige antes el SQL de Horarios en producción. Detalle en `docs/25` §9.
+>
+> **📅 ACTUALIZACIÓN (2026-12-13 — 🗂 Horarios · C-106, fiabilidad del Asistente, v3.171.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `d2eee5e` y encima de C-105, sin integrar ni publicar):**
+> juntar actividades sin perder datos (`diferenciasAlJuntar`, `modo: 'unir' | 'aparte'` y `juntar_sin_decidir` en
+> `borradorHorario.js`; pregunta con las diferencias en `asistentePlan.js`), nombre pendiente atado a su orden
+> (`sinPendiente`, `esRespuestaSingular` en `asistenteHorario.js`), un papel por trozo (`cantidadesEnTexto`,
+> `datoDeOrden`, duraciones relativas en `asistenteEntender.js`). Pruebas: `scripts/test-asistente-fiabilidad.mjs`
+> (86 + 22 reservados) y la sección «Horarios C-106» del recorrido. **Sin probar:** iPhone, dictado real. **Siguiente,
+> lo decide Josué:** revisar C-105 y C-106; autorizar commit, push y Preview. Detalle en `docs/25` §8.
+>
+> **📅 ACTUALIZACIÓN (2026-12-12 — 🗂 Horarios · C-105, identidad y renombrado del Asistente, v3.170.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `d2eee5e`, sin integrar en `main` ni publicar):**
+> tras el vídeo del iPhone de Josué. Renombrar por papeles (`partesRenombrar` en `asistenteEntender.js`), primero la clase
+> y luego el nombre, confirmación al juntar actividades distintas, memoria de lo dicho a medias (`nombrePendiente`,
+> `foco`, `otras`, `renombres` en `asistenteHorario.js`) e identidad al renombrar (`renombrarClasesEnBorrador` en
+> `borradorHorario.js`). Pruebas: `scripts/test-asistente-identidad.mjs` (78 + 22 reservados) y la sección «Horarios
+> C-105» del recorrido. **Sin probar:** iPhone, dictado real. **Siguiente, lo decide Josué:** revisarlo; autorizar commit,
+> push y Preview. Detalle en `docs/25`.
+>
+> **📅 ACTUALIZACIÓN (2026-12-12 — 🗂 Horarios · el entendimiento del Asistente rediseñado, v3.169.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sobre `a76496e`, sin integrar en `main` ni publicar):**
+> el intérprete pasa a cinco capas por reglas (C-103): `asistenteLenguaje.js` (dictado, números, horas C-104, separar
+> órdenes), `asistenteNombres.js` (nombres con faltas y confianza), `asistenteEntender.js` (orden estructurada con
+> selector), `asistentePlan.js` (selectores y horas contra el borrador, varias órdenes en secuencia) y la fachada de
+> siempre `asistenteHorario.js` (cola de órdenes, memoria por borrador, deshacer escrito, renombrar/profesor/aula/
+> intercambiar). Pruebas: `scripts/test-asistente-entendimiento.mjs` (216, corpus de 605 frases, en `verificar.sh`) y la
+> sección «Horarios E6» del recorrido. **Sin probar:** iPhone, dictado real. **Siguiente, lo decide Josué:** autorizar
+> commit, push y Preview; DEP-36 y DEP-37. Detalle en `docs/24`.
+>
+> **📅 ACTUALIZACIÓN (2026-12-12 — 🗂 Horarios · Fase 6 (Asistente y organización) cerrada en código, v3.168.0; rama
+> `claude/horarios-fase4-constructor`, SIN COMMIT (no autorizado), sin integrar en `main` ni publicar):** sobre C-102
+> (`d317860`, aceptada por Josué en su iPhone). El Asistente por reglas (C-103: sin IA generativa) en el editor del
+> borrador: órdenes, preguntas con botones, propuesta línea a línea con N-1, «Añadir al borrador» en un paso; «Organizar»
+> reparte sesiones en los huecos; «Crear un horario» ofrece Crear a mano, Con el Asistente e Importar. Archivos nuevos:
+> `src/lib/asistenteHorario.js`, `src/lib/organizarHorario.js`, `src/views/AsistenteHorarioView.jsx`,
+> `scripts/test-asistente-horario.mjs`, `docs/23`. **Sin probar:** iPhone, Safari. **Siguiente, lo decide Josué:** autorizar
+> commit, push y Preview para probarlo; luego la Fase 7. Detalle en el CHANGELOG y `docs/23`.
+>
+> **📅 ACTUALIZACIÓN (2026-12-05 — 🗂 Horarios · Fase 5 (Importación) cerrada en código, v3.167.0; rama
+> `claude/horarios-fase4-constructor`, sin integrar en `main` ni publicar):** C-1 (`0a1e854`, v3.166.1) y la Fase 5
+> subidas con autorización de Josué. «Importar un horario»: destino primero (D-I2), foto o PDF leídos en el móvil con
+> `tesseract.js` servido por la app (D-I1), o texto pegado; revisión por grupos con duplicados (D-I4) y coincidencias entre
+> filas sin elegir por él (D-I5); «Añadir N al borrador» en un paso; lo demás en memoria (D-I3); nada se guarda hasta
+> «Revisar y guardar». `verificar.sh` TODO CORRECTO. **Sin probar:** iPhone, Safari, fotos y PDF reales, Supabase real; a
+> qué Supabase apunta la Preview, sin comprobar. **Siguiente:** parar; Josué prueba la Preview en el iPhone sin guardar
+> datos reales. Detalle en el CHANGELOG, `docs/22` (§7 y §8) y `docs/03` C-95.
+>
+> **📅 ACTUALIZACIÓN (2026-12-05 — 🗂 Horarios · Fase 4 (Constructor manual) terminada con limitaciones documentadas,
+> v3.166.0; rama `claude/horarios-fase4-constructor`, sin integrar en `main` ni publicar):** el editor del borrador (en
+> memoria, decisión A), la hoja de actividad con «Vincular con…», arrastrar y cambiar la duración, duplicar, copiar y vaciar
+> días, franjas, deshacer y rehacer, «Revisar y guardar» con N-1 y versión `confirmacion`, «Crear a mano» con plantillas y
+> «Copiar uno de mis horarios», y exportar día o semana en PNG o PDF. Subida bloque a bloque con autorización de Josué
+> (`ba0ccf2` … `f1c6f83` y el cierre); `verificar.sh` TODO CORRECTO. **Limitaciones:** lo del modelo v2 espera a la entrega
+> B; dos cuestiones de diseño de F4-6 abiertas (`docs/21` §6); R-1 a R-3 sin corregir. **Sin probar:** iPhone, Safari,
+> Supabase real, PostgREST. **Siguiente, lo decide Josué:** revisar en el iPhone; las dos cuestiones de F4-6; la
+> instalación en producción y la integración en `main`; o la Fase 5. Detalle en el CHANGELOG, `docs/21` (informe final,
+> §10) y `docs/03` C-93 · cierre.
+>
 > **📅 ACTUALIZACIÓN (2026-12-04 — 🗂 Horarios · Fase 3 terminada con limitaciones documentadas, v3.165.0; rama
 > `claude/horarios-fase3-compacto`, sin integrar en `main` ni publicar):** la Fase 3 (Mis horarios, la agenda conjunta, la
 > gestión de cada horario y sus versiones) está hecha en código, auditada (**conclusión B**) y subida (`26dfd1e`, con la

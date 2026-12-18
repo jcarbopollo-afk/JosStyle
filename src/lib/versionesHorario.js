@@ -45,7 +45,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 /* ── 1 · EL CONTENIDO DE UNA VERSIÓN ─────────────────────────────────────── */
 
 /** Lo que es de un horario dentro de `horarioTop`: el horario, sus bloques, sus excepciones y las actividades que usan. */
-function partesDelHorario(estado, horarioId) {
+export function partesDelHorario(estado, horarioId) {
   const horario = lista(estado.horarios).find((h) => esObjeto(h) && h.id === horarioId) || null;
   const bloques = lista(estado.bloques).filter((b) => esObjeto(b) && b.horarioId === horarioId);
   const idsBloques = new Set(bloques.map((b) => b.id).filter(Boolean));

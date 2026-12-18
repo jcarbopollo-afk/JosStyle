@@ -5,7 +5,7 @@
 > `node --import ./scripts/resolver-vite.mjs scripts/generar-motion-map.mjs`. No lo edites a mano: edita
 > el mapa y vuelve a generarlo. `scripts/test-motion-f0.mjs` lo compara y se pone rojo si no coincide.
 
-**86 elementos**: ✅ Existe 83 · ⚠️ Inconsistente 2 · ⬜ Sin movimiento 1 · 🚨 Fuera de control 0.
+**87 elementos**: ✅ Existe 84 · ⚠️ Inconsistente 2 · ⬜ Sin movimiento 1 · 🚨 Fuera de control 0.
 
 ## Resumen
 
@@ -84,6 +84,7 @@
 | El interruptor (la pista), suelto o dentro de una fila | R | 1 · Micro | 220 ms | ✅ Existe | F3 |
 | Deslizadores (`input type=range`) | S | 0 · Estático | — | ✅ Existe | F5 |
 | Deslizar para cambiar de ejercicio | T | 2 · Suave | 220 ms | ✅ Existe | F5 |
+| Arrastrar una actividad del borrador o cambiar su duración | T | 2 · Suave | 0 ms | ✅ Existe | F5 |
 | El ejercicio siguiente entra desde la derecha | T | 1 · Micro | 220 ms | ✅ Existe | F5 |
 | El ejercicio anterior entra desde la izquierda | T | 1 · Micro | 220 ms | ✅ Existe | F5 |
 | El divisor del comparador de fotos | T | 1 · Micro | — | ✅ Existe | F8 |
@@ -2359,6 +2360,36 @@
 | Móvil | Igual |
 | Escritorio | Igual |
 | Movimiento reducido | El dedo la sigue moviendo (es manipular, no animar); al soltar, vuelve o cambia en su sitio, sin muelle. |
+
+#### Arrastrar una actividad del borrador o cambiar su duración
+
+`arrastrar_actividad_borrador` · ✅ Existe · lo trata la **F5**
+
+| Campo | Valor |
+|---|---|
+| Ubicación | src/views/BorradorHorarioView.jsx · src/components/gestosMotion.jsx (useArrastrarEnVertical) · src/lib/borradorHorario.js (horasTrasArrastre) |
+| Componente | useArrastrarEnVertical |
+| Clase CSS | — |
+| @keyframes | — |
+| En ANIMACIONES_HC | — |
+| Función | Mover una actividad del editor del borrador de Horarios a otra hora, o alargarla o acortarla por su borde de abajo (`docs/20` §11.2, Horarios F4-5). |
+| Estado inicial | En su sitio, con su hora |
+| Estado final | En su hora nueva (ajustada de 5 en 5 minutos), como un paso del borrador que se puede deshacer |
+| Entrada | — |
+| Salida | — |
+| Interacción | Arrastrar el asa ⋮⋮ (mover) o el borde de abajo (duración): la tarjeta sigue al dedo en vertical y su hora se reescribe mientras tanto; al soltar, `horasTrasArrastre` decide la hora |
+| Transición | transform directo mientras se arrastra (es el dedo); al soltar no hay muelle: la actividad aparece en su sitio nuevo |
+| Duración | 0 ms |
+| Curva | --ease-premium |
+| Spring | responsive |
+| Retraso | — |
+| Escalonado | — |
+| Intensidad | 2 · Suave |
+| Prioridad | media |
+| Relación | Las asas son su propia zona de gesto (`touch-action: none`) y no llevan nombre ni foco: la hoja de la actividad tiene las horas y los días, que hacen lo mismo con botones (EH F50/F61). Un dedo (`punteroQueCuenta`) y los estados de `siguienteEstadoGesto` en `data-arrastre`. |
+| Móvil | Con el dedo, desde las asas |
+| Escritorio | Con el ratón, desde las asas |
+| Movimiento reducido | El dedo la sigue moviendo (es manipular, no animar); al soltar, en su sitio, sin muelle. |
 
 #### El ejercicio siguiente entra desde la derecha
 

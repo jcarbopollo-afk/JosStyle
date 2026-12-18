@@ -147,7 +147,8 @@ ok(gestoAbandonado(g, { timeStamp: 1000 + GESTO_ABANDONADO_MS + 1 }), `uno que l
 ok(!gestoAbandonado(g, { timeStamp: 999999 }, true), '🚨 …salvo que su puntero siga capturado: un dedo QUIETO tampoco manda muestras, y un segundo dedo no se lo quita');
 ok(gestoAbandonado(null, { timeStamp: 5 }), 'sin gesto, no hay nada que proteger');
 ok(!gestoAbandonado({ muestras: [] }, { timeStamp: 5000 }) && !gestoAbandonado(g, {}), 'sin una hora que comparar, no se da por perdido');
-ok((GESTOS_LIMPIO.match(/gestoAbandonado\(gesto\.current, ev, capturando\(gesto\.current\)\)/g) || []).length === 2, 'el asa y el deslizar entre ejercicios no empiezan un segundo gesto encima del primero');
+ok((GESTOS_LIMPIO.match(/gestoAbandonado\(gesto\.current, ev, capturando\(gesto\.current\)\)/g) || []).length === 3, 'el asa, el deslizar entre ejercicios y el arrastre del borrador de Horarios (F4-5) no empiezan un segundo gesto encima del primero');
+ok((GESTOS_LIMPIO.match(/const onPointerDown = |const empezar = \(ev\)/g) || []).length === 3, '…y no hay un cuarto gesto que se salte esa guarda: cada `pointerdown` de este archivo la lleva');
 ok((GESTOS_LIMPIO.match(/punteroQueCuenta\(g, ev\)/g) || []).length >= 4, '…y solo el dedo del gesto lo mueve y lo suelta (asa y deslizar)');
 ok(/hasPointerCapture\(g\.id\)/.test(GESTOS_LIMPIO) && /captor/.test(GESTOS_LIMPIO), 'el dedo sigue apoyado mientras el elemento tenga su puntero capturado (`hasPointerCapture`)');
 ok(/if \(!g \|\| !caja \|\| \(ev && !punteroQueCuenta\(g, ev\)\)\) return;\s*gesto\.current = null;/.test(GESTOS_LIMPIO), '🐛 el `pointerup` de otro dedo ya no borra el gesto ANTES de mirar de quién es');

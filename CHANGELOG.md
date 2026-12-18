@@ -1,5 +1,303 @@
 # CHANGELOG.md
 
+## 2026-12-14 — 🧠 Horarios · el Asistente entiende la intención, no frases concretas (C-112, v3.173.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: revisión profunda del entendimiento del Asistente. Detalle en `docs/26`; decisiones C-112 en
+> `docs/03`. Local y determinista (DA-09: sin IA, sin red, sin claves). **Sin commit ni push (no autorizados). Sin probar
+> en el iPhone ni con voz.**
+
+### 🐞 Causa de las capturas
+- «… que se llame entrene» se leía como **renombrar** una actividad llamada «llame»: la intención salía de la primera
+  expresión regular que casaba con la frase entera. «a las 17 horas» tampoco se leía bien.
+
+### ✅ Qué cambia
+- Capa nueva `src/lib/asistenteComprension.js` delante del motor: verbos por lema (con pronombres pegados y erratas),
+  agrupados por lo que significan (quitar, crear, mover, cambiar, nombrar, alargar…); papeles de la frase (actividad,
+  nombre nuevo, días, horas, duración, profesor, aula, «todos los días»); decisión con el horario; y una orden que el
+  motor de siempre ejecuta, con su identidad, Deshacer y nombres repetidos intactos.
+- Las dos frases de las capturas crean «Entrene» los siete días a las 17:00 (hora y media / una hora).
+- Entiende, entre otras: «me sobra música», «ya no voy a música», «deshazte de música», «la da Pedro», «Pedro es el
+  nuevo profe de Física», «cárgate…», «historia el viernes a las 5 mejor» (mover), «física a las 12 en vez de a las
+  10», «música ahora es coro», «Música → Coro», «borra la que sigue al recreo», «la clase del final del martes»,
+  «…, bueno, mejor el martes», «añde/elimna/mueev».
+- «Cambia historia» sin decir qué pregunta **«¿Qué le cambio a Historia?»** con botones (hora o día, duración, nombre,
+  profesor, aula, quitarla).
+- 🚨 «Quita la que tengo después del recreo» proponía quitar **el Recreo**; ahora quita la clase siguiente.
+- Contexto: «esa» se recuerda 20 turnos (antes 8) aunque entre medias haya consultas; tras cambiar el profesor o el aula,
+  «y ponle el aula…» va a esa actividad.
+
+### 🧪 Pruebas
+- `test-asistente-comprension` (nuevo): 20 intenciones en cuatro series. Motor anterior: 53 % / 37 % / 45 % / 39 %.
+  Primera pasada de las series no vistas: reservadas **79 %**, ciegas **83 %**, ciegas 2 **88 %**. Final: 100 % en las
+  cuatro (ya vistas). En `verificar.sh`: el desarrollo para la verificación; las otras tres se informan.
+- Entendimiento, identidad (con reservados 101/101), fiabilidad (con reservados) y horario, en verde.
+- Recorrido de Chromium: paso «C-112» con las dos frases de las capturas.
+
+## 2026-12-13 — 🗂 Horarios · actividades con el mismo nombre: se pregunta cuál (C-108, v3.172.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Decisión de Josué tras la auditoría C-107. Detalle en `docs/25` §10; decisión C-108 en `docs/03`. Por reglas (sin IA
+> ni red). **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué cambia
+- Con dos o más actividades del mismo nombre, si la orden no dice cuál, el Asistente pregunta: «Hay 2 actividades
+  «Física». ¿Cuál?», con una opción por actividad («Física — lunes, 08:00 y 1 más», «Física — martes, 10:00»). Vale para
+  cambiar el profesor o el aula, quitar, añadir («¿Con cuál va la clase nueva?») y unir («¿A cuál la uno?», con «Que
+  siga aparte»).
+- Se puede contestar tocando o escribiendo («la del martes», «la de Luis», «la primera»). Si la respuesta no dice cuál,
+  vuelve a preguntar. Cancelar no cambia nada; Deshacer devuelve el borrador exacto.
+- Si la orden ya dice cuál (día, hora, profesor, aula) o solo hay una, no pregunta. «Todas», dicho, son todas.
+- Sustituye el aviso de C-107 («la clase nueva va con la primera»).
+
+### 🧪 Pruebas
+- `test-asistente-fiabilidad`: 123 → **156** (L1–L33; K15 dada la vuelta). Identidad 101/101, entendimiento 216/216,
+  horario 169/169.
+- Mutaciones de C-108: **11/11** (más una equivalente). C-107 6/6 (la del aviso ya no aplica). C-106 26/26.
+- Recorrido de Chromium: paso «C-108» en la sección de C-106 (87 comprobaciones en la sección).
+
+## 2026-12-13 — 🔎 Horarios · auditoría final de C-105/C-106 (C-107, v3.171.1; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: auditar C-105 y C-106 antes de decidir una Preview para probar el Asistente en el iPhone. Sin
+> rediseño. Detalle en `docs/25` §9; decisión C-107 en `docs/03`. **Sin commit ni push (no autorizados).**
+
+### 🐞 Defectos encontrados y corregidos
+- **D1 · El nombre de antes tras unir:** después de unir Matemáticas a Física, «Quita Matemáticas» proponía quitar también
+  la Física de Luis, y «Cambia el profesor de Matemáticas» se lo cambiaba a Luis. Ahora el nombre de antes solo vale si
+  designa exactamente las clases renombradas.
+- **D2 · Una hora perdida junto a un aula:** «Cambia el aula de la del lunes de las 12 a la 1.4» perdía «las 12» y
+  preguntaba de más.
+- **D3 · «La otra» era la misma:** tras renombrar o deshacer, «Quita la otra» proponía la clase de la que se acababa de
+  hablar. Ahora pregunta, u ofrece las que no se tocaron.
+- **D4 · Dos actividades con el mismo nombre:** «Pon Física…» iba a la primera en silencio; ahora lo dice. Si debe
+  preguntar cuál, lo decide Josué.
+
+### ✅ Comprobado sin defectos
+- Las actividades que quedan vacías al unir no aparecen en la cuadrícula, la agenda, Hoy, el calendario ni la
+  exportación. Salen en la lista de actividades con 0 usos, como cualquier actividad sin clases. Se conservan a
+  propósito: el borrador nunca quita actividades y Deshacer las necesita.
+- La cadena renombrar / deshacer / profesor / unir / aula / deshacer conserva ids, datos y lo que se guardaría.
+- Divergencia con `main` (`13b5056`): solo conflictos de texto (CHANGELOG, HANDOFF, package.json). Recomendación en
+  `docs/25` §9.7.
+
+### 🧪 Pruebas
+- `test-asistente-fiabilidad` 108 → **123** (K1–K15), identidad 101/101, entendimiento 216/216, horario 169/169.
+  Mutaciones de C-107 **7/7**, C-106 26/26.
+
+## 2026-12-13 — 🗂 Horarios · fiabilidad del Asistente (C-106, v3.171.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: «cierre de fiabilidad del Asistente: identidad, renombrados, contexto y resolución de referencias».
+> Auditoría, reglas, resultados y límites en `docs/25` §8; decisión C-106 en `docs/03`. Por reglas (C-103, DA-09).
+> **Sin commit ni push (no autorizados). Sin probar en el iPhone.** C-105 sigue en el mismo árbol, también sin commit.
+
+### ✅ Qué trae
+- **Juntar sin perder datos:** cambiar el nombre a uno que ya tiene otra actividad enseña lo que dejaría de verse
+  (profesor, color, material…) y pregunta «Unirla a X» o «Que siga aparte, con lo suyo»; Cancelar no cambia nada y
+  Deshacer devuelve exacto. Sin diferencias, no pregunta de más. El borrador se niega a juntar con pérdidas sin decidir.
+  La clase conserva su aula y la actividad de origen no se borra.
+- **Nombre pendiente fiable:** «Cámbiale el nombre a Entrenamiento» → «A la del martes» pregunta entre las del martes;
+  «Cancelar» escrito cancela; otra orden con pregunta lo olvida; «a la de Química» (que no existe) o «la que sea» no
+  eligen nada.
+- **Cantidades, aulas y duraciones:** «las tres de Matemáticas» es una cantidad (no las 15:00); «Cambia el aula de Física
+  a la 2.3» pone el aula 2.3; «Ponle media hora más a Inglés» alarga y «Quítale media hora a Inglés» acorta (antes
+  proponía **quitar** las clases).
+
+### 🧪 Pruebas
+- `test-asistente-fiabilidad` (nueva, en `verificar.sh`), escrita antes del motor: línea base 30/72 → **86/86**;
+  reservados 21/22 → **22/22**. Mutaciones **26/26** (23/26 al principio). `test-asistente-identidad` 101/101 con
+  reservados (4 expectativas 🔄 por la nueva decisión). Sección «Horarios C-106» del recorrido de Chromium (32, a 390 y
+  320 px).
+
+## 2026-12-12 — 🗂 Horarios · identidad y renombrado del Asistente (C-105, v3.170.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué tras probar v3.169.0 en el iPhone (con un vídeo): «auditoría y rediseño profundo de la identidad de
+> actividades, resolución de nombres y renombrado». Diagnóstico, diseño, resultados y límites en
+> `docs/25_HORARIOS_ASISTENTE_IDENTIDAD.md`; decisión C-105 en `docs/03`. Sigue siendo por reglas (C-103, DA-09). **Sin
+> commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### 🎥 Lo que pasaba en el vídeo
+- «Cambia el nombre a entrene» tomaba «entrene» como la clase, preguntaba el nombre **antes** de comprobarla y luego decía
+  que no había ninguna «entrene».
+- «Cambia el nombre de a las 6:00 de la tarde» partía en «a» y tomaba la hora como nombre nuevo; con «Todas (7)» proponía
+  llamar «Las 6:00 de la Tarde» a siete clases de cuatro actividades distintas.
+
+### ✅ Qué trae
+- **Papeles:** el nombre nuevo y la clase se separan por su papel en la frase (`partesRenombrar`). Una hora, un día, una
+  cantidad o «la de las diez» nunca son un nombre. Valen «ponle X a Y», «renombra Y como X», «Y ahora se llama X», «quiero
+  que Y se llame X», «cambia Y por X», «cambia todas las de Y a X» (eso ya no es moverla), «no se llama Y, se llama X».
+- **Primero la clase, luego el nombre**, y lo dicho a medias se recuerda: «Cambia el nombre a Entrene» → «¿A cuál le pongo
+  «Entrene»?» con las clases; «Cambia Matemáticas del lunes» → «¿Qué le cambio?» → «Ponle Física» cambia esa.
+- **Nada en masa sin decirlo:** un nombre con varias clases pregunta (con «Todas»); ponerle el mismo nombre a actividades
+  distintas pide confirmación aparte; «Cambia solamente la del viernes», «una, no todas», «No, me refería a la otra» y
+  «No, Historia no, Música» corrigen sin empezar de nuevo.
+- **Identidad:** la clase conserva siempre su bloque; si se renombran todas las clases de una actividad, es la misma
+  actividad (mismo profesor y color); si solo algunas, la nueva hereda profesor, color y material. Un nombre cambiado en
+  la conversación se sigue reconociendo («Física ahora se llama Química»).
+- **Opciones que se distinguen:** si dos botones se leerían igual, llevan el profesor o el aula; «la de Luis» contesta.
+
+### 🧪 Pruebas
+- `test-asistente-identidad` (nueva, en `verificar.sh`), escrita **antes** del motor: línea base 30/69 en v3.169.0
+  (0/9 en «evita renombrados masivos») → 78/78. Reservados (ejecutados solo al final): 17/22 en la primera pasada, 21/22
+  tras corregir los defectos generales (queda «las tres de Matemáticas», leído como hora). 14 mutaciones detectadas.
+- Sección «Horarios C-105» del recorrido de Chromium (27, a 390 y 320 px). `test-asistente-entendimiento` 216/216 y
+  `test-asistente-horario` 169/169 sin tocar expectativas.
+
+## 2026-12-12 — 🗂 Horarios · el entendimiento del Asistente, rediseñado (v3.169.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Encargo de Josué: «rediseño profundo del entendimiento del Asistente de Horarios». Especificación, diseño, resultados y
+> límites en `docs/24_HORARIOS_ASISTENTE_ENTENDIMIENTO.md`. **Sigue siendo por reglas** (C-103, DA-09: ni IA generativa, ni
+> claves, ni red). **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué trae
+- **Varias órdenes en un mensaje** («Quita Matemáticas y pon Física el lunes a las 8»): cada una ve lo que cambian las
+  anteriores; una propuesta y **un** paso del borrador (un Deshacer lo quita todo).
+- **Qué clases** se tocan, no solo por nombre: por día, hora, intervalo («entre las cinco y las siete»), parte del día,
+  posición («la última del lunes»), relación («la que va después de Biología»), cuántas («todas», «la») y **excepto**.
+  «Todas las actividades» nunca es un nombre.
+- **Horas con contexto (C-104):** «a las seis» es la hora en la que hay clases (para quitar o cambiar) o la que cae dentro
+  del horario (para poner o mover); si valen las dos, pregunta con dos botones.
+- **Nombres con faltas, tildes, abreviaturas, siglas y errores de dictado** («imformatica», «mates», «EF»), con
+  confianza: si es claro, lo usa y lo dice («Entiendo «imgles» como Inglés»); si no, «¿Te refieres a…?». Nunca mezcla
+  dos asignaturas («Matemáticas 1» ≠ «Matemáticas 2»). Lo confirmado se recuerda en la conversación.
+- **Más órdenes:** renombrar o corregir el nombre, profesor, aula, intercambiar, cambiar inicio/fin/duración, alargar,
+  adelantar o retrasar, sustituir, duplicar, repetir, «si no cabe, el martes», consultas con hora.
+- **Conversación:** «esa», «no, el jueves», «también el viernes», respuestas escritas a las preguntas, y «deshaz» escrito
+  (usa el Deshacer del borrador). La memoria es del borrador que se edita y caduca a los 8 turnos.
+- **Seguridad:** lo dudoso pregunta antes de proponer; una excepción que no se reconoce **para la orden entera**; nada se
+  escribe hasta añadir al borrador y guardar; N-1 en cada línea.
+
+### 🧪 Pruebas
+- `test-asistente-entendimiento` (nueva, en `verificar.sh`): 216/216. Corpus de 605 frases (113 base + 492 variantes):
+  intención, entidades y operación al 100 %, 0 preguntas innecesarias, **0 ejecuciones incorrectas, 0 falsos positivos
+  destructivos**. 8 mutaciones del código, todas detectadas.
+- `test-asistente-horario` (F6): 169/169, con dos comprobaciones dadas la vuelta (🔄 la memoria se conserva tras añadir).
+- Recorrido en Chromium, sección «Horarios E6» (390 y 320 px).
+
+### ⚠️ Limitaciones (`docs/24` §8)
+- Sin probar en el iPhone ni con el dictado real. La app no tiene voz propia (DEP-36); los alias no se guardan entre
+  sesiones (DEP-37). Dos faltas en un nombre siempre preguntan. Corregir algo ya añadido pasa por «deshaz».
+
+## 2026-12-12 — 🗂 Horarios · Fase 6 (Asistente y organización) cerrada en código (v3.168.0; rama `claude/horarios-fase4-constructor`, sin commit, sin integrar ni publicar)
+
+> Fase 6 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/23_HORARIOS_ASISTENTE.md`), sobre C-102 (`d317860`,
+> aceptada por Josué en su iPhone). **Por reglas**: el Anexo §1 de `docs/17` y DA-09 prevalecen sobre «mediante IA» (C-103).
+> **Sin commit ni push (no autorizados). Sin probar en el iPhone.**
+
+### ✅ Qué trae
+- **Asistente** en el editor del borrador: órdenes cortas («Pon Inglés los lunes de 17 a 18», «Quita Música del viernes»,
+  «Mueve Inglés del martes al jueves», «Deja el viernes libre», «Copia el lunes al martes», «¿Qué tengo el miércoles?»).
+  Lo que falta lo **pregunta** (días con botones, la hora, hasta cuándo); nunca lo rellena.
+- **Propuesta** arriba y plegable, **línea a línea**, cada una con «Quitar» / «Volver a poner». Una línea que coincidiría
+  con otra actividad (de este u otro horario activo, N-1) **se enseña y no se puede añadir**. «Añadir al borrador» mete las
+  que valen en **un** paso (un Deshacer lo quita todo). Nada llega a la agenda hasta «Revisar y guardar».
+- **Organizar**: qué, cuánto a la semana (horas o veces), cuánto dura cada vez, qué días y entre qué horas (con botones de
+  mañana, mediodía, tarde y noche que escriben sus horas a la vista); reparte en los huecos libres, días separados.
+- **«Crear un horario»** pregunta «¿Cómo quieres crearlo?»: Crear a mano (primero), Con el Asistente, Importar (`docs/20`
+  §8.1); las tres crean el horario desactivado y abren su borrador de esa forma.
+- Fechas concretas («mañana», «el día 14») no tocan la semana tipo: se explica y se remite a la agenda.
+
+### 🧪 Pruebas
+- `test-asistente-horario`: 168/168 (intérprete, preguntas, propuesta, N-1 con otro horario, un paso, consultas,
+  organización, conversación, confirmar por el camino de siempre, ni IA ni red ni guardado). 16 mutaciones, todas detectadas.
+- Recorrido en Chromium, sección «Horarios F6» (58 comprobaciones a 390 y 320 px): nada se escribe hasta guardar; MH5 y
+  MH13 se dan la vuelta para pasar por «Crear a mano». `test-motion-f20` sigue SEALED (se usa `ChevronDespliegue`).
+
+### ⚠️ Limitaciones (`docs/23` §8)
+- Sin probar en el iPhone. Una orden por frase. «A las 3» es las 03:00. Sin fechas concretas ni vigencias. Organizar con
+  una regla simple. Consultas solo del horario que se edita. Trabaja con las horas principales (no las de otra temporada).
+
+## 2026-12-05 — 🗂 Horarios · Fase 5 (Importación) cerrada en código (v3.167.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Cierre técnico de la Fase 5 del rediseño de Horarios (`docs/17` §13; seguimiento en `docs/22_HORARIOS_IMPORTACION.md`),
+> con las decisiones D-I1 a D-I5 de Josué (`docs/03` C-95). Commit y push autorizados por Josué solo a esta rama, sobre C-1
+> (`0a1e854`). **Sin probar en el iPhone. Sin integrar en `main` ni publicar.**
+
+### ✅ Qué trae
+- **«Importar un horario»** en Mis horarios: primero se elige **en qué horario** (D-I2) y se abre su borrador en la
+  importación; también desde el editor del borrador.
+- **De dónde:** una foto o un PDF (`SelectorDeArchivos`), o pegar una tabla o un texto. La foto se lee **en el móvil** con
+  `tesseract.js` 7.0.0 y el español, servidos por la propia app en `/ocr/` (D-I1): ni la imagen ni ninguna petición salen
+  fuera. Un PDF con texto se lee con pdf.js sin cargar el OCR; uno escaneado, con el OCR.
+- **Revisión por grupos**, cada fila con su motivo: «Coinciden entre sí» (D-I5: ninguna entra hasta decidir), «Por
+  revisar», «No se pueden añadir» (N-1, C-94), «Repetidas» (D-I4), «Listas para añadir» y «No se importan». «Corregir»,
+  «Está bien», «No importar» y «Volver a incluir».
+- **«Añadir N al borrador»**: solo las listas, en **un** paso («Deshacer» lo quita entero); lo demás se conserva en memoria
+  (D-I3, «Importar (N sin añadir)»). **Nada se guarda** hasta «Revisar y guardar», por el escritor protegido.
+- El motor de conflictos (`comprobarCambio`) no se toca; `aplicarImportacion` sigue sin usarse en ninguna pantalla.
+
+### 🧪 Pruebas
+- `test-importacion-horario`: 180/180, con PDF de verdad leídos con pdf.js (válidos, de dos páginas, sin días, en blanco,
+  malformados, vacíos y cortados). Mutaciones detectadas.
+- Recorrido en Chromium (MH15): texto pegado con todos los casos, resolver, añadir, Deshacer/Rehacer, guardar por el
+  escritor protegido, dos fotos leídas con el OCR real, un PDF con texto, uno escaneado, uno malformado y uno en blanco;
+  ninguna petición fuera de la app; nada escrito al leer o revisar. `verificar.sh` en verde.
+
+### ⚠️ Limitaciones (`docs/22` §8)
+- **Nada probado en un iPhone**: tiempo, memoria de Safari, núcleo SIMD, HEIC, cámara. Fotos y PDF de prueba generados,
+  no reales. ≈ 10 MB más en el despliegue; cada aparato baja ≈ 6 MB solo al importar.
+- A qué Supabase apunta la Preview sigue sin comprobar (`docs/21` §11.6).
+
+## 2026-12-05 — 🛡 Horarios · C-1: el protocolo protegido se comprueba al cargar (v3.166.1; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Corrección autorizada por Josué tras la auditoría de la Preview (`docs/21` §11 y §12). Commit y push autorizados solo a
+> esta rama. **Sin integrar en `main` ni publicar**.
+
+### ✅ Qué cambia
+- Al cargar, Horarios **comprueba sin escribir nada** si el Supabase tiene el protocolo protegido (`comprobarProtocolo`
+  en `src/lib/escritorOperaciones.js`, llamada desde `App.jsx`). Si no lo tiene, o la comprobación falla (sin funciones,
+  error de red, respuesta inesperada), Horarios queda **en solo lectura desde el principio**: el aviso sale de entrada y
+  **«Editar horarios» no se ofrece**, en vez de descubrirlo al fallar un guardado.
+- La comprobación es **una sola consulta compartida** aunque se pida dos veces, y no se repite si ya está bloqueado.
+- Si se estaba editando un borrador cuando Horarios pasa a solo lectura, **el editor sigue abierto y el borrador no se
+  pierde** (`MisHorariosView.jsx`); guardar sigue bloqueado.
+- La protección no se toca: `horarioTop` solo lo escribe su escritor protegido (DEP-35).
+
+### 🧪 Pruebas
+- `test-escritor-operaciones` (sección C-1) y la sección «Horarios C-1» del recorrido en Chromium: instalado, sin
+  funciones, error de red, respuesta inesperada, carga y recarga, transiciones, visibilidad de «Editar horarios», intentos
+  de guardado, borradores conservados y ninguna escritura sin proteger. `verificar.sh` en verde.
+
+### ⚠️ Lo que no arregla
+- La causa del bloqueo en la Preview es de infraestructura (a qué Supabase apunta: `docs/21` §11.6), sin comprobar ni
+  cambiar. Sin probar en el iPhone ni contra un Supabase real (R1).
+
+## 2026-12-05 — 🗂 Horarios · Fase 4 (Constructor manual) terminada con limitaciones documentadas (v3.166.0; rama `claude/horarios-fase4-constructor`, sin integrar ni publicar)
+
+> Cierre de la Fase 4 del rediseño de Horarios (`docs/17` §13; seguimiento completo en
+> `docs/21_HORARIOS_CONSTRUCTOR_MANUAL.md`). Trabajada con el sistema de trabajo autónomo (C-91, C-93) y subida bloque a
+> bloque con la autorización expresa de Josué: `ba0ccf2` (F4-0 a F4-4), `a4577dc` (F4-5), `1ab6175` y `89fe878` (F4-6),
+> `f1c6f83` (F4-7) y este cierre (F4-8). **Sin integrar en `main` ni publicar**: `main` sigue en v3.162.0.
+
+### ✅ Qué trae la Fase 4
+- **El editor del borrador** (`src/views/BorradorHorarioView.jsx` sobre el motor puro `src/lib/borradorHorario.js`): la
+  agenda de ese horario con cada actividad tocable, la franja «Borrador · …», y **nada cambia hasta «Revisar y guardar»**.
+  El borrador **vive en memoria** (decisión A de Josué, C-93): al salir con cambios se avisa antes.
+- **La hoja de actividad**: nombre con sugerencias, días, horas, «Solo este día» o «Todos los días», `▸ Más opciones`
+  (color, aula, profesor, material, notas, «Cada dos semanas») y **«Vincular con…»** una asignatura de Estudios.
+- **Arrastrar** una actividad por su asa y **cambiar su duración** por el borde, con la hora en directo y botones
+  equivalentes en la hoja; **duplicar** actividades; **copiar y vaciar días**; **franjas horarias** (lista, editar, quitar,
+  añadir, «Generar franjas» con aviso de huérfanas, crear tocando una libre); **deshacer y rehacer** dentro del borrador.
+- **Revisar y guardar**: lo que cambia en palabras, validación (horas imposibles, «cambió mientras»), 🛡 **N-1** sobre la
+  agenda entera y una **versión automática `confirmacion`** antes de escribir por el escritor protegido (DEP-35).
+- **Crear a mano** abre el editor: el formulario de siempre con las **plantillas como botones** y **«Copiar uno de mis
+  horarios»** (la copia nace desactivada, con ids nuevos y sin excepciones).
+- **Exportar** este día o esta semana, en **imagen (PNG) o PDF (A4)**, de todos los activos o de uno, con vista previa y
+  «Compartir o guardar» (`navigator.share` con archivos, o descarga). Sin dependencias nuevas; no escribe nada.
+
+### ⚠️ Limitaciones documentadas (no se dan por buenas)
+- **Esperan a la entrega B** (modelo v2, que C-92 deja sin poder empezar): el borrador persistente con autoguardado,
+  «este día y los siguientes», la vigencia por actividad, las categorías y `diasOcultos`. No se ofrecen en pantalla.
+- **Dos cuestiones de diseño abiertas de F4-6** (`docs/21` §6), sin resolver: cuándo se pregunta el tipo al crear desde
+  una plantilla, y cómo se guarda y dónde aparece «Una plantilla tuya».
+- **R-1 a R-3** (fechas) siguen sin corregir, como en la Fase 3.
+- **Sin probar:** el iPhone (el gesto con el dedo, la hoja de compartir real, el PDF en Archivos/Fotos), Safari, Supabase
+  real con esta rama y las pruebas contra PostgREST local (omitidas sin `HV_PGRST_URL`).
+- **Para publicar:** la instalación en producción (`supabase/horarios-instalacion.sql`, la ejecuta Josué) y la autorización
+  de integrar en `main`, como en la Fase 3.
+
+**Verificación:** `bash scripts/verificar.sh` — TODO CORRECTO (2026-12-05, sobre `f1c6f83`): Chromium 5127 (con las
+secciones MH13 del editor y MH14 de exportar), borrador 224, exportación 70, gestión 235, Motion F20 SEALED 100/100,
+PostgREST omitido. Tras este cierre (solo documentación y la versión), vuelto a pasar el 2026-12-05: TODO CORRECTO
+(Chromium 5127, Motion SEALED, PostgREST omitido).
+
 ## 2026-12-04 — 🗂 Horarios · Fase 3 terminada con limitaciones documentadas (v3.165.0; rama `claude/horarios-fase3-compacto`, sin integrar ni publicar)
 
 > Cierre documental de la Fase 3 del rediseño de Horarios (`docs/17` §13: «Horario · Mis horarios · vista semanal ·

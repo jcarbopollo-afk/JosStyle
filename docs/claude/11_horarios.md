@@ -140,6 +140,11 @@ Y en «Seis cosas» (Horario Top), en lugar de «…no va a Supabase (HT F2, apa
   - **Lo siguiente lo decide Josué**: la revisión en el iPhone, R-1 a R-3, la instalación en producción y la integración en
     `main`, o entrar en la Fase 4, que exige antes el sistema de trabajo autónomo (C-91). Hasta entonces se sigue en manual.
   - Detalle: `docs/03` C-92 · cierre de la Fase 3.
+- 🗂 **Fase 4 (Constructor manual) TERMINADA CON LIMITACIONES DOCUMENTADAS (2026-12-05, v3.166.0).** Hecha con el sistema
+  de trabajo autónomo (C-91, C-93) en `claude/horarios-fase4-constructor`, subida bloque a bloque con autorización de Josué.
+  Seguimiento, decisiones (DC-1 a DC-27), registro de pruebas e informe final: `docs/21`. Borrador en memoria (C-93 A); lo
+  del modelo v2 espera a la entrega B; dos cuestiones de diseño de F4-6 abiertas (`docs/21` §6). **Sin integrar en `main`
+  ni publicar; sin probar en el iPhone.** Detalle: `docs/03` C-93 · cierre de la Fase 4.
 
 ## 4. Reglas de código que no se rompen
 
@@ -166,6 +171,7 @@ Y en «Seis cosas» (Horario Top), en lugar de «…no va a Supabase (HT F2, apa
 | `main` (`dcb649e`) | v3.162.0 | Entregas A y A-bis (PR #6). Es lo publicado |
 | `claude/horarios-rediseno` (`f5f8dfe`) | v3.164.3 | 12 commits más: E1, E1-R R1–R5, F-1…F-3, C-89, bloque 1 y el cierre documental del 2026-11-22. **Sin integrar ni publicar** |
 | `claude/horarios-fase3-compacto` (`26dfd1e`, 2026-12-01) | v3.164.3 → v3.165.0 con el cierre | Lo de `claude/horarios-rediseno` + el `CLAUDE.md` compacto + **la Fase 3 entera**. **Sin integrar ni publicar** |
+| `claude/horarios-fase4-constructor` (desde `f26da00`, 2026-12-05) | v3.166.0 | Lo de la Fase 3 + **la Fase 4 entera** (`docs/21`). **Sin integrar ni publicar** |
 
 Al llevar el `CLAUDE.md` compacto a `claude/horarios-rediseno`, **su `CLAUDE.md` largo se sustituye por el compacto**. Ni un
 merge ni un rebase lo debe reponer: con él vuelven unos 206 000 tokens a cada arranque.

@@ -60,3 +60,23 @@
 - **Lo que más le importa es recibir la entrega actualizada cuanto antes.** Priorizarlo sobre
   explicaciones largas; nunca dejar un turno a medias sin entregarla.
 
+### 🔗 El enlace de cada Preview (regla permanente de Josué, 2026-12-05)
+
+Josué prueba desde el iPhone las Previews de Vercel de cada rama. **No tiene que pedir el enlace**: cada vez que se termina
+una fase, bloque o tarea que genere una Preview nueva (todo push a una rama distinta de `main` la genera), el informe final
+incluye:
+
+1. **La URL real del despliegue**, la de ese commit (`https://jos-style-<id>-jcarbopollo-afks-projects.vercel.app`), sacada
+   de los despliegues que Vercel registra en GitHub: `gh api repos/jcarbopollo-afk/JosStyle/deployments` (campo `sha`) y
+   `…/deployments/<id>/statuses` (`state` y `environment_url`). No se escribe a mano ni se deduce el alias de la rama.
+2. **Que pertenece a la rama correcta** (el `sha` del despliegue es la punta de la rama en `origin`).
+3. **El commit desplegado** (SHA corto).
+4. **Que el despliegue terminó bien** (`state: success`; si sigue en `pending` o falló, se dice).
+5. **Qué fase y versión contiene** (`package.json` de ese commit; ojo: dentro de una fase la versión no sube hasta el
+   cierre, así que se dice también el bloque).
+6. **Lo que no se pudo comprobar, expresamente**: desde la sesión las Previews piden inicio de sesión en Vercel (no se
+   puede abrir la página ni leer su código), y las variables de entorno de Vercel (a qué Supabase apunta Preview) no se
+   ven sin acceso a Vercel. No se da por supuesto que una Preview use el Supabase de pruebas.
+
+Una URL antigua **no vale** por seguir funcionando: cada despliegue de Vercel es fijo a su commit. Se aplica a todas las
+fases siguientes.

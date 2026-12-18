@@ -187,6 +187,11 @@ seccion('C · H-12: qué se bloquea y qué no');
   const b2 = bloqueosDeEstudios([{ asignaturaId: 'mat', accion: 'borrar', estado: 'pendiente' }, { asignaturaId: 'mat', accion: 'borrar', estado: 'conflicto' }, { asignaturaId: 'fis', accion: 'restaurar', estado: 'conflicto' }]);
   ok(b2.get('mat').motivo === 'conflicto' && b2.get('mat').marca === 'Borrado retenido por un conflicto en tu horario' && b2.get('fis').marca === TEXTOS_BLOQUEO_ESTUDIOS.restaurar.conflicto, 'un conflicto pesa más que un pendiente, y cada acción tiene su marca');
   ok(bloqueosDeEstudios(null).size === 0 && bloqueosDeEstudios([{ estado: 'pendiente' }]).size === 0, 'sin operaciones (o sin asignatura), nada bloqueado');
+  /* Horarios F4 — una operación que crea varias asignaturas (el borrador): todas bloqueadas, cada una con su nombre. */
+  const b3 = bloqueosDeEstudios([{ asignaturaId: 'qui', nombre: 'Química', accion: 'crear', estado: 'pendiente', otras: [{ asignaturaId: 'dib', nombre: 'Dibujo' }, null, { nombre: 'sin id' }] }]);
+  ok(b3.size === 2 && b3.get('qui').nombre === 'Química' && b3.get('dib').nombre === 'Dibujo' && b3.get('dib').accion === 'crear' && b3.get('dib').motivo === 'pendiente', 'varias asignaturas nuevas en una operación: todas bloqueadas (y nada raro con entradas vacías)');
+  const b4 = bloqueosDeEstudios([{ asignaturaId: 'mat', accion: 'borrar', estado: 'conflicto' }, { asignaturaId: 'qui', accion: 'crear', estado: 'pendiente', otras: [{ asignaturaId: 'mat' }] }]);
+  ok(b4.get('mat').motivo === 'conflicto', '…y un conflicto sigue pesando más que un pendiente');
   const toca = (despues) => cambioTocaBloqueadas(est, despues, b);
   ok(toca({ ...est, asignaturas: est.asignaturas.map((a) => (a.id === 'mat' ? { ...a, nombre: 'Mates' } : a)) }) === 'mat', 'editar X: bloqueado');
   ok(toca({ ...est, asignaturas: est.asignaturas.map((a) => (a.id === 'mat' ? { ...a, oculta: true } : a)) }) === 'mat', 'ocultar X: bloqueado');

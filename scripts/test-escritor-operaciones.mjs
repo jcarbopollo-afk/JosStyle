@@ -396,6 +396,106 @@ seccion('G · Respuestas del servidor que no son ni aplicada ni conflicto');
   ok(!r.ok && r.conflicto && w.vista().conflicto.copia.estado === 'sin_guardar' && w.vista().conflicto.copia.motivo === 'caducada', '«caducada»: no se aplica ni se reenvía; queda como cambio tuyo sin apartar');
 }
 
+seccion('F2 · C-1: el protocolo se comprueba al cargar (una lectura), no al primer guardado');
+{
+  const sinEscrituras = (S) => S.llamadas.aplicar === 0 && S.llamadas.estado === 0 && S.llamadas.copiaEliminar === 0 && S.enviadas.length === 0 && S.aplicaciones === 0;
+  /* 1 · Con el protocolo instalado: todo como siempre, y el primer guardado no vuelve a preguntar. */
+  {
+    const srv = crearServidor({ inicial: { horarioTop: { horarios: [], n: 0 } } }); const foto = JSON.stringify(srv.S.filas);
+    const { w } = crear(srv);
+    let avisos = 0; w.suscribir(() => { avisos += 1; });
+    const r = await w.comprobarProtocolo();
+    ok(r.ok && w.vista().estado === 'en_orden' && w.motivoBloqueo() === null, 'instalado: en orden, sin solo lectura');
+    ok(srv.S.llamadas.protocolo === 1 && sinEscrituras(srv.S) && JSON.stringify(srv.S.filas) === foto && srv.S.llamadas.leer === 0, 'instalado: una sola lectura del protocolo, nada escrito ni leído de la cuenta');
+    ok(avisos === 0, 'instalado: no cambia de estado, no avisa a la pantalla');
+    const g = await w.guardar(horario(1));
+    ok(g.ok && srv.S.filas.horarioTop.n === 1 && srv.S.llamadas.protocolo === 1, 'instalado: el primer guardado sale sin volver a preguntar el protocolo');
+  }
+  /* 2 · Sin las funciones, otra versión, versión antigua, respuesta ilegible: bloqueado desde el principio. */
+  for (const [motivo, prep] of [
+    ['sin_protocolo', (srv) => srv.S.fallos.protocolo.push('sinFunciones')],
+    ['protocolo_distinto', (srv) => { srv.S.protocolo.version = 2; }],
+    ['version_antigua', (srv) => { srv.S.protocolo.versionMinima = '9.0.0'; }],
+    ['protocolo_ilegible', (srv) => { srv.transporte.protocolo = async () => { srv.S.llamadas.protocolo += 1; return { ok: true, data: 'hola' }; }; }],
+  ]) {
+    const srv = crearServidor(); prep(srv);
+    const { w } = crear(srv);
+    let avisos = 0; w.suscribir(() => { avisos += 1; });
+    const r = await w.comprobarProtocolo();
+    ok(!r.ok && r.bloqueo === motivo && w.vista().estado === 'bloqueado' && w.vista().motivo === motivo && w.motivoBloqueo() === MOTIVO_PROTOCOLO_HORARIO, `${motivo}: solo lectura desde el principio, antes de ningún guardado`);
+    ok(avisos === 1, `${motivo}: la pantalla se entera una vez (aviso y sin «Editar horario»)`);
+    ok(sinEscrituras(srv.S) && !('horarioTop' in srv.S.filas), `${motivo}: la comprobación no escribe nada`);
+    const g = await w.guardar(horario(1));
+    ok(!g.ok && g.bloqueado && g.error.code === motivo && srv.S.llamadas.protocolo === 1 && sinEscrituras(srv.S), `${motivo}: un guardado después se niega sin tocar la red ni escribir`);
+    const r2 = await w.comprobarProtocolo();
+    ok(!r2.ok && r2.bloqueo === motivo && avisos === 1 && srv.S.llamadas.protocolo === 1, `${motivo}: volver a comprobar no repite el aviso ni pregunta otra vez (dura hasta recargar)`);
+  }
+  /* 3 · Sin conexión, sin sesión o un error del servidor: NO se bloquea; el primer guardado vuelve a preguntar. */
+  for (const [nombre, fallo, motivo] of [['sin conexión', 'antes', 'sin_conexion'], ['sin sesión', 'sesion', 'sesion'], ['error del servidor', 'definitivo', 'error']]) {
+    const srv = crearServidor(); srv.S.fallos.protocolo.push(fallo);
+    const { w } = crear(srv);
+    const r = await w.comprobarProtocolo();
+    ok(!r.ok && r.pendiente === motivo && w.vista().estado === 'en_orden' && w.motivoBloqueo() === null, `${nombre}: no se bloquea Horarios (${motivo})`);
+    ok(sinEscrituras(srv.S), `${nombre}: nada escrito`);
+    const g = await w.guardar(horario(1));
+    ok(g.ok && srv.S.filas.horarioTop.n === 1 && srv.S.llamadas.protocolo === 2, `${nombre}: el primer guardado vuelve a preguntar y, ya con respuesta, guarda`);
+  }
+  /* 3 bis · Sin conexión al cargar y sin funciones al guardar: el guardado sigue bloqueando como siempre. */
+  {
+    const srv = crearServidor(); srv.S.fallos.protocolo.push('antes', 'sinFunciones');
+    const { w } = crear(srv);
+    await w.comprobarProtocolo();
+    const g = await w.guardar(horario(1));
+    ok(!g.ok && g.bloqueado && g.error.code === 'sin_protocolo' && w.motivoBloqueo() === MOTIVO_PROTOCOLO_HORARIO && sinEscrituras(srv.S), 'sin conexión al cargar y sin funciones después: el guardado bloquea, nada escrito');
+  }
+  /* 4 · La comprobación y un guardado a la vez: una sola pregunta, y el guardado espera su respuesta. */
+  for (const instalado of [true, false]) {
+    const srv = crearServidor(); const c = compuerta();
+    srv.S.fallos.protocolo.push(instalado ? c.p : c.p.then(() => null));
+    if (!instalado) { const red = srv.transporte.protocolo; srv.transporte.protocolo = async () => { const x = await red(); await c.p; return x.ok ? { ok: false, sinFunciones: true } : x; }; }
+    const { w } = crear(srv);
+    const pc = w.comprobarProtocolo();
+    const pg = w.guardar(horario(1));
+    await dormir(0);
+    ok(srv.S.llamadas.protocolo === 1 && srv.S.llamadas.aplicar === 0, `${instalado ? 'instalado' : 'sin funciones'}: con la comprobación en el aire, el guardado no sale ni pregunta otra vez`);
+    c.abrir();
+    const [rc, rg] = await Promise.all([pc, pg]);
+    if (instalado) ok(rc.ok && rg.ok && srv.S.filas.horarioTop.n === 1 && srv.S.llamadas.protocolo === 1, 'instalado: los dos usan la misma respuesta y el guardado sale');
+    else ok(!rc.ok && rc.bloqueo === 'sin_protocolo' && !rg.ok && rg.bloqueado && sinEscrituras(srv.S) && srv.S.llamadas.protocolo === 1, 'sin funciones: los dos se enteran de la misma respuesta y no se escribe nada');
+  }
+  /* 5 · Recargar es empezar otra sesión: se vuelve a comprobar y sale lo mismo. Si se instala entre medias, se edita. */
+  {
+    const srv = crearServidor(); srv.S.fallos.protocolo.push('sinFunciones', 'sinFunciones');
+    const a = crear(srv); await a.w.comprobarProtocolo(); a.w.cerrar();
+    const b = crear(srv); const rb = await b.w.comprobarProtocolo();
+    ok(!rb.ok && rb.bloqueo === 'sin_protocolo' && b.w.motivoBloqueo() === MOTIVO_PROTOCOLO_HORARIO, 'recarga sin las funciones: solo lectura otra vez desde el principio');
+    b.w.cerrar();
+    const c2 = crear(srv); const rc = await c2.w.comprobarProtocolo();
+    ok(rc.ok && c2.w.motivoBloqueo() === null && (await c2.w.guardar(horario(5))).ok && srv.S.filas.horarioTop.n === 5, 'recarga con las funciones ya instaladas: se edita y se guarda');
+    ok(srv.S.llamadas.aplicar === 1, '…y solo ese guardado escribió');
+  }
+  /* 6 · Cerrar: ni comprueba ni toca el estado si se cierra con la pregunta en el aire. */
+  {
+    const srv = crearServidor(); const c = compuerta(); srv.S.fallos.protocolo.push(c.p);
+    const { w } = crear(srv);
+    let avisos = 0; w.suscribir(() => { avisos += 1; });
+    const p = w.comprobarProtocolo(); w.cerrar(); c.abrir();
+    const r = await p;
+    ok(r.cerrado && avisos === 0, 'cerrado con la pregunta en el aire: no cambia nada');
+    const r2 = await w.comprobarProtocolo();
+    ok(r2.cerrado && srv.S.llamadas.protocolo === 1, 'cerrado: no vuelve a preguntar');
+  }
+  /* 7 · No se adelanta a la guardia ni la sustituye: con la guardia bloqueada, el guardado sigue esperando a la guardia. */
+  {
+    const srv = crearServidor();
+    const guardia = { motivoBloqueo: () => 'guardia_comprobando', suscribir: () => () => {} };
+    const { w } = crear(srv, { guardia });
+    const r = await w.comprobarProtocolo();
+    const g = await w.guardar(horario(1));
+    ok(r.ok && !g.ok && g.pendiente && w.vista().motivo === 'guardia' && sinEscrituras(srv.S), 'con la guardia comprobando: el protocolo se lee, pero el guardado sigue esperando a la guardia (nada escrito)');
+  }
+}
+
 seccion('H · Varias claves: todo o nada, con las condiciones de lo guardado');
 {
   /* Lo guardado tiene una forma vieja; la pantalla lo enseña normalizado (con `oculto`). */

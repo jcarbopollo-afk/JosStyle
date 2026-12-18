@@ -54,6 +54,7 @@ import {
   conflictosDelDia, normalizarHorarioObj, normalizarHorarioTop, fechaValida as formaDeFecha, DIAS_SEMANA,
 } from './horario';
 import { addDays, fechaValida as diaQueExiste } from './helpers';
+import { cambiosDeTemporada } from './temporadasHorario';
 
 /** Lo que tardan en repetirse las semanas alternas: dos semanas. */
 export const PERIODO_DE_LA_AGENDA = 14;
@@ -102,6 +103,9 @@ function fronterasDeLaAgenda(estado, inicio, fin) {
     anotar(x.fecha);
     anotar(addDays(x.fecha, 1));
   }
+  // D-I9 — con temporadas horarias, la agenda también cambia el día 1 de cada mes (septiembre y junio frente a octubre a
+  // mayo): se mira cada mes de un año, para que una coincidencia que solo existe en una temporada no se escape.
+  for (const f of cambiosDeTemporada(estado?.horarios, inicio, fin)) anotar(f);
   return [...fronteras].sort();
 }
 

@@ -50,6 +50,8 @@ import {
    catálogo compartido es `estudios.asignaturas` y su dueño es `asignaturas.js`;
    aquí solo se PIDE una asignatura nueva, y quien la guarda es `App.jsx`. */
 import { crearAsignatura } from './asignaturas';
+/* D-I9 y D-I10 — temporadas horarias y descansos por días (hoja pura, sin importaciones). */
+import { temporadasDe, temporadaPrincipal, horasEnTemporada, bloqueEnTemporada, ponerHorasDeTemporada, filaEnTemporada, filaEnDia } from './temporadasHorario';
 
 /* ===========================================================================
    1 · PLANTILLAS (apartados 2 y 3)
@@ -245,14 +247,15 @@ export const filasDe = (horario) => normalizarHorarioObj(horario).filas.slice().
    Así que `colocarBloque` los comprueba **antes** y devuelve el choque en vez de
    escribir. Forzar existe, pero hay que pedirlo: `{ forzar: true }`. */
 
-export function conflictosCon(estado, bloque, { ignorarId = null } = {}) {
+export function conflictosCon(estado, bloque, { ignorarId = null, temporada = null } = {}) {
   const e = normalizarHorarioTop(estado);
-  const b = normalizarBloque(bloque);
+  /* D-I9 — con `temporada`, se comparan las horas de ESA temporada (las suyas si las tiene, si no las de siempre). */
+  const b = bloqueEnTemporada(normalizarBloque(bloque), temporada);
   if (!duracionMinutos(b.inicio, b.fin)) return [];
   return e.bloques.filter((x) => x.id !== ignorarId
     && x.horarioId === b.horarioId
     && x.columnaId === b.columnaId
-    && seSolapan(x, b));
+    && seSolapan(bloqueEnTemporada(x, temporada), b));
 }
 
 /** El conflicto, ya contado, para que la pantalla lo diga sin recorrer nada. */
@@ -448,7 +451,7 @@ export const ALCANCES = {
  * escribe. Un defecto silencioso sería justo el error que el apartado quiere
  * evitar, y sería irreversible sin darse cuenta.
  */
-export function editarBloque(estado, bloqueId, cambios = {}, { alcance = null, fecha = null, forzar = false, motivo = '' } = {}) {
+export function editarBloque(estado, bloqueId, cambios = {}, { alcance = null, fecha = null, forzar = false, motivo = '', temporadaId = null } = {}) {
   const e = normalizarHorarioTop(estado);
   const bloque = e.bloques.find((b) => b.id === bloqueId);
   if (!bloque) return { estado: e, error: 'Ese bloque ya no existe.' };
@@ -467,6 +470,28 @@ export function editarBloque(estado, bloqueId, cambios = {}, { alcance = null, f
       estado: { ...e, excepciones: [...e.excepciones.filter((x) => x.id !== previa?.id), excepcion] },
       excepcion, error: null,
     };
+  }
+
+  /* 🚨 D-I9 — la clase se abrió en una temporada que NO es la principal (la agenda de junio enseña las horas de
+     septiembre y junio): «Todos los días iguales» cambia las horas de ESA temporada, nunca las de octubre a mayo. Sin
+     esto, la hora que Josué ve y corrige en junio se escribía en silencio como hora de octubre a mayo. */
+  const horario = temporadaId ? e.horarios.find((h) => h.id === bloque.horarioId) : null;
+  const temporada = horario ? temporadasDe(horario).find((t) => t.id === temporadaId) || null : null;
+  if (temporada && !temporada.principal && (cambios.inicio !== undefined || cambios.fin !== undefined)) {
+    const { inicio, fin, ...resto } = cambios;
+    const actuales = horasEnTemporada(bloque, temporada.id);
+    const horas = {
+      inicio: inicio !== undefined ? normalizarHora(inicio) : actuales.inicio,
+      fin: fin !== undefined ? normalizarHora(fin) : actuales.fin,
+    };
+    if (!duracionMinutos(horas.inicio, horas.fin)) return { estado: e, error: 'Esas horas no son válidas.' };
+    const base = normalizarBloque({ ...bloque, ...resto, id: bloque.id, actualizadoEn: new Date().toISOString() });
+    const r = ponerHorasDeTemporada(base, temporada.id, horas);
+    if (r.error) return { estado: e, error: r.error };
+    const nuevoT = normalizarBloque(r.obj);
+    const choquesT = conflictosCon(e, nuevoT, { ignorarId: bloque.id, temporada });
+    if (choquesT.length && !forzar) return { estado: e, error: 'Ahí ya hay otra cosa.', conflictos: choquesT };
+    return { estado: { ...e, bloques: e.bloques.map((b) => (b.id === bloqueId ? nuevoT : b)) }, bloque: nuevoT, error: null, temporada: temporada.id };
   }
 
   const nuevo = normalizarBloque({ ...bloque, ...cambios, id: bloque.id, actualizadoEn: new Date().toISOString() });
@@ -614,12 +639,17 @@ export function rejillaSemana(estado, horarioId, { asignaturas = [] } = {}) {
   if (!horario) return { columnas: [], filas: [] };
 
   const columnas = columnasDe(horario, { soloVisibles: true });
-  const filas = filasDe(horario);
+  /* D-I9 — la cuadrícula enseña (y edita) las horas de la temporada PRINCIPAL: las franjas que solo existen en otra
+     (un descanso de septiembre y junio) no salen aquí, o una clase de octubre a mayo se pintaría dos veces. */
+  const principal = temporadaPrincipal(horario);
+  const filas = filasDe(horario).filter((f) => !principal || filaEnTemporada(f, principal.id));
   const bloques = e.bloques.filter((b) => b.horarioId === horarioId);
 
   const celdas = filas.map((fila) => ({
     fila,
     celdas: columnas.map((col) => {
+      /* D-I10 — un descanso solo es descanso los días en que existe (`fila.enDias`); los demás días es una celda más. */
+      const descanso = fila.tipo === 'separador' && Boolean(fila.inicio && fila.fin) && filaEnDia(fila, col.dia);
       const dentro = bloques
         .filter((b) => b.columnaId === col.id && seSolapan(b, fila))
         .map((b) => ({ bloque: b, solape: solapeMinutos(b, fila) }))
@@ -629,11 +659,12 @@ export function rejillaSemana(estado, horarioId, { asignaturas = [] } = {}) {
         bloques: dentro.map((x) => decorar(e, x.bloque, asignaturas)),
         // Un choque en la misma celda se ve aquí, sin recorrer nada (apartado 29).
         conflicto: dentro.length > 1,
+        descanso: descanso ? (fila.etiqueta || 'Descanso') : '',
       };
     }),
   }));
 
-  return { columnas, filas, celdas };
+  return { columnas, filas, celdas, temporada: principal ? { id: principal.id, nombre: principal.nombre } : null };
 }
 
 const solapeMinutos = (a, b) => {
