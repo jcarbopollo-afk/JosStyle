@@ -1,0 +1,73 @@
+
+### A1 · abreviaturas
+  OK      «q tal dormi ayer» → [noche] La noche que terminó ayer dormiste 6 h 10 min. Horario: 00:30 → 06:40 Duración: 6 h 10 min (de las dos horas) Cómo dormiste: 😫 Fatal Te despertaste: ninguna vez Siesta e
+  OK      «cuanto dormi el finde» → [media] No tienes noches registradas del 17 al 18 de octubre. La última que tienes es la que terminó el jueves 15 de octubre. Sueño · tus registros
+  OK      «xq dormi tan poco ayer» → [limite,noche] No puedo decirte por qué pasa algo: con tus registros veo qué pasó y cuándo, no el motivo. | Lo que sí dicen tus registros: La noche que terminó ayer dormiste 6 h 10 min.
+  OK      «tb kiero saber la media d esta semana» → [media] Esta semana (del 19 al 23 de octubre) has dormido de media 7 h 24 min por noche. Media: 7 h 24 min (de 4 noches con las dos horas) Noches registradas: 4 de 5 Cómo dormist
+  OK      «nse cuanto dormi anoche, dimelo» → [noche] La noche que terminó hoy dormiste 7 h 30 min. Horario: 23:45 → 07:15 Duración: 7 h 30 min (de las dos horas) Cómo dormiste: 🙂 Muy bien Te despertaste: 1 vez Siesta el dí
+
+### B1 · faltas de ortografía
+  FALLA   (dato equivocado sin avisar) «kuanto dormi aller» → [noche] La noche que terminó hoy dormiste 7 h 30 min. Horario: 23:45 → 07:15 Duración: 7 h 30 min (de las dos horas) Cómo dormiste: 🙂 Muy bien Te despertaste: 1 vez Siesta el dí
+  OK      «cuanto drmi ayer» → [noche] La noche que terminó ayer dormiste 6 h 10 min. Horario: 00:30 → 06:40 Duración: 6 h 10 min (de las dos horas) Cómo dormiste: 😫 Fatal Te despertaste: ninguna vez Siesta e
+  FALLA   (dato equivocado sin avisar) «q calida tuve anoxe» → [calidad] La noche que terminó ayer dijiste: 😫 Fatal. Sueño · el registro de esa noche
+  OK      «cuantas beces me desperte esta semana» → [despertares] Noches en las que te despertaste: 2 de 4 mar 20 de octubre: 2 veces · vie 23 de octubre: 1 vez Días con siesta: 1 de 1 (de los días en los que contestaste «¿has dormido s
+  FALLA   (dato equivocado sin avisar) «a ke ora me acueste aier» → [horarios] Tus horarios esta semana (del 19 al 23 de octubre) (acostarte → levantarte): mar 20 de octubre: 23:10 → 07:05 · mié 21 de octubre: 23:00 → 07:00 · jue 22 de octubre: 00:3
+
+### C1 · sin tildes ni puntuación / varias preguntas
+  OK      «cuanto dormi ayer y que calidad tuve» → [noche,calidad] La noche que terminó ayer dormiste 6 h 10 min. Horario: 00:30 → 06:40 Duración: 6 h 10 min (de las dos horas) Cómo dormiste: 😫 Fatal Te despertaste: ninguna vez Siesta e
+  OK      «CUANTO HE DORMIDO ESTA SEMANA» → [media] Esta semana (del 19 al 23 de octubre) has dormido de media 7 h 24 min por noche. Media: 7 h 24 min (de 4 noches con las dos horas) Noches registradas: 4 de 5 Cómo dormist
+  OK      «media semana pasada» → [media] La semana pasada (del 12 al 18 de octubre) has dormido de media 7 h 30 min por noche. Media: 7 h 30 min (de 2 noches con las dos horas) Noches registradas: 2 de 7 Cómo do
+
+### D1 · coloquial
+  OK      «he sobado fatal esta semana?» → [calidad] Así dijiste que dormiste esta semana (del 19 al 23 de octubre): 😫 Fatal: 1 noche · 🙂 Muy bien: 2 noches · 🤩 De maravilla: 1 noche Sueño · 4 noches registradas esta sem
+  OK      «cuanto he planchado la oreja hoy» → [noche] La noche que terminó hoy dormiste 7 h 30 min. Horario: 23:45 → 07:15 Duración: 7 h 30 min (de las dos horas) Cómo dormiste: 🙂 Muy bien Te despertaste: 1 vez Siesta el dí
+  OK      «cual fue mi peor noche este mes» → [extremos] Este mes (del 1 al 23 de octubre): La que dijiste que dormiste peor: terminó ayer: 😫 Fatal La más corta: 6 h 10 min (terminó ayer) Sueño · 6 noches registradas este mes 
+
+### E1 · mensaje en varias partes
+  OK      «cuanto dormi» → [noche] La noche que terminó hoy dormiste 7 h 30 min. Horario: 23:45 → 07:15 Duración: 7 h 30 min (de las dos horas) Cómo dormiste: 🙂 Muy bien Te despertaste: 1 vez Siesta el dí
+  OK      «ayer» → [noche] La noche que terminó ayer dormiste 6 h 10 min. Horario: 00:30 → 06:40 Duración: 6 h 10 min (de las dos horas) Cómo dormiste: 😫 Fatal Te despertaste: ninguna vez Siesta e
+
+### E2 · frase incompleta
+  OK      «dormi» → [noche] La noche que terminó hoy dormiste 7 h 30 min. Horario: 23:45 → 07:15 Duración: 7 h 30 min (de las dos horas) Cómo dormiste: 🙂 Muy bien Te despertaste: 1 vez Siesta el dí
+  OK      «lo de la semana pasada» → [media] La semana pasada (del 12 al 18 de octubre) has dormido de media 7 h 30 min por noche. Media: 7 h 30 min (de 2 noches con las dos horas) Noches registradas: 2 de 7 Cómo do
+
+### F1 · referencias («eso», «la anterior»)
+  OK      «cuanto he dormido de media esta semana» → [media] Esta semana (del 19 al 23 de octubre) has dormido de media 7 h 24 min por noche. Media: 7 h 24 min (de 4 noches con las dos horas) Noches registradas: 4 de 5 Cómo dormist
+  OK      «y la calidad» → [calidad] Así dijiste que dormiste en esos mismos días (esta semana (del 19 al 23 de octubre)): 😫 Fatal: 1 noche · 🙂 Muy bien: 2 noches · 🤩 De maravilla: 1 noche Sueño · 4 noche
+  OK      «y la semana anterior» → [calidad] Así dijiste que dormiste la semana pasada (del 12 al 18 de octubre): 😫 Fatal: 0 noches · 🙂 Muy bien: 2 noches · 🤩 De maravilla: 0 noches Sueño · 2 noches registradas l
+  OK      «compara eso con la semana pasada» → [comparar] Esta semana has dormido de media 6 min menos que la semana pasada (del 12 al 18 de octubre). Esta semana: 7 h 24 min (media de 4 noches con las dos horas) La semana pasad
+
+### G1 · corrección y cambio de opinión
+  OK      «cuanto dormi el lunes» → [noche] No tienes registrada la noche que terminó el lunes 19 de octubre. La última registrada antes es la que terminó el jueves 15 de octubre: 8 h. Sueño · tus registros
+  OK      «no, digo el martes» → [noche] La noche que terminó el martes 20 de octubre dormiste 7 h 55 min. Horario: 23:10 → 07:05 Duración: 7 h 55 min (de las dos horas) Cómo dormiste: 🙂 Muy bien Te despertaste
+  FALLA   (dato equivocado sin avisar) «mejor dime la media de todo el mes» → [media] Los últimos 7 días has dormido de media 7 h 24 min por noche. Media: 7 h 24 min (de 4 noches con las dos horas) Noches registradas: 4 de 7 Cómo dormiste: 😫 Fatal ×1 · 🙂
+  OK      «bueno no, solo los ultimos 3 dias» → [media] Del 21 al 23 de octubre has dormido de media 7 h 13 min por noche. Media: 7 h 13 min (de 3 noches con las dos horas) Noches registradas: 3 de 3 Cómo dormiste: 😫 Fatal ×1
+
+### H1 · ambiguo
+  PARCIAL «fatal» → [calidad] Así dijiste que dormiste los últimos 7 días: 😫 Fatal: 1 noche · 🙂 Muy bien: 2 noches · 🤩 De maravilla: 1 noche Sueño · 4 noches registradas los últimos 7 días
+  OK      «como voy» → [media] Los últimos 7 días has dormido de media 7 h 24 min por noche. Media: 7 h 24 min (de 4 noches con las dos horas) Noches registradas: 4 de 7 Cómo dormiste: 😫 Fatal ×1 · 🙂
+  OK      «lo de siempre» → [no_entendido] No lo he entendido. Puedo contestarte cosas como estas:
+
+### I1 · conversación larga (referencia al principio)
+  OK      «cuanto dormi el lunes» → [noche] No tienes registrada la noche que terminó el lunes 19 de octubre. La última registrada antes es la que terminó el jueves 15 de octubre: 8 h. Sueño · tus registros
+  OK      «y el martes» → [noche] La noche que terminó el martes 20 de octubre dormiste 7 h 55 min. Horario: 23:10 → 07:05 Duración: 7 h 55 min (de las dos horas) Cómo dormiste: 🙂 Muy bien Te despertaste
+  OK      «y el miercoles» → [noche] La noche que terminó el miércoles 21 de octubre dormiste 8 h. Horario: 23:00 → 07:00 Duración: 8 h (de las dos horas) Cómo dormiste: 🤩 De maravilla Te despertaste: ningu
+  OK      «que calidad tuve esta semana» → [calidad] Así dijiste que dormiste esta semana (del 19 al 23 de octubre): 😫 Fatal: 1 noche · 🙂 Muy bien: 2 noches · 🤩 De maravilla: 1 noche Sueño · 4 noches registradas esta sem
+  OK      «cuantas veces me desperte» → [despertares] Noches en las que te despertaste: 2 de 4 mar 20 de octubre: 2 veces · vie 23 de octubre: 1 vez Días con siesta: 1 de 1 (de los días en los que contestaste «¿has dormido s
+  OK      «a que hora me acuesto» → [horarios] Tus horarios esta semana (del 19 al 23 de octubre) (acostarte → levantarte): mar 20 de octubre: 23:10 → 07:05 · mié 21 de octubre: 23:00 → 07:00 · jue 22 de octubre: 00:3
+  FALLA   (dato equivocado sin avisar) «mi peor noche del mes» → [extremos] En esos mismos días (esta semana (del 19 al 23 de octubre)): La que dijiste que dormiste peor: terminó ayer: 😫 Fatal La más corta: 6 h 10 min (terminó ayer) Sueño · 4 no
+  PARCIAL «vuelve a lo primero que te pregunte» → [no_entendido] No lo he entendido. Puedo contestarte cosas como estas:
+
+### J1 · recuperar algo de otra conversación (días antes)
+  OK      «cuanto he dormido de media este mes» → [media] Este mes (del 1 al 23 de octubre) has dormido de media 7 h 26 min por noche. Media: 7 h 26 min (de 6 noches con las dos horas) Noches registradas: 6 de 23 Cómo dormiste: 
+  PARCIAL «lo que hablamos ayer, repitemelo» → [no_entendido] No lo he entendido. He visto una fecha (ayer), pero no sé qué quieres saber de ella. Puedo contestarte cosas como estas:
+
+### K1 · contradicción dato antiguo / nuevo
+  PARCIAL «ya no duermo siesta, acuerdate» → [despertares] Noches en las que te despertaste: 2 de 4 mar 20 de octubre: 2 veces · vie 23 de octubre: 1 vez Días con siesta: 1 de 1 (de los días en los que contestaste «¿has dormido s
+  OK      «cuantas siestas he dormido esta semana» → [despertares] Noches en las que te despertaste: 2 de 4 mar 20 de octubre: 2 veces · vie 23 de octubre: 1 vez Días con siesta: 1 de 1 (de los días en los que contestaste «¿has dormido s
+
+### L1 · caducidad del contexto (30 min)
+  OK      «cuanto dormi el lunes» → [noche] No tienes registrada la noche que terminó el lunes 19 de octubre. La última registrada antes es la que terminó el jueves 15 de octubre: 8 h. Sueño · tus registros
+  PARCIAL «y el martes» → [no_entendido] No lo he entendido. He visto una fecha (el martes 20 de octubre), pero no sé qué quieres saber de ella. Puedo contestarte cosas como estas:
+
+TOTAL: 35 OK · 5 parciales · 5 fallos (de 45 turnos evaluados)

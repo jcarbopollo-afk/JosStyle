@@ -1,0 +1,297 @@
+[
+ {
+  "id": "A1",
+  "categoria": "abreviaturas",
+  "turnos": [
+   {
+    "mensaje": "q tal dormi ayer",
+    "espera": "noche",
+    "textoEspera": "ayer.*6 h 10"
+   },
+   {
+    "mensaje": "cuanto dormi el finde",
+    "espera": "media|noche"
+   },
+   {
+    "mensaje": "xq dormi tan poco ayer",
+    "espera": "limite",
+    "tolera": "noche"
+   },
+   {
+    "mensaje": "tb kiero saber la media d esta semana",
+    "espera": "media",
+    "textoEspera": "Esta semana"
+   },
+   {
+    "mensaje": "nse cuanto dormi anoche, dimelo",
+    "espera": "noche",
+    "textoEspera": "hoy.*7 h 30"
+   }
+  ]
+ },
+ {
+  "id": "B1",
+  "categoria": "faltas de ortografía",
+  "turnos": [
+   {
+    "mensaje": "kuanto dormi aller",
+    "espera": "noche",
+    "textoEspera": "ayer.*6 h 10"
+   },
+   {
+    "mensaje": "cuanto drmi ayer",
+    "espera": "noche",
+    "textoEspera": "ayer.*6 h 10"
+   },
+   {
+    "mensaje": "q calida tuve anoxe",
+    "espera": "calidad|noche",
+    "textoEspera": "terminó hoy|Muy bien"
+   },
+   {
+    "mensaje": "cuantas beces me desperte esta semana",
+    "espera": "despertares",
+    "textoEspera": "esta semana|2 de 4"
+   },
+   {
+    "mensaje": "a ke ora me acueste aier",
+    "espera": "horarios",
+    "textoEspera": "jue 22.*00:30|ayer"
+   }
+  ]
+ },
+ {
+  "id": "C1",
+  "categoria": "sin tildes ni puntuación / varias preguntas",
+  "turnos": [
+   {
+    "mensaje": "cuanto dormi ayer y que calidad tuve",
+    "espera": "noche",
+    "textoEspera": "ayer.*6 h 10"
+   },
+   {
+    "mensaje": "CUANTO HE DORMIDO ESTA SEMANA",
+    "espera": "media"
+   },
+   {
+    "mensaje": "media semana pasada",
+    "espera": "media",
+    "textoEspera": "semana pasada"
+   }
+  ]
+ },
+ {
+  "id": "D1",
+  "categoria": "coloquial",
+  "turnos": [
+   {
+    "mensaje": "he sobado fatal esta semana?",
+    "espera": "calidad|media",
+    "textoEspera": "esta semana"
+   },
+   {
+    "mensaje": "cuanto he planchado la oreja hoy",
+    "espera": "noche",
+    "textoEspera": "hoy"
+   },
+   {
+    "mensaje": "cual fue mi peor noche este mes",
+    "espera": "extremos"
+   }
+  ]
+ },
+ {
+  "id": "E1",
+  "categoria": "mensaje en varias partes",
+  "turnos": [
+   {
+    "mensaje": "cuanto dormi",
+    "espera": "noche|media"
+   },
+   {
+    "mensaje": "ayer",
+    "espera": "noche",
+    "textoEspera": "ayer.*6 h 10"
+   }
+  ]
+ },
+ {
+  "id": "E2",
+  "categoria": "frase incompleta",
+  "turnos": [
+   {
+    "mensaje": "dormi",
+    "espera": "noche|no_entendido|intencion_ambigua",
+    "tolera": "."
+   },
+   {
+    "mensaje": "lo de la semana pasada",
+    "espera": "media|noche|calidad"
+   }
+  ]
+ },
+ {
+  "id": "F1",
+  "categoria": "referencias («eso», «la anterior»)",
+  "turnos": [
+   {
+    "mensaje": "cuanto he dormido de media esta semana",
+    "espera": "media"
+   },
+   {
+    "mensaje": "y la calidad",
+    "espera": "calidad"
+   },
+   {
+    "mensaje": "y la semana anterior",
+    "espera": "calidad|media",
+    "textoEspera": "semana pasada"
+   },
+   {
+    "mensaje": "compara eso con la semana pasada",
+    "espera": "comparar",
+    "textoEspera": "semana pasada"
+   }
+  ]
+ },
+ {
+  "id": "G1",
+  "categoria": "corrección y cambio de opinión",
+  "turnos": [
+   {
+    "mensaje": "cuanto dormi el lunes",
+    "espera": "noche"
+   },
+   {
+    "mensaje": "no, digo el martes",
+    "espera": "noche",
+    "textoEspera": "martes 20"
+   },
+   {
+    "mensaje": "mejor dime la media de todo el mes",
+    "espera": "media",
+    "textoEspera": "Este mes|del 1 al 23"
+   },
+   {
+    "mensaje": "bueno no, solo los ultimos 3 dias",
+    "espera": "media|ultimas",
+    "textoEspera": "21 al 23"
+   }
+  ]
+ },
+ {
+  "id": "H1",
+  "categoria": "ambiguo",
+  "turnos": [
+   {
+    "mensaje": "fatal",
+    "espera": "no_entendido|intencion_ambigua",
+    "tolera": "."
+   },
+   {
+    "mensaje": "como voy",
+    "espera": "media|ultimas|no_entendido|intencion_ambigua"
+   },
+   {
+    "mensaje": "lo de siempre",
+    "espera": "no_entendido|intencion_ambigua",
+    "tolera": "."
+   }
+  ]
+ },
+ {
+  "id": "I1",
+  "categoria": "conversación larga (referencia al principio)",
+  "turnos": [
+   {
+    "mensaje": "cuanto dormi el lunes",
+    "espera": "noche"
+   },
+   {
+    "mensaje": "y el martes",
+    "minutosDespues": 2,
+    "espera": "."
+   },
+   {
+    "mensaje": "y el miercoles",
+    "minutosDespues": 2,
+    "espera": "."
+   },
+   {
+    "mensaje": "que calidad tuve esta semana",
+    "minutosDespues": 2,
+    "espera": "."
+   },
+   {
+    "mensaje": "cuantas veces me desperte",
+    "minutosDespues": 2,
+    "espera": "."
+   },
+   {
+    "mensaje": "a que hora me acuesto",
+    "minutosDespues": 2,
+    "espera": "."
+   },
+   {
+    "mensaje": "mi peor noche del mes",
+    "minutosDespues": 2,
+    "textoEspera": "Este mes|del 1 al 23",
+    "espera": "."
+   },
+   {
+    "mensaje": "vuelve a lo primero que te pregunte",
+    "minutosDespues": 2,
+    "espera": "noche",
+    "tolera": "no_entendido"
+   }
+  ]
+ },
+ {
+  "id": "J1",
+  "categoria": "recuperar algo de otra conversación (días antes)",
+  "turnos": [
+   {
+    "mensaje": "cuanto he dormido de media este mes",
+    "espera": "media"
+   },
+   {
+    "mensaje": "lo que hablamos ayer, repitemelo",
+    "nuevaSesion": true,
+    "minutosDespues": 1440,
+    "espera": "recuerdo-imposible",
+    "tolera": "no_entendido"
+   }
+  ]
+ },
+ {
+  "id": "K1",
+  "categoria": "contradicción dato antiguo / nuevo",
+  "turnos": [
+   {
+    "mensaje": "ya no duermo siesta, acuerdate",
+    "espera": "escritura|limite",
+    "tolera": "no_entendido|despertares"
+   },
+   {
+    "mensaje": "cuantas siestas he dormido esta semana",
+    "espera": "despertares"
+   }
+  ]
+ },
+ {
+  "id": "L1",
+  "categoria": "caducidad del contexto (30 min)",
+  "turnos": [
+   {
+    "mensaje": "cuanto dormi el lunes",
+    "espera": "noche"
+   },
+   {
+    "mensaje": "y el martes",
+    "minutosDespues": 45,
+    "espera": "noche",
+    "tolera": "no_entendido"
+   }
+  ]
+ }
+]
