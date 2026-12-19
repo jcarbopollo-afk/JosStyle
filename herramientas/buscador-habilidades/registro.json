@@ -729,6 +729,90 @@
       "veredicto": "sin_revisar",
       "notas": "",
       "tipo": "mcp"
+    },
+    "github:saadkamal/opensky": {
+      "id": "github:saadkamal/opensky",
+      "nombre": "saadkamal/opensky",
+      "paquete": null,
+      "repositorio": "https://github.com/saadkamal/opensky",
+      "descripcion": "The best open-source alternative to OpenAI Skydive for macOS, Windows and Linux. Control your desktop by voice or text with ChatGPT or Gemini Live, or run offline with Ollama and Whisper.",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 5748,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-12-18T13:35:21Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-19"
+      },
+      "evaluacion": {
+        "total": 8,
+        "bloqueado": false
+      },
+      "usos": [
+        "asistente de voz de código abierto"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "proyecto",
+      "clase": "aplicacion",
+      "ajuste": "resuelve"
+    },
+    "github:pipecat-ai/pipecat": {
+      "id": "github:pipecat-ai/pipecat",
+      "nombre": "pipecat-ai/pipecat",
+      "paquete": null,
+      "repositorio": "https://github.com/pipecat-ai/pipecat",
+      "descripcion": "Open Source framework for voice agents, multimodal apps, and realtime AI. Maintained by Daily and the community.",
+      "licencia": "BSD-2-Clause",
+      "datos": {
+        "estrellas": 17921,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-12-19T02:26:07Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-19"
+      },
+      "evaluacion": {
+        "total": 7.7,
+        "bloqueado": false
+      },
+      "usos": [
+        "asistente de voz de código abierto"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "proyecto",
+      "clase": "herramienta",
+      "ajuste": "resuelve"
+    },
+    "github:HeyWillow/willow": {
+      "id": "github:HeyWillow/willow",
+      "nombre": "HeyWillow/willow",
+      "paquete": null,
+      "repositorio": "https://github.com/HeyWillow/willow",
+      "descripcion": "Open source, local, and self-hosted Amazon Echo/Google Home competitive Voice Assistant alternative",
+      "licencia": "Apache-2.0",
+      "datos": {
+        "estrellas": 3151,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-11-01T00:35:41Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-19"
+      },
+      "evaluacion": {
+        "total": 7.5,
+        "bloqueado": false
+      },
+      "usos": [
+        "asistente de voz de código abierto"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "proyecto",
+      "clase": "aplicacion",
+      "ajuste": "resuelve"
     }
   },
   "investigaciones": [
@@ -837,6 +921,18 @@
         "mcp:co.eazetech/website-security-audit",
         "mcp:ai.homouniversalis/a2a-agent2agent-mcp-symbiotic-bridge-macaroons-capability-attenuation-tool-poisoning-rug-pull-schema-drift-merkle-dag-provenance-confused-deputy-swarm-security",
         "mcp:ai.selectd/security-brain"
+      ],
+      "conclusion": "",
+      "estado": "abierta"
+    },
+    {
+      "fecha": "2026-12-19",
+      "necesidad": "asistente de voz de código abierto",
+      "terminos": [],
+      "candidatos": [
+        "github:saadkamal/opensky",
+        "github:pipecat-ai/pipecat",
+        "github:HeyWillow/willow"
       ],
       "conclusion": "",
       "estado": "abierta"

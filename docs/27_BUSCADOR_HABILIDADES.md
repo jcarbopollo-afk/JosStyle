@@ -28,6 +28,9 @@ sin autorización, y nada de Josué sale hacia un servicio externo.
   skills.sh pasa a ser la **fuente prioritaria**, con los endpoints de su CLI oficial. El buscador **lee una skill
   entera sin instalarla** (`buscar.mjs ver`). Glama queda pendiente de autorización y Smithery, descartada. La skill
   de Claude Code espera la revisión de Entorno 1.
+- 🧱 **Y después (§12, 2026-12-19): proyectos completos y aplicaciones reutilizables**. Busca en GitHub, GitLab y
+  Hugging Face y dice si cada proyecto **resuelve de verdad** lo pedido, con las frases de su README que lo prueban.
+  Hay ficha y comparación por proyecto.
 
 ## 2. Qué es y qué no es
 
@@ -437,3 +440,158 @@ Al final de esa nota hay una casilla para su decisión.
 | 3 | Integrar el catálogo MCP de Docker si se quiere una segunda fuente de MCP (comprobado, público). | Entorno 3, con visto bueno |
 | 4 | La investigación de Entorno 2, cuando llegue, se contrasta con `comparar` y con `ver`. | Entorno 2 |
 | 5 | Token OIDC de Vercel para la API v1 de skills.sh: solo si algún día hace falta la lista curada o el ranking. | Josué |
+
+
+## 12. Proyectos completos y aplicaciones reutilizables (2026-12-19, cuarta entrega)
+
+Encargo de Josué: convertir el buscador de skills en un **buscador universal de soluciones reutilizables**, capaz de
+contestar «encuentra un sistema de memoria para una IA», «una aplicación de gestión personal que podamos adaptar», «un
+agente que automatice tareas», «análisis de vídeo», «búsqueda semántica», «asistentes de voz de código abierto» y
+«proyectos que podamos integrar en Jos Style». Y sobre todo: *«No quiero resultados que simplemente coincidan con las
+palabras de búsqueda. Necesitamos evaluar si el proyecto realmente resuelve el problema descrito.»* skills.sh y el resto
+de §10-§11 no se tocan.
+
+### 12.1 Fuentes: comprobadas antes de implementarlas
+
+| Fuente | Límite y condiciones comprobados | Decisión |
+|---|---|---|
+| **Búsqueda de repositorios de GitHub** | 30/min en esta sesión (el proxy la autentica), 10/min sin clave fuera. Calificadores `topic:`, `template:true`, `archived:false`, `fork:false`, `stars:`, `pushed:`. La API `repos/` da **403** aquí. | **Activa, fuente principal.** README por `raw.githubusercontent.com`; la ficha de un repositorio, por la búsqueda con `repo:`. |
+| **ecosyste.ms** | 5000/h sin clave. Datos **CC-BY-SA-4.0**. El «polite pool» pide un correo y **no se da** (dato de Josué). | **Activa**, solo para enriquecer a los finalistas: colaboradores, versiones, SECURITY.md, CONTRIBUTING, Scorecard, si es plantilla. Cada ficha cita la fuente. |
+| **GitLab.com** | 500 peticiones por ventana sin clave; `projects?search=`. | **Activa**, complementaria: una consulta por búsqueda. Su búsqueda es floja; el veredicto filtra. |
+| **Hugging Face** | 500 peticiones cada 5 min sin clave (en una prueba dio **429**: se avisa y la búsqueda sigue). | **Activa**, complementaria: Spaces (demos) y modelos, solo para capacidades de IA (vídeo, voz, búsqueda semántica, imágenes). |
+| Plantillas de Vercel | `vercel.com/api/v1/templates` da 404; la página es una app de Next.js sin API. `api.vercel.com` es la **cuenta de Josué** y no se usa para esto. | **Descartada**: las plantillas se encuentran en GitHub con `template:true` y `topic:`. |
+| Plantillas de Netlify | Sin API (404). | Descartada. |
+| Búsqueda semántica local (embeddings) | GitHub no tiene una API semántica pública. Haría falta descargar un modelo y añadir una dependencia. | **Candidata, aplazada.** Ningún servicio de pago. |
+
+### 12.2 «¿Lo resuelve?»: el catálogo de capacidades
+
+`capacidades.mjs` (puro, sin red) tiene **15 capacidades** más la de «encaja con JosStyle»: memoria para IA, gestión
+personal, agente que automatiza, análisis de vídeo, búsqueda semántica, asistente de voz, asistente conversacional,
+finanzas, notas, hábitos, nutrición, entrenamiento, calendario, sin conexión y visión. Cada una define:
+- frases en español que la activan;
+- consultas y topics de GitHub;
+- **evidencias fuertes** («long-term memory layer», «speech-to-text», «semantic search») y débiles («memory»,
+  «voice»).
+
+**Una capacidad nueva es una entrada de esa lista**, nunca un `if` del motor.
+
+`evaluarAjuste` mira los topics, la descripción y el README (sin código ni HTML) y da un veredicto: `resuelve`,
+`parcial`, `no_resuelve` o `no_se_sabe`. Lo acompaña de una nota de 0 a 10, las capacidades cubiertas y **las frases
+del README que lo prueban**.
+
+Bajan el veredicto:
+- las listas «awesome» y los tutoriales;
+- lo archivado o abandonado;
+- lo que JosStyle ya usa (`YA_EN_JOSSTYLE`);
+- la clase distinta de la pedida.
+
+Se avisa, sin bajar el veredicto:
+- sin README;
+- sin licencia, cuando se pidió código abierto;
+- otro lenguaje, cuando se quiere integrar.
+
+**Una palabra suelta no basta** (prueba: un monitor de RAM que dice «memory» queda fuera). Los que no resuelven no se
+enseñan y se cuentan (`descartadosPorNoResolver`).
+
+**La necesidad también se entiende:** la clase pedida («una aplicación», «un agente») y las restricciones («código
+abierto», «que podamos adaptar» o «integrar en JosStyle», «local», «gratis»). Si no hay ninguna capacidad, se usa una
+provisional con las palabras y **se avisa** de que el veredicto es menos fiable.
+
+### 12.3 Clases de solución
+
+skill · biblioteca · herramienta · agente · aplicación · plantilla · servidor MCP · modelo · lista.
+
+Se deducen de los topics, el nombre, la descripción y el README. Una skill, un servidor MCP o una plantilla **solo
+cuentan si lo dicen el nombre, la descripción o los topics**: un README que *menciona* que trae una skill no convierte
+al proyecto en una. Los topics de moda («ai-agents») suman poco.
+
+### 12.4 Evaluación de un proyecto (misma forma que los demás tipos)
+
+Criterios de 0 a 10, cada uno con su motivo:
+- **ajuste** (peso 4);
+- adopción: estrellas, «me gusta» o descargas;
+- actividad;
+- madurez: edad, colaboradores, versiones;
+- seguridad: Scorecard, SECURITY.md, CONTRIBUTING, desde ecosyste.ms;
+- licencia;
+- procedencia;
+- compatibilidad con JosStyle.
+
+**La licencia se mira con las reglas de librería** cuando se quiere adaptar el código dentro de JosStyle o el proyecto
+es una aplicación, una plantilla o una biblioteca. Ahí el GPL es incompatible. Como herramienta aparte, el copyleft no
+contagia. Lo no comercial bloquea siempre.
+
+**Compatibilidad:** manda el **lenguaje principal del repositorio**. Un proyecto en Python que menciona su cliente de
+React no pasa por JavaScript; este fallo se cazó en vivo con Pipecat. Restan:
+- necesitar un servidor propio;
+- depender de un LLM externo (DA-09).
+
+### 12.5 Ficha, comparación y registro
+
+```bash
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs "Encuentra un sistema de memoria para una IA" --tipo proyecto
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs proyecto github:HeyWillow/willow --para "asistente de voz de código abierto"
+NODE_USE_ENV_PROXY=1 node herramientas/buscador-habilidades/buscar.mjs comparar-proyectos "asistente de voz de código abierto" github:HeyWillow/willow github:pipecat-ai/pipecat github:saadkamal/opensky --guardar
+```
+
+**La ficha** (`josstyle.buscador.proyecto/1`) reúne:
+- identidad, clase y por qué;
+- el veredicto con sus pruebas y sus citas;
+- criterios y banderas;
+- tecnología;
+- ecosyste.ms;
+- secciones del README y **las órdenes con que dice que se arranca, para leerlas, nunca para ejecutarlas**;
+- el aviso de que adaptar un proyecto pasa por docs/28 y por Entorno 1.
+
+**La comparación** (`josstyle.buscador.comparacion/1`) ordena por ajuste y evaluación. Con `--guardar` queda en
+`registro.json` con su clase y su veredicto, y su informe en `informes/`. La primera guardada:
+`informes/2026-12-19-comparar-asistente-de-voz-de-codigo-abierto.md`.
+
+**La interfaz visual** usa el mismo motor (`/api/buscar`, `/api/proyecto`, `/api/comparar`). Cada tarjeta enseña:
+- el veredicto, la clase, la tecnología y la frase citada;
+- «Ver la ficha del proyecto»;
+- una casilla «Comparar».
+
+Comprobado en Chromium: cero errores de consola.
+
+### 12.6 Resultados reales (2026-12-19, con `--tipo proyecto`)
+
+| Necesidad | Primeros resultados | Descartados por no resolver |
+|---|---|---|
+| Sistema de memoria para una IA | topoteretes/cognee, supermemoryai/supermemory, mem0-mcp… | 15 |
+| Aplicación de gestión personal que podamos adaptar | surajverma/homehub, plantillas de panel personal… (con avisos de clase y de lenguaje) | 2 |
+| Agente que automatice tareas | langchain-ai/langchain, stablyai/orca… | 7 |
+| Análisis de vídeo | sherlockchou86/VideoPipe, videoflow/videoflow… | 32 |
+| Búsqueda semántica | deepset-ai/haystack, neuml/txtai… | 24 |
+| Asistentes de voz de código abierto | pipecat-ai/pipecat, saadkamal/opensky, HeyWillow/willow… | 23 |
+| Proyectos que podamos integrar en Jos Style | supabase/agent-skills, plantilla de Supabase y Next.js, aplicaciones con Supabase… | 19 |
+
+⚠️ **Las estrellas de GitHub no se verifican.** Algunos repositorios recientes tienen cifras desproporcionadas; por eso
+la adopción solo es uno de ocho criterios y el ajuste pesa el doble.
+
+### 12.7 Pruebas
+
+- `test-proyectos.mjs`: **90 comprobaciones**, sin red. Cubren:
+  - las siete necesidades de ejemplo;
+  - las clases;
+  - el veredicto, sus citas y los casos que lo bajan;
+  - las fuentes con su forma real;
+  - los identificadores raros;
+  - las órdenes del README;
+  - el encaje y las licencias;
+  - el plan de consultas dentro de los límites;
+  - el motor entero (solo queda el que resuelve), la ficha, la comparación, las fuentes declaradas, el servidor y la
+    interfaz.
+- Prueba de mutaciones: con el umbral del veredicto rebajado, con el lenguaje que no manda y con las clases leídas del
+  README, la suite se pone roja.
+- `test-universal.mjs`: 119.
+- `test.mjs`: 97.
+
+### 12.8 Pendiente
+
+| | Qué | Quién |
+|---|---|---|
+| 1 | Ampliar `CAPACIDADES` con las necesidades que salgan (recetas, finanzas de negocio…); hoy caen en «provisional» con aviso. | Entorno 3 |
+| 2 | Búsqueda semántica local (embeddings) como experimento, si el catálogo de capacidades se queda corto. Sin servicios de pago. | Entorno 3, con visto bueno |
+| 3 | Leer `package.json` de los finalistas de JavaScript para afinar el encaje (dependencias de servidor, ESM, React). | Entorno 3 |
+| 4 | Adaptar un proyecto concreto a JosStyle: diagnóstico de docs/28 en una rama `claude/integracion-<proyecto>` y autorización de Entorno 1. | Entorno 1 / Josué |

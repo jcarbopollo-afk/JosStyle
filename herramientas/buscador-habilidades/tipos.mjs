@@ -21,6 +21,7 @@ export const TIPOS = {
   mcp: { nombre: 'Servidor MCP', catalogos: ['registro MCP'], para: 'herramientas externas que Claude Code puede llamar (no entran en la aplicación)' },
   plugin: { nombre: 'Plugin de Claude Code', catalogos: ['directorio oficial de plugins'], para: 'paquetes de skills, órdenes, ganchos y MCP para Claude Code' },
   libreria: { nombre: 'Librería', catalogos: ['npm', 'github'], para: 'código que se importa en JosStyle (afecta a la aplicación)' },
+  proyecto: { nombre: 'Proyecto o aplicación', catalogos: ['GitHub', 'GitLab', 'Hugging Face'], para: 'proyectos completos, agentes y aplicaciones que se pueden adaptar o usar aparte' },
 }
 export const IDS_TIPOS = Object.keys(TIPOS)
 

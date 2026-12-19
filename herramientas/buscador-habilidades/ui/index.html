@@ -33,6 +33,10 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
   .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--linea); }
   .chip.aviso { border-color: var(--aviso); color: var(--aviso); }
+  .chip.bien { border-color: var(--acento); color: var(--acento); }
+  blockquote.cita, li.cita { margin: 4px 0; padding: 2px 10px; border-left: 3px solid var(--linea); color: var(--suave); font-size: 13px; font-style: italic; }
+  table.comparacion { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.comparacion th, table.comparacion td { border-bottom: 1px solid var(--linea); padding: 6px; text-align: left; }
   .chip.malo { border-color: var(--malo); color: var(--malo); }
   details summary { cursor: pointer; color: var(--acento); min-height: 32px; }
   ul.criterios { margin: 6px 0; padding-left: 18px; font-size: 13px; }
@@ -47,7 +51,7 @@
 <body>
 <main>
   <h1>Buscador universal de skills y proyectos</h1>
-  <p class="sub">Busca skills, servidores MCP, plugins de Claude Code y librerías, y evalúa cada uno: seguridad, licencia, procedencia, adopción y si encaja. Herramienta de desarrollo de JosStyle (Entorno 3): no instala nada.</p>
+  <p class="sub">Busca skills, servidores MCP, plugins de Claude Code, librerías y proyectos completos (GitHub, GitLab, Hugging Face), dice si cada proyecto resuelve de verdad lo pedido, y evalúa cada uno: seguridad, licencia, procedencia, adopción y si encaja. Herramienta de desarrollo de JosStyle (Entorno 3): no instala nada.</p>
   <form id="form">
     <div class="fila">
       <input id="q" type="search" name="q" placeholder="Qué necesitas, en español. Ej.: revisar la seguridad del código" aria-label="Qué necesitas" required maxlength="300">
@@ -60,7 +64,7 @@
   <section id="previos"></section>
   <section id="resultados"></section>
   <section id="vista" aria-live="polite"></section>
-  <p class="pie">Datos de skills.sh, el registro oficial de MCP, el directorio oficial de plugins de Claude Code, npm, GitHub y deps.dev en el momento de la búsqueda. Los números solo ordenan; ningún resultado se declara seguro. Las órdenes de instalación son manuales y se revisan antes.</p>
+  <p class="pie">Datos de skills.sh, el registro oficial de MCP, el directorio oficial de plugins de Claude Code, npm, GitHub, GitLab, Hugging Face, deps.dev y ecosyste.ms (CC-BY-SA-4.0) en el momento de la búsqueda. Los números solo ordenan; ningún resultado se declara seguro. Las órdenes de instalación son manuales y se revisan antes.</p>
 </main>
 <script src="/app.js" type="module"></script>
 </body>

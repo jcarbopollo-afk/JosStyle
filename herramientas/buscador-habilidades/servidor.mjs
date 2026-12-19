@@ -17,7 +17,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buscarUniversal, verSkill, ESQUEMA, FUENTES_POR_DEFECTO } from './motor.mjs'
+import { buscarUniversal, verSkill, verProyecto, compararProyectos, ESQUEMA, FUENTES_POR_DEFECTO } from './motor.mjs'
 import { TIPOS, IDS_TIPOS } from './tipos.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
@@ -53,6 +53,17 @@ export function crearServidor({ fuentes = FUENTES_POR_DEFECTO, leerRegistro = le
         } catch (e) {
           return json(/Identificador no válido/.test(e.message) ? 400 : 502, { error: e.message })
         }
+      }
+      // Ficha de un proyecto y comparación: datos, sin clonar ni instalar nada.
+      if (url.pathname === '/api/proyecto') {
+        const id = (url.searchParams.get('id') || '').slice(0, 300)
+        const para = (url.searchParams.get('para') || '').slice(0, 300)
+        try { return json(200, await verProyecto({ id, para, fuentes, hoy: hoy() })) } catch (e) { return json(/no válido/.test(e.message) ? 400 : /No se encontró/.test(e.message) ? 404 : 502, { error: e.message }) }
+      }
+      if (url.pathname === '/api/comparar') {
+        const ids = (url.searchParams.get('ids') || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 8)
+        const para = (url.searchParams.get('para') || '').slice(0, 300)
+        try { return json(200, await compararProyectos({ ids, para, fuentes, hoy: hoy() })) } catch (e) { return json(400, { error: e.message }) }
       }
       if (url.pathname === '/api/registro') {
         const r = await leerRegistro()

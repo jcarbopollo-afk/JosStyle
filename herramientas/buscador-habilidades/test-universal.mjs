@@ -52,7 +52,7 @@ const PLUGIN_EXTERNO = { name: 'supabase', description: 'Supabase database tools
 const PLUGIN_INTERNO = { name: 'frontend-design', description: 'Frontend design skill', source: './plugins/frontend-design' }
 
 // ───────────── tipos.mjs ─────────────
-t(IDS_TIPOS.join() === 'skill,mcp,plugin,libreria', 'cuatro tipos, skills primero')
+t(IDS_TIPOS.join() === 'skill,mcp,plugin,libreria,proyecto', 'cinco tipos, skills primero (proyecto, desde la cuarta entrega)')
 t(editorDe('anthropics/skills').conocido && editorDe('git+https://github.com/vercel/x.git').nombre === 'Vercel', 'editor conocido por dueño/repo y por URL de GitHub')
 t(!editorDe('https://calendarmcp.ai').conocido && editorDe('https://calendarmcp.ai').id === null, 'una URL que no es de GitHub no dice quién publica')
 t(!editorDe('anthropics-fake/skills').conocido, 'un dueño parecido no pasa por conocido')

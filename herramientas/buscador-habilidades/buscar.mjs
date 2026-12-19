@@ -14,6 +14,13 @@
 //   node .../buscar.mjs ver dueño/repo/skill [--json] [--archivo ruta]
 //       enseña una skill ENTERA como datos (SKILL.md, archivos, auditorías,
 //       evaluación) sin instalarla, sin copiarla a .claude/skills y sin ejecutar nada
+//   node .../buscar.mjs "un sistema de memoria para una IA" --tipo proyecto
+//       proyectos completos y aplicaciones (GitHub, GitLab, Hugging Face), con
+//       veredicto «¿lo resuelve?» y las frases del README que lo prueban
+//   node .../buscar.mjs proyecto github:dueño/repo [--para "necesidad"] [--json]
+//       ficha detallada de UN proyecto (clase, veredicto, licencia, seguridad,
+//       encaje en JosStyle, cómo dice el README que se arranca); no clona nada
+//   node .../buscar.mjs comparar-proyectos "necesidad" github:a/b github:c/d … [--json] [--guardar]
 //   node .../buscar.mjs fuentes [--json]   catálogos: activos, pendientes de autorización y descartados
 //   node .../buscar.mjs veredicto <id> <sin_revisar|recomendada|candidata|descartada|integrada> "motivo"
 //   node .../buscar.mjs cerrar <n.º de investigación> "conclusión"
@@ -27,7 +34,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { entenderNecesidad, buscarEnRegistro, fusionar, evaluar, relevancia, ordenFinal, claveRepo, esSubpaquete, anotarInvestigacion, informeMarkdown, normalizar, VEREDICTOS } from './nucleo.mjs'
 import { enriquecer } from './fuentes.mjs'
-import { buscarUniversal, informeUniversal, ESQUEMA, verSkill } from './motor.mjs'
+import { buscarUniversal, informeUniversal, ESQUEMA, verSkill, verProyecto, compararProyectos, informeProyecto, informeComparacion } from './motor.mjs'
 import { FUENTES_CATALOGO } from './catalogos.mjs'
 import { IDS_TIPOS, sinEscapes } from './tipos.mjs'
 
@@ -43,7 +50,7 @@ const hoyLocal = () => new Date().toLocaleDateString('sv-SE')
 const args = process.argv.slice(2)
 const flag = (n) => args.includes(n)
 const valor = (n, def) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : def }
-const CON_VALOR = ['--limite', '--tipo', '--editor', '--archivo']
+const CON_VALOR = ['--limite', '--tipo', '--editor', '--archivo', '--para']
 const posicionales = args.filter((a, i) => !a.startsWith('--') && !CON_VALOR.includes(args[i - 1]))
 
 async function main() {
@@ -65,6 +72,25 @@ async function main() {
     const archivo = valor('--archivo', null)
     if (flag('--json')) { console.log(JSON.stringify(v, null, 2)); return }
     console.log(informeSkill(v, archivo))
+    return
+  }
+  if (orden === 'proyecto') {
+    const f = await verProyecto({ id: posicionales[1], para: valor('--para', ''), op: { sinCache: flag('--sin-cache') } })
+    console.log(flag('--json') ? JSON.stringify(f, null, 2) : sinEscapes(informeProyecto(f)))
+    return
+  }
+  if (orden === 'comparar-proyectos') {
+    const [, para, ...ids] = posicionales
+    const r = await compararProyectos({ ids, para, op: { sinCache: flag('--sin-cache') } })
+    const md = informeComparacion(r)
+    console.log(flag('--json') ? JSON.stringify(r, null, 2) : sinEscapes(md))
+    if (flag('--guardar')) {
+      const registro = await leerRegistro()
+      const candidatos = r.fichas.map((f) => ({ id: f.id, nombre: f.nombre, repositorio: f.url, descripcion: f.descripcion, licencia: f.licencia, estrellas: f.datos.estrellas, ultimaActividad: f.datos.ultimaActividad, evaluacion: f.evaluacion }))
+      const nuevo = anotarInvestigacion(registro, { necesidad: para, terminos: [], candidatos, fecha: r.fecha })
+      for (const f of r.fichas) Object.assign(nuevo.soluciones[f.id], { tipo: 'proyecto', clase: f.clase, ajuste: f.ajuste.veredicto })
+      await guardarTodo(nuevo, `comparar ${para}`, null, null, r.fecha, md, true)
+    }
     return
   }
   if (orden === 'veredicto') {
@@ -146,7 +172,7 @@ async function guardarUniversal(registro, r, md) {
     evaluacion: x.evaluacion,
   }))
   const nuevo = anotarInvestigacion(registro, { necesidad: r.necesidad, terminos: r.entendida.terminos, candidatos, fecha: r.fecha })
-  for (const x of r.resultados) nuevo.soluciones[x.id].tipo = x.tipo
+  for (const x of r.resultados) Object.assign(nuevo.soluciones[x.id], { tipo: x.tipo, ...(x.clase ? { clase: x.clase, ajuste: x.ajuste.veredicto } : {}) })
   await guardarTodo(nuevo, r.necesidad, null, null, r.fecha, md, true)
 }
 
