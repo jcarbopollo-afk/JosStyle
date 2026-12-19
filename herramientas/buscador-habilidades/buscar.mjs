@@ -21,6 +21,8 @@
 //       ficha detallada de UN proyecto (clase, veredicto, licencia, seguridad,
 //       encaje en JosStyle, cómo dice el README que se arranca); no clona nada
 //   node .../buscar.mjs comparar-proyectos "necesidad" github:a/b github:c/d … [--json] [--guardar]
+//   node .../buscar.mjs capacidades [--pendientes] [--json]   el catálogo de capacidades y las que faltan
+//       (las búsquedas provisionales se apuntan en capacidades-pendientes.json; --no-anotar lo evita)
 //   node .../buscar.mjs fuentes [--json]   catálogos: activos, pendientes de autorización y descartados
 //   node .../buscar.mjs veredicto <id> <sin_revisar|recomendada|candidata|descartada|integrada> "motivo"
 //   node .../buscar.mjs cerrar <n.º de investigación> "conclusión"
@@ -37,6 +39,7 @@ import { enriquecer } from './fuentes.mjs'
 import { buscarUniversal, informeUniversal, ESQUEMA, verSkill, verProyecto, compararProyectos, informeProyecto, informeComparacion } from './motor.mjs'
 import { FUENTES_CATALOGO } from './catalogos.mjs'
 import { IDS_TIPOS, sinEscapes } from './tipos.mjs'
+import { CAPACIDADES, catalogoPorCategoria, anotarCapacidadPendiente } from './capacidades.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const REGISTRO = join(AQUI, 'registro.json')
@@ -46,6 +49,9 @@ const leerRegistro = async () => {
 }
 const guardarRegistro = (r) => writeFile(REGISTRO, JSON.stringify(r, null, 2) + '\n')
 const hoyLocal = () => new Date().toLocaleDateString('sv-SE')
+const PENDIENTES = join(AQUI, 'capacidades-pendientes.json')
+const leerPendientes = async () => { try { return JSON.parse(await readFile(PENDIENTES, 'utf8')) } catch { return { pendientes: [] } } }
+const guardarPendientes = (p) => writeFile(PENDIENTES, JSON.stringify(p, null, 2) + '\n')
 
 const args = process.argv.slice(2)
 const flag = (n) => args.includes(n)
@@ -65,6 +71,20 @@ async function main() {
     if (flag('--json')) { console.log(JSON.stringify(FUENTES_CATALOGO, null, 2)); return }
     const ICONO = { activa: '✔', opcional_pendiente: '⏸', candidata: '◌', descartada: '✖' }
     for (const x of FUENTES_CATALOGO) console.log(`${ICONO[x.estado] || '·'} ${x.id} (${x.tipo}, ${x.estado}${x.prioridad ? `, prioridad ${x.prioridad}` : ''}${x.clave ? ', pide clave' : ''})\n    ${x.uso}\n    ${x.condiciones}`)
+    return
+  }
+  if (orden === 'capacidades') {
+    if (flag('--pendientes')) {
+      const p = await leerPendientes()
+      if (flag('--json')) { console.log(JSON.stringify(p, null, 2)); return }
+      if (!p.pendientes.length) { console.log('No hay capacidades pendientes: ninguna búsqueda ha tenido que ir en modo provisional.'); return }
+      for (const x of p.pendientes) console.log(sinEscapes(`· ${x.clave} — ${x.veces} vez/veces (${x.primera} → ${x.ultima})\n    inglés: ${x.terminosIngles.join(', ') || '—'} · sin traducir: ${x.sinTraducir.join(', ') || '—'}\n    ej.: «${x.ejemplos.at(-1)}»`))
+      return
+    }
+    const cat = catalogoPorCategoria()
+    if (flag('--json')) { console.log(JSON.stringify({ categorias: cat, total: CAPACIDADES.length }, null, 2)); return }
+    for (const g of cat) console.log(`${g.nombre}\n${g.capacidades.map((c) => `  · ${c.id} — ${c.nombre} (p. ej. «${c.ejemplo}»)`).join('\n')}`)
+    console.log(`\n${CAPACIDADES.length} capacidades en ${cat.length} categorías. Las que faltan: buscar.mjs capacidades --pendientes`)
     return
   }
   if (orden === 'ver') {
@@ -163,6 +183,13 @@ async function main() {
   const md = informeUniversal(r)
   console.log(flag('--json') ? JSON.stringify(r, null, 2) : sinEscapes(md))
   if (flag('--guardar')) await guardarUniversal(registro, r, md)
+  // Una búsqueda que tuvo que ir en modo provisional es una capacidad que
+  // falta en el catálogo: se apunta (sin red, solo este archivo local).
+  const ep = r.entendida.proyecto
+  if (ep && ep.capacidades.some((c) => c.provisional) && !flag('--no-anotar')) {
+    await guardarPendientes(anotarCapacidadPendiente(await leerPendientes(), { necesidad: r.necesidad, capacidades: ep.capacidades }, r.fecha))
+    if (!flag('--json')) console.error('· Capacidad que falta apuntada en capacidades-pendientes.json (buscar.mjs capacidades --pendientes).')
+  }
 }
 
 async function guardarUniversal(registro, r, md) {

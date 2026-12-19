@@ -16,6 +16,8 @@ import * as fuentesReales from './fuentes.mjs'
 import * as catalogosReales from './catalogos.mjs'
 import * as proyectosReales from './proyectos.mjs'
 import { entenderProyecto, CLASES } from './capacidades.mjs'
+import { valorarProyecto, NIVELES, NIVELES_ESFUERZO, DIMENSIONES } from './fichaProyecto.mjs'
+import { resumenPaquete } from './analisisPaquete.mjs'
 
 export const ESQUEMA = 'josstyle.buscador/1'
 export const FUENTES_POR_DEFECTO = { ...fuentesReales, ...catalogosReales, ...proyectosReales }
@@ -172,20 +174,27 @@ async function buscarPluginsTipo(entendida, ctx) {
 // mucho): una por palabras y otra por su topic principal; plantillas si se
 // pide adaptar una aplicación; GitLab una vez; Hugging Face solo para IA.
 export function planProyectos(ep) {
-  const caps = (ep.capacidades || []).slice(0, 2)
+  // Hasta tres capacidades: las dos primeras con su consulta y su topic, la
+  // tercera solo con su consulta. GitHub sigue con cinco consultas como mucho.
+  const caps = (ep.capacidades || []).slice(0, 3)
   const github = []
-  for (const c of caps) {
+  caps.forEach((c, i) => {
     if (c.consultas?.[0]) github.push({ texto: c.consultas[0] })
-    if (c.topics?.[0] && !c.provisional) github.push({ topic: c.topics[0] })
-  }
+    if (i < 2 && c.topics?.[0] && !c.provisional) github.push({ topic: c.topics[0] })
+  })
   if (caps[0] && (ep.clasePedida === 'plantilla' || (ep.clasePedida === 'aplicacion' && (ep.restricciones || []).includes('josstyle')))) github.push({ texto: caps[0].consultas[0], plantilla: true, estrellasMin: 5 })
+  // Una provisional pide menos estrellas (10): lo que busca es más raro.
+  if (caps[0]?.provisional) for (const g of github) g.estrellasMin = Math.min(g.estrellasMin ?? 20, 10)
   const gitlab = caps[0]?.consultas?.[0] ? [caps[0].consultas[0]] : []
   const hf = []
   for (const c of caps) {
     if (c.hf === 'spaces' || c.hf === 'ambos') hf.push({ q: c.consultas[0], clase: 'spaces' })
     if (c.hf === 'models' || c.hf === 'ambos') hf.push({ q: c.consultas[0].split(' ').slice(0, 2).join(' '), clase: 'models' })
   }
-  return { github: github.slice(0, 5), gitlab, hf: hf.slice(0, 2) }
+  // Si hay una plantilla, se queda aunque se pase de cinco: es lo que se pidió.
+  const plantilla = github.find((g) => g.plantilla)
+  const sinPlantilla = github.filter((g) => !g.plantilla).slice(0, plantilla ? 4 : 5)
+  return { github: plantilla ? [...sinPlantilla, plantilla] : sinPlantilla, gitlab, hf: hf.slice(0, 2) }
 }
 
 // Un proyecto entero: README, ficha de ecosyste.ms (si se pide) y evaluación.
@@ -210,7 +219,9 @@ async function buscarProyectosTipo(entendida, ctx) {
   const { f, op, limite, avisos } = ctx
   const ep = entendida.proyecto
   if (!ep || ep.capacidades.length === 0) { avisos.push('Proyectos: no se ha entendido qué capacidad se busca.'); return [] }
-  if (ep.capacidades.some((c) => c.provisional)) avisos.push(`Proyectos: no hay una capacidad del catálogo para esto; se busca con las palabras tal cual y el veredicto es menos fiable. Se puede ampliar CAPACIDADES en capacidades.mjs.`)
+  const prov = ep.capacidades.find((c) => c.provisional)
+  if (prov) avisos.push(`Proyectos: no hay una capacidad del catálogo para esto. Búsqueda PROVISIONAL con «${prov.consultas.join('», «')}»${prov.sinTraducir?.length ? ` (sin traducir: ${prov.sinTraducir.join(', ')})` : ''}: el veredicto sale de coincidencias de palabras, nunca pasa de «parcial» y es poco fiable. Se puede ampliar CAPACIDADES en catalogoCapacidades.mjs; la CLI lo apunta en capacidades-pendientes.json.`)
+  else if (ep.palabrasSinCapacidad?.length) avisos.push(`Proyectos: estas palabras no las explica ninguna capacidad y no se han buscado: ${ep.palabrasSinCapacidad.join(', ')}.`)
   const plan = planProyectos(ep)
   const porId = new Map()
   const meter = (l) => { for (const c of l) if (!porId.has(c.id)) porId.set(c.id, c) }
@@ -225,6 +236,7 @@ async function buscarProyectosTipo(entendida, ctx) {
     .sort((a, b) => (b.pre.ajuste.nota - a.pre.ajuste.nota) || ((b.c.estrellas ?? 0) - (a.c.estrellas ?? 0)))
     .slice(0, Math.min(16, limite * 3)).map((x) => x.c)
   const evaluados = await enParalelo(prelim, 4, (c, k) => evaluarCandidatoProyecto(c, ep, ctx, { conEco: k < limite * 2 }))
+  ctx.encontradosProyecto = porId.size
   ctx.descartadosProyecto = evaluados.filter((c) => c.evaluacion.ajuste.veredicto === 'no_resuelve').length + Math.max(0, porId.size - prelim.length)
   return evaluados.filter((c) => c.evaluacion.ajuste.veredicto !== 'no_resuelve' && c.evaluacion.clase !== 'lista')
 }
@@ -283,7 +295,7 @@ export async function buscarUniversal({ necesidad, tipos = IDS_TIPOS, limite = 5
       .map((c) => ({ ...c, tipo, evaluacion: tipo === 'proyecto' ? c.evaluacion : evaluarPorTipo({ ...c, tipo }, hoy, entendida, evaluar) }))
       .sort((a, b) => ordenFinal(b) - ordenFinal(a))
       .slice(0, limite)
-    porTipo[tipo] = { encontrados: candidatos.length, mostrados: evaluados.length, catalogos: TIPOS[tipo].catalogos, ...(tipo === 'proyecto' ? { descartadosPorNoResolver: ctx.descartadosProyecto ?? 0 } : {}) }
+    porTipo[tipo] = { encontrados: tipo === 'proyecto' && ctx.encontradosProyecto != null ? ctx.encontradosProyecto : candidatos.length, mostrados: evaluados.length, catalogos: TIPOS[tipo].catalogos, ...(tipo === 'proyecto' ? { descartadosPorNoResolver: ctx.descartadosProyecto ?? 0 } : {}) }
     resultados.push(...evaluados.map(aResultado))
   }
   // A igual orden, manda la prioridad del catálogo: skills.sh primero.
@@ -298,7 +310,7 @@ export async function buscarUniversal({ necesidad, tipos = IDS_TIPOS, limite = 5
     tipos: pedidos,
     editor: editor || null,
     catalogos: catalogosUsados(fuentes, pedidos),
-    entendida: { terminos: entendida.terminos, sueltas: entendida.sueltas, ...(entendida.proyecto ? { proyecto: { capacidades: entendida.proyecto.capacidades.map((c) => ({ id: c.id, nombre: c.nombre, provisional: !!c.provisional })), clasePedida: entendida.proyecto.clasePedida, restricciones: entendida.proyecto.restricciones } } : {}), consultas: Object.fromEntries(pedidos.map((t) => [t, consultasPara(t, entendida)])) },
+    entendida: { terminos: entendida.terminos, sueltas: entendida.sueltas, ...(entendida.proyecto ? { proyecto: resumenEntendida(entendida.proyecto) } : {}), consultas: Object.fromEntries(pedidos.map((t) => [t, consultasPara(t, entendida)])) },
     previos: registro ? resumenPrevios(buscarEnRegistro(registro, texto)) : { investigaciones: [], soluciones: [] },
     porTipo,
     resultados,
@@ -392,13 +404,26 @@ export async function verSkill({ id, op = {}, hoy = new Date(), fuentes = FUENTE
 
 const idFicha = (c) => ({ github: `github:${c.nombre}`, gitlab: `gitlab:${c.ruta || c.nombre}`, 'huggingface-space': `hf-space:${c.nombre}`, 'huggingface-model': `hf-model:${c.nombre}` })[c.origenCatalogo] || null
 
+// Lo que se entendió de una petición de proyecto, sin las listas internas.
+export function resumenEntendida(ep) {
+  return {
+    capacidades: ep.capacidades.map((c) => ({ id: c.id, nombre: c.nombre, categoria: c.categoria || null, activadaPor: c.activadaPor || '', provisional: !!c.provisional, ...(c.provisional ? { consultas: c.consultas, traducidas: c.traducidas || [], sinTraducir: c.sinTraducir || [] } : {}) })),
+    relacionadas: ep.relacionadas || [],
+    categorias: ep.categorias || [],
+    clasePedida: ep.clasePedida,
+    restricciones: ep.restricciones,
+    palabrasSinCapacidad: ep.palabrasSinCapacidad || [],
+    confianza: ep.confianza || null,
+  }
+}
+
 export const ESQUEMA_PROYECTO = 'josstyle.buscador.proyecto/1'
 
 // La ficha detallada de UN proyecto: qué es, si resuelve `para` (la
 // necesidad, opcional), con qué pruebas, cómo de vivo y de seguro está, su
 // licencia vista para adaptarlo, cómo encaja en JosStyle y cómo dice el README
 // que se arranca. Todo como datos: nada se clona, instala ni ejecuta.
-export async function verProyecto({ id, para = '', op = {}, hoy = new Date(), fuentes = FUENTES_POR_DEFECTO } = {}) {
+export async function verProyecto({ id, para = '', op = {}, hoy = new Date(), fuentes = FUENTES_POR_DEFECTO, conPaquete = true } = {}) {
   const ref = fuentes.leerIdProyecto(id)
   if (!ref) throw new Error('Identificador no válido. Formas: github:dueño/repo, una URL de GitHub, gitlab:ruta, hf-space:dueño/nombre o hf-model:dueño/nombre.')
   const avisos = []
@@ -408,6 +433,16 @@ export async function verProyecto({ id, para = '', op = {}, hoy = new Date(), fu
   const x = await evaluarCandidatoProyecto(c, ep, { f: fuentes, op, avisos, hoy })
   const e = x.evaluacion
   const plano = x.readmeTexto ? textoDeReadmeMotor(x.readmeTexto) : ''
+  // package.json: se lee como texto. Nunca lanza: un fallo es un estado.
+  let paquete = null
+  if (conPaquete && fuentes.analizarPaqueteProyecto) {
+    const josstyle = fuentes.leerPaqueteJosStyle ? await fuentes.leerPaqueteJosStyle() : null
+    try { paquete = await fuentes.analizarPaqueteProyecto(x, op, { josstyle }) } catch (err) { paquete = { estado: 'inaccesible', aplicable: false, texto: 'No se pudo leer el repositorio o el archivo: el análisis técnico queda sin hacer', motivo: err.message } }
+    for (const a of paquete?.avisos || []) avisos.push(a)
+  }
+  const secciones = x.readmeTexto ? fuentes.seccionesDelReadme(x.readmeTexto) : []
+  const ordenes = x.readmeTexto ? fuentes.ordenesDelReadme(x.readmeTexto) : []
+  const { valoracion, procedencia } = valorarProyecto({ x, e, paquete, para: ep.necesidad, hoy, secciones, ordenes })
   return {
     esquema: ESQUEMA_PROYECTO,
     fecha: hoy.toLocaleDateString('sv-SE'),
@@ -426,7 +461,11 @@ export async function verProyecto({ id, para = '', op = {}, hoy = new Date(), fu
     stack: e.stack,
     datos: { estrellas: x.estrellas ?? null, forks: x.forks ?? null, descargas: x.descargas ?? null, lenguaje: x.lenguaje ?? null, ultimaActividad: x.ultimaActividad ?? null, creado: x.creado ?? null, archivado: !!x.archivado, plantilla: !!x.plantilla, topics: x.palabrasClave || [] },
     eco: x.eco || null,
-    readme: x.readmeUrl ? { url: x.readmeUrl, secciones: fuentes.seccionesDelReadme(x.readmeTexto), resumen: plano.replace(/\s+/g, ' ').trim().slice(0, 1200), ordenes: fuentes.ordenesDelReadme(x.readmeTexto) } : null,
+    readme: x.readmeUrl ? { url: x.readmeUrl, secciones, resumen: plano.replace(/\s+/g, ' ').trim().slice(0, 1200), ordenes } : null,
+    paquete,
+    valoracion,
+    procedencia,
+    entendida: ep.necesidad ? resumenEntendida(ep) : null,
     instalacion: { orden: null, aviso: 'Nada se clona ni se instala desde aquí. Las órdenes del README son para leerlas; adaptar un proyecto a JosStyle pasa por el diagnóstico de docs/28 y la autorización de Entorno 1.' },
     aviso: AVISO_CONTENIDO,
     avisos,
@@ -470,20 +509,64 @@ export function informeProyecto(f) {
     if (f.readme.secciones.length) l.push(`- Secciones del README: ${f.readme.secciones.join(' · ')}`)
     if (f.readme.ordenes.length) l.push('- Cómo dice el README que se arranca (para LEERLO, no se ejecuta):', ...f.readme.ordenes.map((o) => `    ${o}`))
   }
+  if (f.valoracion) {
+    l.push('', '## Valoración razonada', '', '_Por niveles y con su motivo; ningún número inventado. Entre corchetes, de dónde sale._', '')
+    for (const [k, nombre] of Object.entries(DIMENSIONES)) {
+      const x = f.valoracion[k]
+      if (!x) continue
+      l.push(`- **${nombre}: ${(k === 'esfuerzo' ? NIVELES_ESFUERZO : NIVELES)[x.nivel] || x.nivel}** [${x.procedencia}] — ${x.texto}`)
+    }
+  }
+  if (f.paquete) l.push('', ...informePaquete(f.paquete))
+  if (f.procedencia) {
+    const p = f.procedencia
+    l.push('', '## De dónde sale cada dato', '')
+    l.push('**Comprobado** (lo hemos visto):', ...p.comprobado.map((d) => `- ${d.dato}: ${d.valor} _(${d.fuente})_`), '')
+    l.push('**Declarado** (lo dicen sus autores):', ...p.declarado.map((d) => `- ${d.dato}: ${d.valor} _(${d.fuente})_`), '')
+    l.push('**Inferido** (lo deduce el buscador):', ...p.inferido.map((d) => `- ${d.dato}: ${d.valor} _(${d.fuente})_`), '')
+    l.push('**Desconocido / sin verificar**:', ...p.desconocido.map((d) => `- ${d.dato}: ${d.motivo}`))
+  }
   l.push('', f.instalacion.aviso)
   if (f.avisos.length) l.push('', ...f.avisos.map((a) => `- ${a}`))
   return l.join('\n')
 }
 
+// El análisis de package.json en Markdown.
+export function informePaquete(a) {
+  const l = ['## Análisis técnico (package.json)', '']
+  if (a.estado !== 'analizado') { l.push(`${a.texto}.${a.motivo ? ` ${a.motivo}` : ''}`); return l }
+  l.push(`_Leído de ${a.url || a.ruta}. Nada se ha instalado ni ejecutado._${a.nota ? ` ${a.nota}` : ''}${a.notaLenguaje ? ` ${a.notaLenguaje}` : ''}`, '')
+  const id = a.identidad
+  l.push(`- Paquete: ${id.nombre || '—'}${id.version ? ` ${id.version}` : ''} · ${id.tipoModulo}${id.privado ? ' · privado' : ''}${id.licenciaDeclarada ? ` · licencia declarada ${id.licenciaDeclarada}` : ''} [declarado]`)
+  l.push(`- Dependencias: ${a.dependencias.produccion} de producción, ${a.dependencias.desarrollo} de desarrollo${a.dependencias.pares ? `, ${a.dependencias.pares} pares` : ''} [declarado]`)
+  if (a.dependencias.lista.produccion.length) l.push(`    producción: ${a.dependencias.lista.produccion.slice(0, 25).map((d) => `${d.nombre} ${d.version}`).join(', ')}${a.dependencias.produccion > 25 ? '…' : ''}`)
+  l.push(`- Frameworks: ${a.frameworks.lista.map((f) => `${f.nombre}${f.mayor ? ` ${f.mayor}` : ''}`).join(', ') || 'ninguno reconocido'} [inferido]`)
+  if (Object.keys(a.requisitos.motores).length) l.push(`- Requisitos: ${Object.entries(a.requisitos.motores).map(([k, v]) => `${k} ${v}`).join(', ')} [declarado]`)
+  l.push(`- Gestor de paquetes: ${a.gestor.nombre || '—'} — ${a.gestor.texto} [${a.gestor.procedencia}]`)
+  if (a.requisitos.monorepo) l.push(`- Monorepo${a.requisitos.workspaces ? `: ${a.requisitos.workspaces.join(', ')}` : ''}`)
+  if (a.scripts.lista.length) {
+    l.push(`- Scripts (${a.scripts.aviso}):`)
+    for (const sc of a.scripts.lista.slice(0, 15)) l.push(`    ${sc.alInstalar ? '⚠️ ' : ''}${sc.nombre}: ${sc.orden}${sc.sospechas.length ? `  ← ${sc.sospechas.join(', ')}` : ''}`)
+  }
+  l.push(`- Servicios externos: ${a.servicios.lista.length ? a.servicios.lista.map((s) => `${s.servicio} (${s.tipo}; ${s.coste})`).join(' · ') : 'ningún SDK de servicio conocido'} [inferido]`)
+  if (a.choques.lista.length) l.push(`- Choques con JosStyle: ${a.choques.lista.map((c) => `${c.paquete} — ${c.motivo}`).join(' · ')}`)
+  l.push(`- **Compatibilidad: ${a.compatibilidad.texto}** [inferido]`)
+  for (const x of a.compatibilidad.contra) l.push(`    − ${x}`)
+  for (const x of a.compatibilidad.favor) l.push(`    + ${x}`)
+  l.push(`    ${a.compatibilidad.aviso}`)
+  if (a.señales.length) l.push('- Señales:', ...a.señales.map((x) => `    · ${x.texto}`))
+  return l
+}
+
 export function informeComparacion(r) {
   const l = [`# Comparación de proyectos: ${r.para}`, '', `_${r.fecha} · Entorno 3 — Buscador universal_`, '',
-    '| # | Proyecto | Clase | ¿Resuelve? | Total | Licencia | Actividad | Encaje en JosStyle | Señales |', '|---|---|---|---|---|---|---|---|---|']
+    '| # | Proyecto | Clase | ¿Resuelve? | Total | Licencia | Actividad | Tecnología (package.json) | Esfuerzo | Señales |', '|---|---|---|---|---|---|---|---|---|---|']
   r.fichas.forEach((f, i) => {
     const e = f.evaluacion
-    l.push(`| ${i + 1} | [${f.nombre}](${f.url}) | ${f.clase} | ${f.ajuste.veredicto} (${f.ajuste.nota}) | ${e.bloqueado ? '⛔ ' : ''}${e.total ?? '—'} | ${f.licencia || '—'} (${e.licencia.comercial}) | ${e.criterios.actividad?.puntos ?? '—'} | ${e.criterios.compatibilidad?.puntos ?? '—'} | ${e.banderas.map((b) => b.id).join(', ') || '—'} |`)
+    l.push(`| ${i + 1} | [${f.nombre}](${f.url}) | ${f.clase} | ${f.ajuste.veredicto} (${f.ajuste.nota}) | ${e.bloqueado ? '⛔ ' : ''}${e.total ?? '—'} | ${f.licencia || '—'} (${e.licencia.comercial}) | ${e.criterios.actividad?.puntos ?? '—'} | ${f.paquete ? resumenPaquete(f.paquete) : '—'} | ${f.valoracion ? NIVELES_ESFUERZO[f.valoracion.esfuerzo.nivel] : '—'} | ${e.banderas.map((b) => b.id).join(', ') || '—'} |`)
   })
   l.push('')
-  for (const f of r.fichas) l.push(`- **${f.nombre}**: ${f.ajuste.texto}. ${f.evaluacion.criterios.compatibilidad.motivo}`)
+  for (const f of r.fichas) l.push(`- **${f.nombre}**: ${f.ajuste.texto}. ${f.valoracion ? `Compatibilidad: ${NIVELES[f.valoracion.compatibilidad.nivel].toLowerCase()} — ${f.valoracion.compatibilidad.texto}` : f.evaluacion.criterios.compatibilidad.motivo}`)
   if (r.avisos.length) l.push('', '## Avisos', ...r.avisos.map((a) => `- ${a}`))
   l.push('', '---', `_${r.nota}_`)
   return l.join('\n')
@@ -519,6 +602,12 @@ export function validarResultado(r) {
 export function informeUniversal(r) {
   const l = [`# Búsqueda universal: ${r.necesidad}`, '', `_${r.fecha} · Entorno 3 — Buscador universal · tipos: ${r.tipos.map((t) => TIPOS[t].nombre).join(', ')}_`, '']
   l.push(`**Entendido como:** ${r.entendida.terminos.join(', ') || '—'}${r.entendida.sueltas.length ? ` · sueltas: ${r.entendida.sueltas.join(', ')}` : ''}`, '')
+  const ep = r.entendida.proyecto
+  if (ep) {
+    l.push(`**Capacidades (proyectos):** ${ep.capacidades.map((c) => c.provisional ? `⚠️ ${c.nombre} — PROVISIONAL, poco fiable` : `${c.nombre}${c.categoria ? ` (${c.categoria})` : ''}`).join(' · ') || '—'}`)
+    if (ep.relacionadas.length) l.push(`**Relacionadas (no se exigen):** ${ep.relacionadas.map((x) => x.nombre).join(' · ')}`)
+    l.push('')
+  }
   if (r.previos.investigaciones.length || r.previos.soluciones.length) {
     l.push('## Ya investigado antes', '')
     for (const i of r.previos.investigaciones) l.push(`- ${i.fecha}: «${i.necesidad}» — ${i.estado}${i.conclusion ? ` — ${i.conclusion}` : ''}`)
@@ -532,7 +621,7 @@ export function informeUniversal(r) {
     l.push(`| # | Nombre | Editor | ${tipo === 'proyecto' ? '¿Resuelve?' : 'Rel.'} | Total | Seguridad | Licencia | Señales |`, '|---|---|---|---|---|---|---|---|')
     lista.forEach((x, i) => {
       const e = x.evaluacion
-      l.push(`| ${i + 1} | [${x.nombre}](${x.url || '#'}) | ${x.editor.conocido ? '✓ ' : ''}${x.editor.nombre}${x.clase ? ` · ${x.clase}` : ''} | ${x.ajuste ? `${x.ajuste.veredicto} ${x.ajuste.nota}` : x.relevancia} | ${e.bloqueado ? '⛔ ' : ''}${e.total ?? '—'} | ${e.criterios.seguridad?.puntos ?? '—'} | ${e.licencia.comercial} | ${e.banderas.map((b) => b.id).join(', ') || '—'} |`)
+      l.push(`| ${i + 1} | [${x.nombre}](${x.url || '#'}) | ${x.editor.conocido ? '✓ ' : ''}${x.editor.nombre}${x.clase ? ` · ${x.clase}` : ''} | ${x.ajuste ? `${x.ajuste.veredicto} ${x.ajuste.nota}${x.ajuste.confianza === 'baja' ? ' ⚠️ poco fiable' : ''}` : x.relevancia} | ${e.bloqueado ? '⛔ ' : ''}${e.total ?? '—'} | ${e.criterios.seguridad?.puntos ?? '—'} | ${e.licencia.comercial} | ${e.banderas.map((b) => b.id).join(', ') || '—'} |`)
     })
     l.push('')
     for (const x of lista) {

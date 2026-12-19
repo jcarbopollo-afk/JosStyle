@@ -43,6 +43,7 @@ function tarjeta(x) {
     const ok = x.ajuste.veredicto === 'resuelve'
     t.append(el('div', { class: 'chips' },
       el('span', { class: `chip ${ok ? 'bien' : 'aviso'}`, text: `${x.ajuste.texto} · ${x.ajuste.nota}/10` }),
+      x.ajuste.confianza === 'baja' ? el('span', { class: 'chip malo', title: 'No hay una capacidad del catálogo para esta petición: solo coincidencias de palabras.', text: 'poco fiable (provisional)' }) : null,
       el('span', { class: 'chip', text: x.claseNombre }),
       ...(x.stack || []).slice(0, 5).map((s) => el('span', { class: 'chip', text: s }))))
     for (const cap of x.ajuste.capacidades) for (const ci of cap.citas.slice(0, 1)) t.append(el('blockquote', { class: 'cita', text: ci.texto }))
@@ -106,11 +107,57 @@ async function verProyecto(id, boton) {
     if (f.stack.length) caja.append(el('p', { class: 'meta', text: `Tecnología: ${f.stack.join(', ')}` }))
     if (f.readme?.secciones?.length) caja.append(el('p', { class: 'meta', text: `Secciones del README: ${f.readme.secciones.join(' · ')}` }))
     if (f.readme?.ordenes?.length) caja.append(el('h3', { text: 'Cómo dice el README que se arranca (para leerlo, no se ejecuta)' }), el('pre', { class: 'contenido', text: f.readme.ordenes.join('\n') }))
+    if (f.valoracion) caja.append(...seccionValoracion(f.valoracion))
+    if (f.paquete) caja.append(...seccionPaquete(f.paquete))
+    if (f.procedencia) caja.append(...seccionProcedencia(f.procedencia))
     caja.append(el('p', { class: 'meta', text: f.instalacion.aviso }))
     caja.scrollIntoView({ behavior: 'smooth', block: 'start' })
   } catch (err) {
     caja.replaceChildren(el('p', { class: 'meta', text: `No se pudo leer el proyecto: ${err.message}` }))
   } finally { boton.disabled = false }
+}
+
+// Las nueve valoraciones: nivel, motivo y de dónde sale. Ningún número.
+const NOMBRE_DIM = { relevancia: 'Relevancia para lo pedido', funcionalidad: 'Funcionalidad real', madurez: 'Madurez y actividad', documentacion: 'Documentación', licencia: 'Licencia', seguridad: 'Seguridad', compatibilidad: 'Compatibilidad con JosStyle', esfuerzo: 'Esfuerzo estimado de integración', dependencias: 'Dependencias externas y posibles costes' }
+const NOMBRE_NIVEL = { favorable: 'Favorable', con_reservas: 'Con reservas', desfavorable: 'Desfavorable', no_se_sabe: 'No se sabe', no_aplica: 'No aplica', bajo: 'Bajo', medio: 'Medio', alto: 'Alto', muy_alto: 'Muy alto' }
+const CLASE_NIVEL = { favorable: 'bien', bajo: 'bien', con_reservas: 'aviso', medio: 'aviso', desfavorable: 'malo', alto: 'malo', muy_alto: 'malo' }
+function seccionValoracion(val) {
+  const ul = el('ul', { class: 'criterios valoracion' })
+  for (const [k, nombre] of Object.entries(NOMBRE_DIM)) {
+    const x = val[k]
+    if (!x) continue
+    ul.append(el('li', {}, el('span', { class: `chip ${CLASE_NIVEL[x.nivel] || ''}`, text: `${nombre}: ${NOMBRE_NIVEL[x.nivel] || x.nivel}` }), el('span', { class: 'meta', text: ` [${x.procedencia}] ${x.texto}` })))
+  }
+  return [el('h3', { text: 'Valoración razonada (niveles con su motivo; ningún número inventado)' }), ul]
+}
+function seccionPaquete(a) {
+  const out = [el('h3', { text: 'Análisis técnico (package.json) — nada se instala ni se ejecuta' })]
+  if (a.estado !== 'analizado') { out.push(el('p', { class: 'meta', text: `${a.texto}.${a.motivo ? ` ${a.motivo}` : ''}` })); return out }
+  const ul = el('ul', { class: 'criterios' })
+  const li = (t) => ul.append(el('li', { text: t }))
+  li(`Paquete: ${a.identidad.nombre || '—'}${a.identidad.version ? ` ${a.identidad.version}` : ''} · ${a.dependencias.produccion} dependencias de producción y ${a.dependencias.desarrollo} de desarrollo [declarado]`)
+  li(`Frameworks: ${a.frameworks.lista.map((f) => `${f.nombre}${f.mayor ? ` ${f.mayor}` : ''}`).join(', ') || 'ninguno reconocido'} [inferido]`)
+  if (Object.keys(a.requisitos.motores).length) li(`Requisitos: ${Object.entries(a.requisitos.motores).map(([k, v]) => `${k} ${v}`).join(', ')} [declarado]`)
+  li(`Gestor de paquetes: ${a.gestor.nombre || '—'} — ${a.gestor.texto} [${a.gestor.procedencia}]`)
+  li(`Servicios externos: ${a.servicios.lista.length ? a.servicios.lista.map((s) => `${s.servicio} (${s.coste})`).join(' · ') : 'ningún SDK de servicio conocido'} [inferido]`)
+  for (const c of a.choques.lista) li(`Choque con JosStyle: ${c.paquete} — ${c.motivo}`)
+  li(`Compatibilidad: ${a.compatibilidad.texto} [inferido]`)
+  for (const x of a.compatibilidad.contra) li(`  − ${x}`)
+  for (const x of a.compatibilidad.favor) li(`  + ${x}`)
+  for (const x of a.señales) li(`· ${x.texto}`)
+  out.push(ul, el('p', { class: 'meta', text: a.compatibilidad.aviso }))
+  if (a.scripts.lista.length) out.push(el('h3', { text: 'Scripts (para leerlos: no se ejecutan)' }), el('pre', { class: 'contenido', text: a.scripts.lista.map((s) => `${s.alInstalar ? '⚠️ ' : ''}${s.nombre}: ${s.orden}${s.sospechas.length ? `   ← ${s.sospechas.join(', ')}` : ''}`).join('\n') }))
+  return out
+}
+function seccionProcedencia(p) {
+  const det = el('details', {}, el('summary', { text: 'De dónde sale cada dato (comprobado · declarado · inferido · desconocido)' }))
+  for (const [k, titulo] of [['comprobado', 'Comprobado (lo hemos visto)'], ['declarado', 'Declarado (lo dicen sus autores)'], ['inferido', 'Inferido (lo deduce el buscador)'], ['desconocido', 'Desconocido o sin verificar']]) {
+    det.append(el('h4', { text: titulo }))
+    const ul = el('ul', { class: 'criterios' })
+    for (const d of p[k]) ul.append(el('li', { text: k === 'desconocido' ? `${d.dato}: ${d.motivo}` : `${d.dato}: ${d.valor} (${d.fuente})` }))
+    det.append(ul)
+  }
+  return [det]
 }
 
 async function compararSeleccion() {
@@ -123,11 +170,14 @@ async function compararSeleccion() {
     const r = await resp.json()
     if (!resp.ok) throw new Error(r.error || `Error ${resp.status}`)
     const tabla = el('table', { class: 'comparacion' })
-    tabla.append(el('tr', {}, ...['#', 'Proyecto', 'Clase', '¿Resuelve?', 'Total', 'Licencia', 'Encaje en JosStyle'].map((h) => el('th', { text: h }))))
+    tabla.append(el('tr', {}, ...['#', 'Proyecto', 'Clase', '¿Resuelve?', 'Total', 'Licencia', 'Compatibilidad', 'Esfuerzo', 'Servicios externos'].map((h) => el('th', { text: h }))))
     r.fichas.forEach((f, i) => tabla.append(el('tr', {},
       el('td', { text: String(i + 1) }), el('td', {}, enlace(f.url, f.nombre)), el('td', { text: f.clase }),
       el('td', { text: `${f.ajuste.veredicto} (${f.ajuste.nota})` }), el('td', { text: f.evaluacion.bloqueado ? '⛔' : String(f.evaluacion.total ?? '—') }),
-      el('td', { text: `${f.licencia || '—'} (${f.evaluacion.licencia.comercial})` }), el('td', { text: String(f.evaluacion.criterios.compatibilidad?.puntos ?? '—') }))))
+      el('td', { text: `${f.licencia || '—'} (${f.evaluacion.licencia.comercial})` }),
+      el('td', { text: f.valoracion ? NOMBRE_NIVEL[f.valoracion.compatibilidad.nivel] : '—' }),
+      el('td', { text: f.valoracion ? NOMBRE_NIVEL[f.valoracion.esfuerzo.nivel] : '—' }),
+      el('td', { text: f.paquete?.estado === 'analizado' ? (f.paquete.servicios.lista.map((s) => s.servicio).join(', ') || 'ninguno declarado') : (f.paquete?.texto || '—') }))))
     caja.replaceChildren(el('h2', { text: `Comparación: ${r.para}` }), tabla, el('p', { class: 'meta', text: r.nota }))
     if (r.avisos.length) caja.append(el('p', { class: 'meta', text: r.avisos.join(' · ') }))
     caja.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -182,6 +232,13 @@ function pintar(r, tipos) {
   }
   $('#vista').replaceChildren()
   const caja = $('#resultados'); caja.replaceChildren()
+  const ep = r.entendida?.proyecto
+  if (ep) {
+    const chips = el('div', { class: 'chips' })
+    for (const c of ep.capacidades) chips.append(el('span', { class: `chip ${c.provisional ? 'malo' : 'bien'}`, title: c.provisional ? `Provisional: se busca con «${(c.consultas || []).join('», «')}»${c.sinTraducir?.length ? `; sin traducir: ${c.sinTraducir.join(', ')}` : ''}` : `activada por «${c.activadaPor}»`, text: c.provisional ? 'Capacidad provisional (poco fiable)' : c.nombre }))
+    for (const c of ep.relacionadas) chips.append(el('span', { class: 'chip', title: 'Relacionada: se propone, no se exige', text: `relacionada: ${c.nombre}` }))
+    caja.append(el('p', { class: 'meta', text: 'Capacidades entendidas para proyectos:' }), chips)
+  }
   for (const tipo of r.tipos) {
     const lista = r.resultados.filter((x) => x.tipo === tipo)
     const g = el('section', { class: 'grupo' }, el('h2', { text: `${tipos[tipo].nombre} (${lista.length})` }), el('p', { class: 'para', text: tipos[tipo].para }))

@@ -12,62 +12,13 @@
 // `if` del motor.
 
 import { normalizar, entenderNecesidad } from './nucleo.mjs'
+import { CAPACIDADES, CATEGORIAS, GLOSARIO, RELLENO_PROVISIONAL } from './catalogoCapacidades.mjs'
 
 // ───────────────────────────── Capacidades ─────────────────────────────
 //
-// si        frases en español (normalizadas) que la activan
-// consultas búsquedas en inglés para GitHub y GitLab (cortas)
-// topics    topics de GitHub que la prueban (evidencia fuerte)
-// fuertes   frases que, en la descripción o el README, prueban la capacidad
-// debiles   frases que solo apuntan a ella
-// hf        qué buscar en Hugging Face: 'spaces', 'models', ambos o nada
-export const CAPACIDADES = [
-  { id: 'memoria_ia', nombre: 'Memoria para una IA', si: ['memoria para una ia', 'memoria para ia', 'memoria de la ia', 'memoria a largo plazo', 'memoria persistente', 'memoria de agentes', 'sistema de memoria', 'memoria'],
-    consultas: ['long-term memory llm agents', 'ai memory layer'], topics: ['agent-memory', 'long-term-memory', 'agentic-memory', 'llm-memory', 'ai-memory', 'memory-layer'],
-    fuertes: ['long-term memory', 'long term memory', 'memory layer', 'persistent memory', 'agent memory', 'memory for ai', 'memory for llm', 'memory for agents', 'episodic memory', 'semantic memory', 'memory management for', 'remembers'], debiles: ['memory', 'context', 'recall', 'knowledge graph', 'vector store'] },
-  { id: 'gestion_personal', nombre: 'Gestión personal', si: ['gestion personal', 'organizacion personal', 'sistema operativo personal', 'gestor personal', 'vida personal', 'productividad personal', 'gestion de la vida', 'life os', 'planificador personal'],
-    consultas: ['personal life management app', 'self-hosted personal dashboard'], topics: ['personal-dashboard', 'life-management', 'productivity', 'self-hosted', 'personal-knowledge-management', 'habit-tracker', 'todo-app', 'planner', 'life-os', 'quantified-self'],
-    fuertes: ['personal management', 'life management', 'personal dashboard', 'life os', 'personal os', 'productivity app', 'habit tracker', 'task manager', 'personal planner', 'track your habits', 'quantified self', 'all-in-one'], debiles: ['productivity', 'todo', 'tasks', 'habits', 'journal', 'notes', 'goals', 'self-hosted'] },
-  { id: 'agente_automatizacion', nombre: 'Agente que automatiza tareas', si: ['agente que automatice', 'agente que pueda automatizar', 'automatizar tareas', 'automatice tareas', 'automatizacion de tareas', 'agente autonomo', 'agentes autonomos', 'agente', 'agentes', 'automatizar', 'automatizacion'],
-    consultas: ['autonomous ai agent automate tasks', 'agent framework'], topics: ['ai-agents', 'autonomous-agents', 'llm-agent', 'agent-framework', 'workflow-automation', 'agents', 'multi-agent'],
-    fuertes: ['autonomous agent', 'ai agent', 'ai agents', 'agent framework', 'automate tasks', 'task automation', 'workflow automation', 'automates', 'tool calling', 'tool use', 'multi-agent', 'browser agent', 'computer use'], debiles: ['agent', 'automation', 'workflow', 'llm', 'tools'] },
-  { id: 'analisis_video', nombre: 'Análisis de vídeo', si: ['analisis de video', 'analizar video', 'analizar videos', 'analisis de videos', 'video', 'videos'],
-    consultas: ['video analysis', 'video understanding'], topics: ['video-analysis', 'video-understanding', 'video-analytics', 'video-processing', 'action-recognition', 'object-tracking', 'video-summarization'],
-    fuertes: ['video analysis', 'video understanding', 'video analytics', 'analyze videos', 'analyze video', 'action recognition', 'object tracking', 'video summarization', 'video captioning', 'frame extraction', 'scene detection'], debiles: ['video', 'frames', 'object detection', 'computer vision', 'transcription'], hf: 'ambos' },
-  { id: 'busqueda_semantica', nombre: 'Búsqueda semántica', si: ['busqueda semantica', 'buscador semantico', 'busqueda por significado', 'busqueda vectorial', 'semantica', 'semantico', 'embeddings', 'similitud'],
-    consultas: ['semantic search', 'vector search embeddings'], topics: ['semantic-search', 'vector-search', 'embeddings', 'vector-database', 'similarity-search', 'neural-search', 'rag'],
-    fuertes: ['semantic search', 'vector search', 'similarity search', 'vector database', 'neural search', 'embedding search', 'search by meaning', 'nearest neighbor'], debiles: ['embeddings', 'vectors', 'retrieval', 'rag', 'search'], hf: 'models' },
-  { id: 'asistente_voz', nombre: 'Asistente de voz', si: ['asistente de voz', 'asistentes de voz', 'asistente por voz', 'control por voz', 'reconocimiento de voz', 'voz', 'dictado'],
-    consultas: ['open source voice assistant', 'offline voice assistant'], topics: ['voice-assistant', 'speech-recognition', 'speech-to-text', 'text-to-speech', 'wake-word', 'voice-control', 'virtual-assistant'],
-    fuertes: ['voice assistant', 'speech recognition', 'speech-to-text', 'speech to text', 'text-to-speech', 'text to speech', 'wake word', 'voice control', 'voice commands', 'virtual assistant'], debiles: ['voice', 'speech', 'audio', 'stt', 'tts', 'whisper'], hf: 'spaces' },
-  { id: 'asistente_conversacional', nombre: 'Asistente conversacional', si: ['asistente conversacional', 'chatbot', 'chat bot', 'conversacional', 'asistente'],
-    consultas: ['open source chatbot assistant', 'conversational assistant'], topics: ['chatbot', 'conversational-ai', 'chat-assistant', 'ai-assistant', 'assistant'],
-    fuertes: ['chatbot', 'conversational ai', 'conversational assistant', 'chat assistant', 'ai assistant', 'chat interface'], debiles: ['chat', 'assistant', 'conversation', 'llm'] },
-  { id: 'finanzas_personales', nombre: 'Finanzas personales', si: ['finanzas personales', 'gastos', 'presupuesto', 'economia personal', 'ahorro', 'finanzas'],
-    consultas: ['personal finance app', 'budget tracker'], topics: ['personal-finance', 'budgeting', 'expense-tracker', 'finance-tracker', 'money-management'],
-    fuertes: ['personal finance', 'budget', 'expense tracker', 'track expenses', 'money management', 'budgeting'], debiles: ['finance', 'expenses', 'income', 'savings'] },
-  { id: 'notas_conocimiento', nombre: 'Notas y conocimiento personal', si: ['segundo cerebro', 'gestor de notas', 'base de conocimiento', 'notas', 'apuntes', 'wiki personal'],
-    consultas: ['personal knowledge management', 'note taking app'], topics: ['note-taking', 'personal-knowledge-management', 'second-brain', 'pkm', 'knowledge-base', 'markdown-editor'],
-    fuertes: ['note taking', 'note-taking', 'personal knowledge', 'second brain', 'knowledge base', 'backlinks', 'zettelkasten'], debiles: ['notes', 'markdown', 'wiki'] },
-  { id: 'habitos', nombre: 'Hábitos y rachas', si: ['habitos', 'rachas', 'seguimiento de habitos'],
-    consultas: ['habit tracker', 'habit tracking streaks'], topics: ['habit-tracker', 'habit-tracking', 'habits', 'streaks'],
-    fuertes: ['habit tracker', 'habit tracking', 'track habits', 'streaks', 'build habits'], debiles: ['habits', 'routine', 'goals'] },
-  { id: 'nutricion', nombre: 'Nutrición', si: ['nutricion', 'calorias', 'alimentos', 'dieta', 'comidas'],
-    consultas: ['nutrition tracker', 'calorie counter food database'], topics: ['nutrition', 'calorie-counter', 'food-tracker', 'diet', 'meal-planner'],
-    fuertes: ['nutrition tracking', 'calorie counter', 'calorie tracking', 'food diary', 'macros', 'meal planner', 'food database'], debiles: ['nutrition', 'calories', 'food', 'diet'] },
-  { id: 'entrenamiento', nombre: 'Entrenamiento', si: ['entrenamiento', 'gimnasio', 'ejercicios', 'fitness', 'calistenia', 'rutinas de ejercicio'],
-    consultas: ['workout tracker', 'fitness app exercise database'], topics: ['workout-tracker', 'fitness', 'fitness-app', 'gym', 'exercise', 'workout'],
-    fuertes: ['workout tracker', 'workout logging', 'fitness tracker', 'exercise database', 'track workouts', 'training log', 'progressive overload'], debiles: ['workout', 'fitness', 'exercise', 'gym'] },
-  { id: 'calendario', nombre: 'Calendario y agenda', si: ['calendario', 'agenda', 'horario', 'horarios', 'citas'],
-    consultas: ['calendar app', 'scheduling calendar'], topics: ['calendar', 'scheduler', 'scheduling', 'agenda', 'caldav'],
-    fuertes: ['calendar app', 'event scheduling', 'scheduling', 'recurring events', 'caldav', 'ical'], debiles: ['calendar', 'events', 'schedule'] },
-  { id: 'sincronizacion_offline', nombre: 'Sin conexión y sincronización', si: ['sin conexion', 'offline', 'sincronizacion', 'sincronizar', 'local first'],
-    consultas: ['offline-first sync', 'local-first sync engine'], topics: ['offline-first', 'local-first', 'sync', 'crdt', 'pwa'],
-    fuertes: ['offline-first', 'offline first', 'local-first', 'local first', 'sync engine', 'conflict resolution', 'crdt'], debiles: ['offline', 'sync', 'replication'] },
-  { id: 'vision_imagen', nombre: 'Reconocimiento de imágenes', si: ['reconocimiento de imagenes', 'analizar fotos', 'analizar imagenes', 'vision artificial', 'detectar objetos'],
-    consultas: ['image recognition', 'object detection'], topics: ['image-recognition', 'object-detection', 'computer-vision', 'image-classification'],
-    fuertes: ['image recognition', 'object detection', 'image classification', 'computer vision'], debiles: ['image', 'vision', 'detection'], hf: 'ambos' },
-]
+// El catálogo (datos) vive en catalogoCapacidades.mjs. Aquí se reexporta con
+// `export { }` —nunca `export … from`, que no crea el nombre en este archivo—.
+export { CAPACIDADES, CATEGORIAS, GLOSARIO }
 
 // Clases de solución. Una por resultado; la decide `clasificar`.
 export const CLASES = {
@@ -115,41 +66,130 @@ export const CAPACIDAD_JOSSTYLE = {
   fuertes: ['react', 'supabase', 'progressive web app', 'pwa', 'vite'], debiles: ['typescript', 'javascript', 'tailwind', 'vercel', 'next.js', 'nextjs'],
 }
 
-// Entiende una necesidad de PROYECTO: qué capacidades pide, qué clase y con
-// qué restricciones. Si no reconoce ninguna capacidad, cae al vocabulario
-// general (nucleo.mjs) y fabrica una capacidad provisional con sus términos.
+// Entiende una necesidad de PROYECTO: qué capacidades pide (pueden ser
+// varias), cuáles están cerca, qué clase de solución y con qué restricciones.
+//
+// Se reconoce la frase MÁS LARGA primero y se quita de la petición, para que
+// «lista de la compra» no active también «tareas» ni «planificador de comidas»
+// active «nutrición». Si no coincide ninguna capacidad, se fabrica una
+// PROVISIONAL con las palabras traducidas por el GLOSARIO: se busca igual, pero
+// su veredicto nunca pasa de «parcial» y queda marcada como poco fiable.
+export const MAX_CAPACIDADES = 4
+
+function fraseMasLarga(texto, frases) {
+  let mejor = null
+  for (const p of frases) if (contiene(texto, p) && (!mejor || p.length > mejor.length)) mejor = p
+  return mejor
+}
+
 export function entenderProyecto(necesidad) {
   const t = limpio(necesidad)
-  let resto = ` ${t} `
+  let resto = t
   const capacidades = []
-  for (const c of CAPACIDADES) {
-    const hit = c.si.find((p) => contiene(t, p))
-    if (!hit) continue
-    // «memoria» sola no es memoria para IA si se habla de otra cosa; las frases
-    // genéricas de una palabra solo valen si no las ha cogido ya otra capacidad.
-    if (hit.split(' ').length === 1 && capacidades.some((x) => x.activadaPor.split(' ').includes(hit))) continue
-    capacidades.push({ ...c, activadaPor: hit })
-    for (const p of c.si) resto = resto.split(` ${p} `).join(' ')
+  for (;;) {
+    let elegida = null
+    for (const c of CAPACIDADES) {
+      if (capacidades.some((x) => x.id === c.id)) continue
+      const hit = fraseMasLarga(resto, c.si)
+      if (hit && (!elegida || hit.length > elegida.hit.length)) elegida = { c, hit }
+    }
+    if (!elegida || capacidades.length >= MAX_CAPACIDADES) break
+    capacidades.push({ ...elegida.c, activadaPor: elegida.hit })
+    // Se quita la frase que la activó y cualquier otra suya que quede.
+    for (const p of [elegida.hit, ...elegida.c.si]) resto = ` ${resto} `.split(` ${p} `).join(' ').replace(/\s+/g, ' ').trim()
   }
   const clasePedida = PIDE_CLASE.find(([, fr]) => fr.some((f) => contiene(t, f)))?.[0] || null
   const restricciones = RESTRICCIONES.filter(([, fr]) => fr.some((f) => contiene(t, f))).map(([id]) => id)
-  if (capacidades.length === 0 && restricciones.includes('josstyle')) {
-    const resto2 = resto.split(' ').filter((w) => w.length > 3 && !['busca', 'buscar', 'encuentra', 'proyectos', 'proyecto', 'podamos', 'integrar', 'style', 'sistemas', 'sistema'].includes(w))
-    if (resto2.length === 0) capacidades.push({ ...CAPACIDAD_JOSSTYLE, activadaPor: 'integrar en JosStyle' })
+  for (const [, fr] of [...PIDE_CLASE, ...RESTRICCIONES]) for (const f of fr) resto = ` ${resto} `.split(` ${f} `).join(' ').trim()
+  const significativas = resto.split(/\s+/).filter((w) => w.length > 2 && !RELLENO_PROVISIONAL.has(w) && !VACIAS_PROYECTO.has(w))
+  if (capacidades.length === 0 && restricciones.includes('josstyle') && significativas.length === 0) {
+    capacidades.push({ ...CAPACIDAD_JOSSTYLE, activadaPor: 'integrar en JosStyle' })
   }
+  let provisional = null
   if (capacidades.length === 0) {
-    const e = entenderNecesidad(necesidad)
-    const terminos = [...e.terminos, ...e.sueltas]
-    if (terminos.length) {
-      capacidades.push({
-        id: 'provisional', nombre: `«${String(necesidad).trim().slice(0, 60)}»`, activadaPor: '', provisional: true,
-        consultas: e.consultas.length ? e.consultas : [terminos.slice(0, 3).join(' ')],
-        topics: terminos.map((x) => x.replace(/\s+/g, '-')), fuertes: e.terminos.filter((x) => x.includes(' ')), debiles: terminos,
-      })
-    }
+    provisional = capacidadProvisional(necesidad, significativas)
+    if (provisional) capacidades.push(provisional)
   }
-  return { necesidad: String(necesidad).trim(), capacidades, clasePedida, restricciones }
+  const principales = new Set(capacidades.map((c) => c.id))
+  const relacionadas = []
+  for (const c of capacidades) for (const id of c.relacionadas || []) {
+    if (principales.has(id) || relacionadas.some((r) => r.id === id)) continue
+    const r = CAPACIDADES.find((x) => x.id === id)
+    if (r) relacionadas.push({ id: r.id, nombre: r.nombre, categoria: r.categoria, desde: c.id })
+  }
+  return {
+    necesidad: String(necesidad).trim(),
+    capacidades,
+    relacionadas,
+    categorias: [...new Set(capacidades.map((c) => c.categoria).filter(Boolean))].map((id) => ({ id, nombre: CATEGORIAS[id] })),
+    clasePedida,
+    restricciones,
+    // Palabras que ninguna capacidad ha explicado: si no hay capacidad, son la
+    // base de la provisional; si la hay, se enseñan por si falta otra.
+    palabrasSinCapacidad: capacidades.some((c) => c.provisional) ? [] : significativas,
+    confianza: capacidades.length === 0 ? 'ninguna' : capacidades.some((c) => c.provisional) ? 'baja' : 'catalogo',
+  }
 }
+
+// Palabras vacías propias de una petición de proyecto (además de las del
+// glosario de relleno): no describen ninguna capacidad.
+const VACIAS_PROYECTO = new Set(['de', 'la', 'el', 'en', 'y', 'o', 'a', 'al', 'un', 'lo', 'se', 'como', 'sea', 'pueda', 'puedan', 'hacer', 'tenga', 'sirva', 'nos', 'mas', 'muy', 'todo', 'todos', 'esto', 'eso', 'tipo', 'cosas', 'cosa'])
+
+// La capacidad provisional: términos en inglés (glosario + vocabulario general
+// de nucleo.mjs), lo que no se ha podido traducir se dice, y se marca como
+// poco fiable. Nunca se presenta como una capacidad del catálogo.
+export function capacidadProvisional(necesidad, palabras = null) {
+  const e = entenderNecesidad(necesidad)
+  const base = palabras || limpio(necesidad).split(/\s+/).filter((w) => w.length > 2 && !RELLENO_PROVISIONAL.has(w) && !VACIAS_PROYECTO.has(w))
+  const traducidas = []
+  const sinTraducir = []
+  for (const w of base) {
+    if (GLOSARIO[w]) { if (!traducidas.includes(GLOSARIO[w])) traducidas.push(GLOSARIO[w]) } else if (!e.activadas.some((a) => a.split(' ').includes(w))) sinTraducir.push(w)
+  }
+  const ingles = [...new Set([...e.terminos, ...traducidas])]
+  const terminos = ingles.length ? ingles : sinTraducir
+  if (!terminos.length) return null
+  // Solo en inglés: una consulta con palabras en español devuelve ruido.
+  const consulta = (ingles.length ? [...traducidas, ...e.terminos] : sinTraducir).slice(0, 3).join(' ')
+  const segunda = e.terminos.length && traducidas.length ? e.terminos.slice(0, 2).join(' ') : null
+  return {
+    id: 'provisional', categoria: null, nombre: `Provisional: «${String(necesidad).trim().slice(0, 60)}»`, activadaPor: '', provisional: true,
+    consultas: [...new Set([consulta, segunda])].filter(Boolean).slice(0, 2),
+    topics: terminos.map((x) => x.replace(/\s+/g, '-')),
+    fuertes: [consulta].filter((x) => x.includes(' ')),
+    debiles: terminos,
+    traducidas, sinTraducir, relacionadas: [],
+  }
+}
+
+// Apunta en la lista de capacidades que faltan una búsqueda que tuvo que ir en
+// modo provisional. Pura: recibe la lista y devuelve otra; quien la guarda es
+// buscar.mjs (el servidor visual es de solo lectura).
+export function anotarCapacidadPendiente(pendientes, entendida, fecha) {
+  const lista = Array.isArray(pendientes?.pendientes) ? [...pendientes.pendientes] : []
+  const prov = (entendida?.capacidades || []).find((c) => c.provisional)
+  if (!prov) return { esquema: 'josstyle.buscador.capacidades-pendientes/1', pendientes: lista }
+  // La clave son los términos traducidos (los verbos sueltos cambian de una
+  // forma de decirlo a otra); sin ninguno, las palabras sin traducir.
+  const clave = (prov.traducidas?.length ? [...prov.traducidas] : [...(prov.sinTraducir || [])]).sort().join(' ') || normalizar(entendida.necesidad)
+  const i = lista.findIndex((p) => p.clave === clave)
+  if (i >= 0) {
+    const p = lista[i]
+    lista[i] = { ...p, veces: (p.veces || 1) + 1, ultima: fecha, ejemplos: [...new Set([...(p.ejemplos || []), entendida.necesidad])].slice(-5) }
+  } else {
+    lista.push({ clave, ejemplos: [entendida.necesidad], terminosIngles: prov.traducidas || [], sinTraducir: prov.sinTraducir || [], veces: 1, primera: fecha, ultima: fecha })
+  }
+  lista.sort((a, b) => (b.veces - a.veces) || a.clave.localeCompare(b.clave))
+  return { esquema: 'josstyle.buscador.capacidades-pendientes/1', pendientes: lista }
+}
+
+// El catálogo agrupado por categoría, para listarlo.
+export function catalogoPorCategoria() {
+  return Object.entries(CATEGORIAS).map(([id, nombre]) => ({
+    id, nombre, capacidades: CAPACIDADES.filter((c) => c.categoria === id).map((c) => ({ id: c.id, nombre: c.nombre, ejemplo: c.si[0], relacionadas: c.relacionadas || [] })),
+  })).filter((g) => g.capacidades.length)
+}
+
 
 // ───────────────────────────── README ─────────────────────────────
 
@@ -249,6 +289,9 @@ const LENGUAJES_JOSSTYLE = ['javascript', 'typescript', 'vue', 'svelte', 'html',
 // citadas y las banderas que lo bajan. `readmeMd` puede faltar: entonces solo
 // cuentan descripción y topics, y se dice.
 export const VEREDICTOS_AJUSTE = ['resuelve', 'parcial', 'no_resuelve', 'no_se_sabe']
+// Una búsqueda provisional nunca pasa de este 5/10: ordena por debajo de
+// cualquier resultado del catálogo que lo resuelva de verdad.
+export const TOPE_PROVISIONAL = 5
 
 export function evaluarAjuste(c, entendida, readmeMd = null, clase = null) {
   const caps = entendida.capacidades || []
@@ -300,10 +343,19 @@ export function evaluarAjuste(c, entendida, readmeMd = null, clase = null) {
   if (banderas.some((b) => ['es_una_lista', 'archivado', 'abandonado', 'ya_en_josstyle'].includes(b.id))) veredicto = bajar(veredicto)
   if (banderas.some((b) => b.id === 'clase_distinta') && veredicto === 'resuelve') veredicto = 'parcial'
   if (banderas.some((b) => b.id === 'readme_pobre') && veredicto === 'resuelve' && cubiertas > 0 && detalle.every((d) => !d.pruebas.length)) veredicto = 'no_se_sabe'
+  // Una capacidad provisional son palabras sueltas, no una capacidad probada:
+  // coincidir con ellas nunca da «resuelve» (como mucho «parcial»).
+  const provisional = caps.some((c) => c.provisional)
+  if (provisional) {
+    banderas.push({ id: 'capacidad_provisional', texto: 'No hay una capacidad del catálogo para esta petición: el veredicto sale de coincidencias de palabras y es poco fiable. Revísalo a mano.' })
+    if (veredicto === 'resuelve') veredicto = 'parcial'
+  }
 
   const media = detalle.length ? detalle.reduce((s, d) => s + Math.min(10, d.puntos), 0) / detalle.length : 0
-  const tope = { resuelve: 10, parcial: 6.5, no_resuelve: 2.5, no_se_sabe: 3 }[veredicto]
+  const tope = Math.min({ resuelve: 10, parcial: 6.5, no_resuelve: 2.5, no_se_sabe: 3 }[veredicto], provisional ? TOPE_PROVISIONAL : 10)
   const nota = Math.round(Math.min(tope, media) * 10) / 10
+  // Fiabilidad del veredicto, separada de la nota: de qué está hecho.
+  const confianza = provisional ? 'baja' : (!readmeMd || sinInfo) ? 'media' : 'alta'
   const TEXTO = { resuelve: 'Resuelve lo pedido', parcial: 'Lo resuelve en parte', no_resuelve: 'No resuelve lo pedido', no_se_sabe: 'No se sabe si lo resuelve' }
-  return { veredicto, texto: TEXTO[veredicto], nota, capacidades: detalle, banderas, conReadme: !!readmeMd }
+  return { veredicto, texto: TEXTO[veredicto], nota, confianza, provisional, capacidades: detalle, banderas, conReadme: !!readmeMd }
 }

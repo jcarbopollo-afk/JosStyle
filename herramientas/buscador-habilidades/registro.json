@@ -813,6 +813,90 @@
       "tipo": "proyecto",
       "clase": "aplicacion",
       "ajuste": "resuelve"
+    },
+    "github:cooklang/cookcli": {
+      "id": "github:cooklang/cookcli",
+      "nombre": "cooklang/cookcli",
+      "paquete": null,
+      "repositorio": "https://github.com/cooklang/cookcli",
+      "descripcion": "Recipe Management CLI + embedded web-server in one binary",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 1476,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-12-19T10:59:45Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-19"
+      },
+      "evaluacion": {
+        "total": 7.5,
+        "bloqueado": false
+      },
+      "usos": [
+        "una app de recetas con lista de la compra"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "proyecto",
+      "clase": "aplicacion",
+      "ajuste": "resuelve"
+    },
+    "github:MadeInPierre/cuicuit": {
+      "id": "github:MadeInPierre/cuicuit",
+      "nombre": "MadeInPierre/cuicuit",
+      "paquete": null,
+      "repositorio": "https://github.com/MadeInPierre/cuicuit",
+      "descripcion": "Cuicuit 🐥, a meal planning app with almost no planning: Import recipes from anywhere, throw in meal ideas & extra items, and your list builds itself.",
+      "licencia": "AGPL-3.0",
+      "datos": {
+        "estrellas": 179,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-11-01T15:57:50Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-19"
+      },
+      "evaluacion": {
+        "total": 6.6,
+        "bloqueado": false
+      },
+      "usos": [
+        "una app de recetas con lista de la compra"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "proyecto",
+      "clase": "aplicacion",
+      "ajuste": "resuelve"
+    },
+    "github:dropps07/forkcast": {
+      "id": "github:dropps07/forkcast",
+      "nombre": "dropps07/forkcast",
+      "paquete": null,
+      "repositorio": "https://github.com/dropps07/forkcast",
+      "descripcion": "Generate a personalised multi-day meal plan, browse full recipes sourced from real cooking sites, track what's in your pantry, and turn the plan into a shopping checklist with one-click search links to Blinkit, BigBasket and Instamart.",
+      "licencia": "MIT",
+      "datos": {
+        "estrellas": 81,
+        "descargasSemana": null,
+        "ultimaActividad": "2026-11-28T17:32:11Z",
+        "scorecard": null,
+        "vulnerabilidades": null,
+        "fecha": "2026-12-19"
+      },
+      "evaluacion": {
+        "total": 5.8,
+        "bloqueado": false
+      },
+      "usos": [
+        "una app de recetas con lista de la compra"
+      ],
+      "veredicto": "sin_revisar",
+      "notas": "",
+      "tipo": "proyecto",
+      "clase": "aplicacion",
+      "ajuste": "parcial"
     }
   },
   "investigaciones": [
@@ -933,6 +1017,18 @@
         "github:saadkamal/opensky",
         "github:pipecat-ai/pipecat",
         "github:HeyWillow/willow"
+      ],
+      "conclusion": "",
+      "estado": "abierta"
+    },
+    {
+      "fecha": "2026-12-19",
+      "necesidad": "una app de recetas con lista de la compra",
+      "terminos": [],
+      "candidatos": [
+        "github:cooklang/cookcli",
+        "github:MadeInPierre/cuicuit",
+        "github:dropps07/forkcast"
       ],
       "conclusion": "",
       "estado": "abierta"

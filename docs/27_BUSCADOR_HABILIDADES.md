@@ -31,6 +31,10 @@ sin autorización, y nada de Josué sale hacia un servicio externo.
 - 🧱 **Y después (§12, 2026-12-19): proyectos completos y aplicaciones reutilizables**. Busca en GitHub, GitLab y
   Hugging Face y dice si cada proyecto **resuelve de verdad** lo pedido, con las frases de su README que lo prueban.
   Hay ficha y comparación por proyecto.
+- 🧩 **Y después (§13, 2026-12-19): 57 capacidades en 14 categorías** (antes 15), varias por petición, búsqueda
+  provisional traducida y siempre marcada como poco fiable (nunca «resuelve»), registro de las capacidades que
+  faltan, **análisis del `package.json`** de los candidatos sin instalar ni ejecutar nada y una ficha que separa
+  lo **comprobado**, lo **declarado**, lo **inferido** y lo **desconocido**, con nueve valoraciones razonadas.
 
 ## 2. Qué es y qué no es
 
@@ -591,7 +595,177 @@ la adopción solo es uno de ocho criterios y el ajuste pesa el doble.
 
 | | Qué | Quién |
 |---|---|---|
-| 1 | Ampliar `CAPACIDADES` con las necesidades que salgan (recetas, finanzas de negocio…); hoy caen en «provisional» con aviso. | Entorno 3 |
+| 1 | ~~Ampliar `CAPACIDADES` con las necesidades que salgan~~ ✅ hecho en §13 (de 15 a 57 capacidades). | Entorno 3 |
 | 2 | Búsqueda semántica local (embeddings) como experimento, si el catálogo de capacidades se queda corto. Sin servicios de pago. | Entorno 3, con visto bueno |
-| 3 | Leer `package.json` de los finalistas de JavaScript para afinar el encaje (dependencias de servidor, ESM, React). | Entorno 3 |
+| 3 | ~~Leer `package.json` de los finalistas de JavaScript~~ ✅ hecho en §13.4. | Entorno 3 |
 | 4 | Adaptar un proyecto concreto a JosStyle: diagnóstico de docs/28 en una rama `claude/integracion-<proyecto>` y autorización de Entorno 1. | Entorno 1 / Josué |
+
+## 13. Capacidades ampliadas y análisis técnico (2026-12-19, quinta entrega)
+
+Sobre la entrega de §12, en la misma rama de trabajo. **Nada se instala, nada se ejecuta y nada de
+fuera entra en JosStyle**: la separación entre investigar, inspeccionar e integrar (docs/28) sigue
+igual, y adaptar un proyecto sigue pidiendo la autorización de Entorno 1.
+
+### 13.1 Auditoría del catálogo anterior (los huecos)
+
+Con las 15 capacidades de §12.2 se reconocían bien IA, gestión personal, hábitos, nutrición,
+entrenamiento, calendario, finanzas y sin conexión, y **caían en provisional** —búsqueda con las
+palabras en español, sin aviso de categoría ni relacionadas— necesidades corrientes como: recetas,
+lista de la compra, planificar comidas, tareas, objetivos, diario, sueño, tarjetas de estudio, cursos,
+exámenes, idiomas, PDF, OCR, archivo de documentos, edición de imagen y de vídeo, audio y
+transcripción, flujos de trabajo, scraping, tareas programadas, notificaciones, chat, correo,
+buscador de texto, gráficas, hojas de cálculo, estadísticas personales, facturas, CRM, tienda,
+inventario, autenticación, formularios, libros, viajes y gamificación. Además, una petición solo
+podía dar **dos** capacidades y una frase corta («lista», «comidas») podía robar la de una larga.
+
+### 13.2 El catálogo nuevo
+
+- **57 capacidades en 14 categorías** (`catalogoCapacidades.mjs`, solo datos; `capacidades.mjs` lo
+  reexporta). Categorías: IA, productividad y gestión personal, salud y deporte, **cocina**,
+  **educación**, **documentos**, **multimedia**, **automatización**, **comunicación**, **búsqueda**,
+  **análisis de datos**, finanzas y negocio, infraestructura de aplicaciones, ocio/lectura/viajes.
+- Cada capacidad: `categoria`, frases `si` (normalizadas), consultas en inglés, topics, evidencias
+  fuertes y débiles y **`relacionadas`** (se proponen, no se exigen).
+- **Varias capacidades por petición (hasta 4)**, reconociendo **la frase más larga primero** y
+  quitándola: «una app de recetas con lista de la compra y planificador de comidas» → Recetas + Lista
+  de la compra + Planificación de comidas (categoría cocina), con Nutrición e Inventario como
+  relacionadas; «planificador de comidas» ya no activa Nutrición ni «lista» activa Tareas.
+- El plan de búsqueda cubre hasta tres capacidades sin pasar de **cinco consultas a GitHub**.
+- Las palabras que ninguna capacidad explica se dicen (`palabrasSinCapacidad`), y una prueba comprueba
+  que **ninguna frase activa dos capacidades**.
+
+Búsquedas que **antes caían en provisional y ahora reconoce el catálogo** (25, todas con prueba):
+«un gestor de recetas de cocina», «una app para hacer la lista de la compra», «tarjetas de estudio
+con repetición espaciada», «generar PDF desde la app», «escanear documentos con OCR», «transcribir
+audio de reuniones», «automatizar flujos de trabajo entre aplicaciones», «un motor de búsqueda de
+texto completo», «dashboards de visualización de datos», «un CRM para gestionar clientes»…
+
+### 13.3 Búsqueda provisional (cuando falta la capacidad)
+
+- Las palabras se traducen con un **glosario español → inglés** (`GLOSARIO`) más el vocabulario de
+  `nucleo.mjs`: «una app para cuidar mis plantas y recordar el riego» busca **«plants watering»**, no
+  «app cuidar». Lo que no se puede traducir se busca tal cual y **se dice** (`sinTraducir`).
+- 🚨 **Un resultado provisional nunca se presenta como de alta confianza**: su veredicto **no pasa de
+  «parcial»** aunque coincidan todas las palabras, su nota de ajuste se topa en
+  **`TOPE_PROVISIONAL` = 5/10**, lleva la bandera `capacidad_provisional`, `confianza: 'baja'` y el
+  aviso «⚠️ poco fiable» en el informe y en la interfaz. Hay una prueba de mutación: quitando el tope,
+  dos comprobaciones se ponen rojas.
+- Cada veredicto lleva ahora su **confianza**: `alta` (capacidad del catálogo y README leído),
+  `media` (sin README) o `baja` (provisional).
+
+**Capacidades que faltan.** Cada búsqueda de la CLI que va en provisional se apunta en
+`capacidades-pendientes.json` (clave = términos traducidos; suma veces y guarda ejemplos). El
+servidor visual no escribe nada. `--no-anotar` lo evita.
+
+```bash
+node herramientas/buscador-habilidades/buscar.mjs capacidades
+```
+
+```bash
+node herramientas/buscador-habilidades/buscar.mjs capacidades --pendientes
+```
+
+### 13.4 Análisis de `package.json` (sin instalar ni ejecutar nada)
+
+`analisisPaquete.mjs` (puro) + `analizarPaqueteProyecto` (`proyectos.mjs`). Cómo funciona:
+
+1. Se descarga **el texto** de `package.json` por `raw.githubusercontent.com` o el raw de GitLab (como
+   el README). Nunca `npm install`, nunca un script, nunca se resuelve una dependencia.
+2. Los **archivos de bloqueo** se saben por la lista de manifiestos de ecosyste.ms; si no ve ninguno
+   (no reconoce `bun.lock`, por ejemplo), se pregunta con **HEAD** por los de la raíz, sin
+   descargarlos. Si tampoco se puede, «no se sabe», nunca «no hay».
+3. Sin `package.json` en la raíz, si ecosyste.ms ve uno en una carpeta (una interfaz web dentro de un
+   proyecto en Python) se lee ése —nunca el de `examples/`, `test/`, `docs/`…— y se dice.
+
+Lo que extrae, cada cosa con su etiqueta:
+
+| Bloque | Qué | Procedencia |
+|---|---|---|
+| Identidad | nombre, versión, ESM o CommonJS, privado, licencia del campo `license` | declarado |
+| Dependencias | producción, desarrollo, pares y opcionales, con versiones | declarado |
+| Frameworks | ~80 paquetes reconocidos (React, Next.js, Vue, Svelte, Vite, Express, Electron, Tailwind, Supabase, Prisma, Jest…) con su versión mayor | inferido |
+| Scripts | todos, **para leerlos**; marca los que npm ejecutaría **al instalar** (`postinstall`, `prepare`…) y los sospechosos (`curl … \| bash`, `node -e`, `eval`, `rm -rf /`, base64; una URL solo si corre al instalar) | declarado |
+| Requisitos | `engines` (Node…), `packageManager`, `workspaces` (monorepo) | declarado |
+| Gestor y bloqueo | npm, Yarn, pnpm o Bun | comprobado / declarado |
+| Servicios externos | SDK de OpenAI, Anthropic, Gemini, LangChain, Stripe, Firebase, AWS, Twilio, correo, Algolia, Clerk, mapas, analítica… con un **coste orientativo** («de pago por uso», «gratis con límites»), nunca un precio | inferido |
+| Choques con JosStyle | librería de animación (prohibida por el Motion System), otra de gráficas, otros iconos, un enrutador, otro sistema de estilos | inferido |
+| Compatibilidad | compara las versiones mayores con el `package.json` de JosStyle (React 18, Vite 5, Tailwind 3, supabase-js 2, Node 22); metaframeworks, otro framework, servidor propio, módulos nativos, escritorio o móvil, IA generativa (DA-09), monorepo y **lenguaje principal distinto** | inferido |
+| Señales | número de dependencias, pruebas y lint declarados, obsoletas (`request`, `node-sass`…), dependencias por URL o sin versión, sin archivo de bloqueo | inferido |
+
+🚨 **Compatibilidad tecnológica no es integración real.** Los niveles son `encaja_en_tecnologia`,
+`con_diferencias`, `tecnologia_distinta` y `raiz_sin_tecnologia` (la raíz de un monorepo que no dice
+nada), y todos llevan el aviso: que use React no quiere decir que se pueda incorporar (un Next.js con
+React 18 sale «tecnología distinta»); eso lo decide el diagnóstico de docs/28.
+
+Sin análisis posible, se dice por qué: `sin_package_json` (análisis limitado), `no_aplica` (Python,
+Rust… sin `package.json`, o Hugging Face), `inaccesible` (red o repositorio caído; nunca lanza),
+`invalido` (JSON roto) y `demasiado_grande` (> 512 KB).
+
+### 13.5 La ficha mejorada
+
+`verProyecto` (CLI `proyecto`, `/api/proyecto` y la interfaz) añade tres bloques:
+
+- **`paquete`**: el análisis de §13.4.
+- **`valoracion`**: nueve dimensiones —relevancia, funcionalidad real, madurez y actividad,
+  documentación, licencia, seguridad, compatibilidad con JosStyle, **esfuerzo estimado de
+  integración** y **dependencias externas y posibles costes**— con **niveles y su motivo**, nunca un
+  número: favorable, con reservas, desfavorable, no se sabe, no aplica (esfuerzo: bajo, medio, alto,
+  muy alto, no aplica, no se sabe). Reglas fijas: la funcionalidad real es siempre «no se sabe» (nada
+  se ha ejecutado); la seguridad **nunca** sale «favorable» ni «segura»; la licencia es la
+  **declarada** y recuerda leer el `LICENSE`; sin datos, «no se sabe» y no un relleno. El esfuerzo
+  sale de reglas legibles (lista → no aplica; otro lenguaje, servidor propio, nativo o escritorio →
+  muy alto; otro framework o IA generativa → alto; aplicación entera que encaja → medio; biblioteca
+  pequeña con la misma tecnología → bajo) y siempre «lo fija el diagnóstico de docs/28».
+- **`procedencia`**: cada dato en **comprobado** (existe, estrellas, fechas, lenguaje, README y
+  `package.json` leídos, colaboradores y Scorecard de ecosyste.ms, archivo de bloqueo),
+  **declarado** (descripción, topics, licencia del campo, web, secciones y órdenes del README,
+  contenido del `package.json`), **inferido** (clase, veredicto, tecnología, compatibilidad,
+  servicios) y **desconocido** (siempre: si funciona, vulnerabilidades de sus dependencias, texto
+  real de la licencia; y lo que falte).
+
+La comparación (`comparar-proyectos` y la interfaz) añade **Tecnología (package.json)**,
+**Compatibilidad**, **Esfuerzo** y **Servicios externos**. `/api/capacidades` (solo lectura) da el
+catálogo y las pendientes.
+
+### 13.6 Resultados reales (2026-12-19)
+
+- «una app de recetas con lista de la compra y planificador de comidas» (antes, provisional):
+  **cooklang/cookcli** y **MadeInPierre/cuicuit** resuelven; 62 descartados. Comparación guardada en
+  `informes/2026-12-19-comparar-una-app-de-recetas-con-lista-de-la-compra.md`: cookcli es Rust (su
+  `package.json` solo construye los estilos) → tecnología distinta, esfuerzo muy alto; cuicuit es
+  SvelteKit con `sharp` y AGPL-3.0 → tecnología distinta e incompatible para adaptar; forkcast es
+  la raíz muda de un monorepo → «no se sabe».
+- «una app para cuidar mis plantas y recordar el riego»: provisional con «plants watering», tres
+  resultados «parcial 5 ⚠️ poco fiable», apuntada en `capacidades-pendientes.json`.
+- Ficha de **saadkamal/opensky**: Electron 45, `package-lock.json`, Node ≥ 22.13 → tecnología
+  distinta, esfuerzo muy alto; el README habla de modelos externos → dependencias con reservas.
+- supermemoryai/supermemory: `bun.lock` encontrado por HEAD aunque ecosyste.ms no lo listaba.
+- skills.sh sigue funcionando (frontend-design de Anthropic, 9.3), y la interfaz visual en Chromium
+  pinta capacidades, relacionadas, ficha ampliada, comparación y el aviso de provisional, con 0
+  errores de consola.
+
+### 13.7 Pruebas
+
+`test-capacidades-paquete.mjs` (**181 comprobaciones, sin red**): catálogo (integridad, categorías,
+frases únicas y normalizadas, relacionadas), las 25 búsquedas que antes iban en provisional, las de
+antes intactas, varias capacidades, provisional y su tope, pendientes, `package.json` con casos
+reales y límite (React/Vite, React 19, Next.js + OpenAI + Stripe, Vue, Express, Electron, Rust con
+`package.json` de estilos, monorepo, scripts al instalar y sospechosos, JSON roto, enorme, tipos
+absurdos), lectura con un `fetch` falso (raíz, subcarpeta, HEAD, Python, inaccesible, GitLab,
+Hugging Face, nombre raro), ficha (nueve dimensiones, sin números, procedencia), motor, informes y
+servidor. Junto a las de antes: `test-proyectos.mjs` 91, `test-universal.mjs` 119 y `test.mjs` 97.
+
+```bash
+node herramientas/buscador-habilidades/test-capacidades-paquete.mjs
+```
+
+### 13.8 Pendiente
+
+| | Qué | Quién |
+|---|---|---|
+| 1 | Revisar `capacidades-pendientes.json` de vez en cuando y convertir las repetidas en capacidades del catálogo. | Entorno 3 |
+| 2 | Vulnerabilidades de las dependencias (deps.dev / OSV) dentro de la ficha: hoy es un «desconocido» declarado y un paso de docs/28. | Entorno 3, si se pide |
+| 3 | Leer el archivo `LICENSE` real en la ficha (hoy solo el campo declarado). | Entorno 3 |
+| 4 | Manifiestos de Python (`pyproject.toml`, `requirements.txt`): hoy un proyecto en Python dice «no aplica». | Entorno 3, si se pide |
+| 5 | Búsqueda semántica local (embeddings), si el catálogo se queda corto. Sin servicios de pago. | Entorno 3, con visto bueno |
+| 6 | Adaptar un proyecto concreto a JosStyle (docs/28, rama `claude/integracion-<proyecto>`). | Entorno 1 / Josué |

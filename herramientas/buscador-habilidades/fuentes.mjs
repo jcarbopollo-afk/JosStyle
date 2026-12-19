@@ -134,3 +134,9 @@ export async function enriquecer(c, op = {}) {
   if (fallos.length) out.fallosFuentes = fallos
   return out
 }
+
+// El package.json de JosStyle (dos carpetas más arriba), para comparar
+// versiones con los candidatos. Solo se lee; sin red.
+export async function leerPaqueteJosStyle() {
+  try { return JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'package.json'), 'utf8')) } catch { return null }
+}

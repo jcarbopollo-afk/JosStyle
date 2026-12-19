@@ -35,7 +35,10 @@ t(entenderProyecto('Busca proyectos de análisis de vídeo.').capacidades.length
 t(entenderProyecto('Encuentra una aplicación de gestión personal que podamos adaptar.').clasePedida === 'aplicacion', 'detecta que se pide una aplicación')
 t(entenderProyecto('Encuentra una aplicación de gestión personal que podamos adaptar.').restricciones.includes('josstyle'), '«podamos adaptar» pide que encaje en JosStyle')
 t(entenderProyecto('Encuentra asistentes de voz de código abierto.').restricciones.includes('codigo_abierto'), 'detecta «código abierto»')
-const prov = entenderProyecto('un gestor de recetas de cocina')
+// Hasta esta fase «un gestor de recetas de cocina» caía en provisional: ahora
+// lo reconoce el catálogo. La comprobación se da la vuelta, no se borra.
+t(entenderProyecto('un gestor de recetas de cocina').capacidades[0]?.id === 'recetas' && !entenderProyecto('un gestor de recetas de cocina').capacidades[0].provisional, '«un gestor de recetas de cocina» ya es una capacidad del catálogo (antes, provisional)')
+const prov = entenderProyecto('una app para cuidar mis plantas y recordar el riego')
 t(prov.capacidades[0]?.provisional === true, 'sin capacidad del catálogo, una provisional (y se avisa)')
 t(CAPACIDADES.every((c) => c.consultas.length && c.topics.length && c.fuertes.length), 'cada capacidad trae consultas, topics y evidencias fuertes')
 t(new Set(CAPACIDADES.map((c) => c.id)).size === CAPACIDADES.length, 'ids de capacidad únicos')
@@ -137,6 +140,9 @@ const FALSAS = {
   leerReadmeProyecto: async (c) => READMES[c.nombre] ? { texto: READMES[c.nombre], url: `https://github.com/${c.nombre}/blob/HEAD/README.md` } : null,
   fichaEcosystems: async (c) => c.nombre === 'org/memoria' ? eco : null,
   proyectoPorId: async (ref) => { const r = Object.values(REPOS).find((x) => x.full_name === ref.ruta); return r ? repoGitHubACandidato(r) : null },
+  // Sin red: el package.json se analiza con un texto fijo.
+  analizarPaqueteProyecto: async () => ({ estado: 'sin_package_json', aplicable: false, texto: 'El repositorio no tiene package.json en la raíz: el análisis técnico de JavaScript no es posible' }),
+  leerPaqueteJosStyle: async () => null,
   buscarSkills: async () => [], buscarMcp: async () => [], catalogoPlugins: async () => [], buscarNpm: async () => [], buscarGitHub: async () => [], enriquecer: async (c) => c,
 }
 const r = await buscarUniversal({ necesidad: 'Encuentra un sistema de memoria para una IA.', tipos: ['proyecto'], fuentes: FALSAS, hoy: HOY, limite: 5 })
@@ -152,7 +158,7 @@ const md = informeUniversal(r)
 t(md.includes('Resuelve lo pedido') && md.includes('buscar.mjs proyecto github:org/memoria'), 'el informe enseña el veredicto y cómo abrir la ficha')
 const rVid = await buscarUniversal({ necesidad: 'Busca proyectos de análisis de vídeo.', tipos: ['proyecto'], fuentes: FALSAS, hoy: HOY })
 t(rVid.avisos.some((a) => /Hugging Face/.test(a)) && validarResultado(rVid).length === 0, 'una fuente que falla (429) se avisa y no tumba la búsqueda')
-const rProv = await buscarUniversal({ necesidad: 'un gestor de recetas de cocina', tipos: ['proyecto'], fuentes: FALSAS, hoy: HOY })
+const rProv = await buscarUniversal({ necesidad: 'una app para cuidar mis plantas y recordar el riego', tipos: ['proyecto'], fuentes: FALSAS, hoy: HOY })
 t(rProv.avisos.some((a) => /CAPACIDADES/.test(a)), 'sin capacidad del catálogo se avisa de que el veredicto es menos fiable')
 
 // ───────────── Ficha y comparación ─────────────
@@ -181,8 +187,8 @@ t(fu['github-repos'].estado === 'activa' && fu.gitlab.estado === 'activa' && fu.
 t(/CC-BY-SA/.test(fu['ecosyste.ms'].condiciones) && /no se da/.test(fu['ecosyste.ms'].condiciones), 'ecosyste.ms: licencia de datos y que no se da ningún correo')
 t(fu['vercel-templates'].estado === 'descartada' && /404/.test(fu['vercel-templates'].condiciones) && /no se usa/.test(fu['vercel-templates'].condiciones), 'plantillas de Vercel: sin API, y la cuenta de Vercel de Josué no se usa')
 t(fu['busqueda-semantica-local'].estado === 'candidata', 'búsqueda semántica local: aplazada y declarada')
-const src = readFileSync(join(AQUI, 'proyectos.mjs'), 'utf8') + readFileSync(join(AQUI, 'capacidades.mjs'), 'utf8')
-t(!/api\.vercel\.com|child_process|spawn|exec\(|writeFile|from 'node:fs/.test(src), 'proyectos y capacidades: ni la API de Vercel, ni procesos, ni escribir en disco')
+const src = ['proyectos.mjs', 'capacidades.mjs', 'catalogoCapacidades.mjs', 'analisisPaquete.mjs', 'fichaProyecto.mjs'].map((a) => readFileSync(join(AQUI, a), 'utf8')).join('\n')
+t(!/api\.vercel\.com|child_process|spawn|exec\(|writeFile|from 'node:fs/.test(src), 'proyectos, capacidades, análisis de package.json y ficha: ni la API de Vercel, ni procesos, ni escribir en disco')
 t(!/git clone/.test(src.replace(/\/\^\(npm[^\n]*/g, '').replace(/\/\/.*$/gm, '')), 'no clona nada (git clone solo aparece como orden del README que se lee)')
 
 // ───────────── Servidor e interfaz ─────────────

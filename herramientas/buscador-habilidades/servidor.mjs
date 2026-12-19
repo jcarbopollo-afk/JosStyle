@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buscarUniversal, verSkill, verProyecto, compararProyectos, ESQUEMA, FUENTES_POR_DEFECTO } from './motor.mjs'
 import { TIPOS, IDS_TIPOS } from './tipos.mjs'
+import { CAPACIDADES, catalogoPorCategoria } from './capacidades.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const CABECERAS = {
@@ -45,6 +46,13 @@ export function crearServidor({ fuentes = FUENTES_POR_DEFECTO, leerRegistro = le
       }
       if (url.pathname === '/api/tipos') return json(200, { esquema: ESQUEMA, tipos: TIPOS })
       if (url.pathname === '/api/fuentes') return json(200, { fuentes: fuentes.FUENTES_CATALOGO || [] })
+      // El catálogo de capacidades y las que faltan (solo lectura: quien apunta
+      // las que faltan es la CLI, no este servidor).
+      if (url.pathname === '/api/capacidades') {
+        let pendientes = []
+        try { pendientes = JSON.parse(await readFile(join(AQUI, 'capacidades-pendientes.json'), 'utf8')).pendientes || [] } catch { /* aún no hay ninguna */ }
+        return json(200, { categorias: catalogoPorCategoria(), total: CAPACIDADES.length, pendientes })
+      }
       // Una skill entera como DATOS, sin instalarla (ver motor.mjs → verSkill).
       if (url.pathname === '/api/skill') {
         const id = (url.searchParams.get('id') || '').slice(0, 300)

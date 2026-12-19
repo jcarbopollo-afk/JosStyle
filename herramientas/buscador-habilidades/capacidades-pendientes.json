@@ -1,0 +1,22 @@
+{
+  "esquema": "josstyle.buscador.capacidades-pendientes/1",
+  "pendientes": [
+    {
+      "clave": "plants watering",
+      "ejemplos": [
+        "una app para cuidar mis plantas y recordar el riego"
+      ],
+      "terminosIngles": [
+        "plants",
+        "watering"
+      ],
+      "sinTraducir": [
+        "cuidar",
+        "recordar"
+      ],
+      "veces": 1,
+      "primera": "2026-12-19",
+      "ultima": "2026-12-19"
+    }
+  ]
+}

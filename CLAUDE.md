@@ -331,7 +331,7 @@ conversación o sesión nueva:
 Ningún entorno habla con otro automáticamente: se pasan archivos del repositorio. Protocolo y
 diagnósticos (APTO · APTO CON ADAPTACIONES · NO RECOMENDADO) en **`docs/28_INTEGRACION_PROYECTOS.md`**;
 la herramienta compartida para buscar y evaluar soluciones —el **buscador universal** de skills, servidores
-MCP, plugins de Claude Code, librerías y proyectos completos (con veredicto «¿lo resuelve?»), con modo `--json` para Claude Code y una interfaz local
+MCP, plugins de Claude Code, librerías y proyectos completos (con veredicto «¿lo resuelve?», 57 capacidades y análisis del `package.json` sin instalar nada), con modo `--json` para Claude Code y una interfaz local
 (`servidor.mjs`)—, en **`docs/27_BUSCADOR_HABILIDADES.md`** §10 y `herramientas/buscador-habilidades/` (fuera de `src/`;
 no instala nada). Antes de construir desde cero algo complejo,
 mirar si ya se investigó: `node herramientas/buscador-habilidades/buscar.mjs "necesidad" --solo-registro`.

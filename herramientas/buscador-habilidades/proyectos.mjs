@@ -20,6 +20,7 @@ import { normalizar, clasificarLicencia, escalaPublica as escala, diasDesde, PES
 import { editorDe, licenciaDeHerramienta } from './tipos.mjs'
 import { limpiarMetadato } from './catalogos.mjs'
 import { clasificar, evaluarAjuste, CLASES } from './capacidades.mjs'
+import { analizarPaquete, sinAnalisis, esProyectoJs, LOCKFILES } from './analisisPaquete.mjs'
 
 const GH = 'https://api.github.com/search/repositories'
 const ECO = 'https://repos.ecosyste.ms/api/v1/hosts'
@@ -270,6 +271,102 @@ export function ordenesDelReadme(md, max = 6) {
 // Las secciones del README (títulos), para saber qué cubre de un vistazo.
 export const seccionesDelReadme = (md, max = 25) => [...String(md || '').matchAll(/^#{1,3}\s+(.+)$/gm)].map((m) => limpiarMetadato(m[1].replace(/[*_`[\]]/g, ''), 80)).filter(Boolean).slice(0, max)
 
+// ───────────────────────────── package.json ─────────────────────────────
+//
+// Se lee como TEXTO (raw de GitHub o GitLab): nada se instala ni se ejecuta.
+// Los archivos de bloqueo se saben por la lista de manifiestos de ecosyste.ms,
+// que no obliga a descargar nada más.
+
+// Rutas de manifiestos que no son el proyecto (ejemplos, pruebas, dependencias vendorizadas).
+const RUTA_SECUNDARIA = /(^|\/)(node_modules|examples?|samples?|demos?|test|tests|__tests__|fixtures|docs|website|vendor|third_party)\//i
+
+export function manifiestosAResumen(lista) {
+  if (!Array.isArray(lista)) return null
+  const todos = lista.slice(0, 300).filter((m) => m && typeof m.filepath === 'string').map((m) => ({ ruta: m.filepath.slice(0, 200), clase: m.kind || null, ecosistema: m.ecosystem || null }))
+  const base = (r) => r.split('/').pop()
+  return {
+    todos,
+    lockfilesRaiz: todos.filter((m) => !m.ruta.includes('/') && LOCKFILES[m.ruta]).map((m) => m.ruta),
+    paquetesJson: todos.filter((m) => base(m.ruta) === 'package.json').map((m) => m.ruta),
+    ecosistemas: [...new Set(todos.map((m) => m.ecosistema).filter(Boolean))],
+  }
+}
+
+export async function manifiestosEcosystems(c, op = {}) {
+  const host = HOSTS_ECO[c.origenCatalogo]
+  if (!host) return null
+  const ruta = c.origenCatalogo === 'github' ? c.nombre : c.ruta
+  if (!(c.origenCatalogo === 'github' ? esRepoGitHub(ruta) : esRutaGitLab(ruta))) return null
+  return manifiestosAResumen(await conCache(`${ECO}/${encodeURIComponent(host)}/repositories/${encodeURIComponent(ruta)}/manifests`, op))
+}
+
+function urlRaw(c, archivo) {
+  if (c.origenCatalogo === 'github' && esRepoGitHub(c.nombre)) return { raw: `https://raw.githubusercontent.com/${c.nombre}/HEAD/${archivo}`, web: `https://github.com/${c.nombre}/blob/HEAD/${archivo}` }
+  if (c.origenCatalogo === 'gitlab' && esRutaGitLab(c.ruta)) return { raw: `https://gitlab.com/${c.ruta}/-/raw/HEAD/${archivo}`, web: `https://gitlab.com/${c.ruta}/-/blob/HEAD/${archivo}` }
+  return null
+}
+
+// ¿Existe un archivo? Una petición HEAD: no descarga nada. true, false o
+// null si no se pudo saber.
+export async function existeArchivo(url, { fetchImpl = fetch } = {}) {
+  try {
+    const r = await fetchImpl(url, { method: 'HEAD', headers: { 'user-agent': 'josstyle-buscador-habilidades' } })
+    if (r.status === 404) return false
+    return r.ok ? true : null
+  } catch { return null }
+}
+
+// Analiza el package.json de un candidato. Nunca lanza: un fallo de red o un
+// repositorio inaccesible es un estado («inaccesible»), no un error.
+export async function analizarPaqueteProyecto(c, op = {}, { josstyle = null } = {}) {
+  if (String(c.origenCatalogo || '').startsWith('huggingface')) return sinAnalisis('no_aplica', { motivo: 'Es un Space o un modelo de Hugging Face: no se distribuye como paquete JavaScript.' })
+  if (!urlRaw(c, 'package.json')) return sinAnalisis('inaccesible', { motivo: 'No se reconoce el repositorio.' })
+  const js = esProyectoJs(c.lenguaje)
+  let manif = null
+  let avisoManif = null
+  try { manif = await manifiestosEcosystems(c, op) } catch (e) { avisoManif = `lista de manifiestos de ecosyste.ms: ${e.message}` }
+  let ruta = 'package.json'
+  let texto
+  try { texto = await conCache(urlRaw(c, ruta).raw, { ...op, texto: true }) } catch (e) { return sinAnalisis('inaccesible', { motivo: e.message, lenguaje: c.lenguaje || null }) }
+  // Sin package.json en la raíz, pero ecosyste.ms ve uno en una carpeta (una
+  // interfaz web dentro de un proyecto en Python, un monorepo): se lee ése.
+  if (texto == null && manif?.paquetesJson?.length) {
+    const candidata = manif.paquetesJson.filter((r) => !RUTA_SECUNDARIA.test(r)).sort((a, b) => a.split('/').length - b.split('/').length || a.length - b.length)[0]
+    if (candidata) {
+      ruta = candidata
+      try { texto = await conCache(urlRaw(c, ruta).raw, { ...op, texto: true }) } catch (e) { return sinAnalisis('inaccesible', { motivo: e.message }) }
+    }
+  }
+  if (texto == null) {
+    return js === false
+      ? sinAnalisis('no_aplica', { motivo: `Su lenguaje principal es ${c.lenguaje} y no tiene package.json.`, lenguaje: c.lenguaje, ecosistemas: manif?.ecosistemas || null })
+      : sinAnalisis('sin_package_json', { motivo: js === null ? 'No se sabe su lenguaje y no tiene package.json en la raíz.' : 'Está en JavaScript/TypeScript pero no tiene package.json en la raíz.', ecosistemas: manif?.ecosistemas || null })
+  }
+  // ecosyste.ms no reconoce todos los archivos de bloqueo (bun.lock, por
+  // ejemplo): si no ve ninguno, se pregunta con HEAD por los de la raíz, sin
+  // descargarlos. Si eso también falla, «no se sabe», nunca «no hay».
+  let lockfiles = manif ? manif.lockfilesRaiz : null
+  if (ruta === 'package.json' && (!lockfiles || lockfiles.length === 0)) {
+    const vistos = []
+    let dudas = 0
+    for (const l of Object.keys(LOCKFILES).filter((x) => x !== 'npm-shrinkwrap.json' && x !== 'deno.lock')) {
+      const hay = await existeArchivo(urlRaw(c, l).raw, op)
+      if (hay === true) vistos.push(l)
+      else if (hay === null) dudas++
+    }
+    lockfiles = vistos.length || dudas === 0 ? vistos : null
+  }
+  const a = analizarPaquete(texto, { lockfiles, josstyle, ruta, otrosManifiestos: manif?.paquetesJson || null, lenguaje: c.lenguaje || null })
+  return {
+    ...a,
+    url: urlRaw(c, ruta).web,
+    ...(ruta !== 'package.json' ? { nota: `No hay package.json en la raíz: se ha leído ${ruta}.` } : {}),
+    ...(js === false && a.estado === 'analizado' ? { notaLenguaje: `Su lenguaje principal es ${c.lenguaje}: el package.json es solo una parte del proyecto.` } : {}),
+    ...(manif ? { manifiestos: { paquetesJson: manif.paquetesJson.slice(0, 20), ecosistemas: manif.ecosistemas } } : {}),
+    ...(avisoManif ? { avisos: [avisoManif] } : {}),
+  }
+}
+
 export async function leerReadmeProyecto(c, op = {}) {
   if (c.origenCatalogo === 'github') return leerReadmeGitHub(c, op)
   if (c.origenCatalogo === 'gitlab') return leerReadmeGitLab(c, op)
@@ -371,7 +468,7 @@ export function evaluarProyecto(c, hoy, entendida, readmeMd = null) {
     licencia: { clase: lic.clase, comercial: lic.comercial, texto: lic.texto },
     criterios, banderas,
     clase, claseNombre: CLASES[clase], señalesClase: (señalesClase || []).slice(0, 5),
-    ajuste: { veredicto: ajuste.veredicto, texto: ajuste.texto, nota: ajuste.nota, capacidades: ajuste.capacidades, conReadme: ajuste.conReadme },
+    ajuste: { veredicto: ajuste.veredicto, texto: ajuste.texto, nota: ajuste.nota, confianza: ajuste.confianza, provisional: ajuste.provisional, capacidades: ajuste.capacidades, conReadme: ajuste.conReadme },
     stack,
   }
 }
