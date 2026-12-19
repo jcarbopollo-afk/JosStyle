@@ -4,6 +4,11 @@
 > Solo investigación y recomendación: **no se ha instalado nada, no se ha ejecutado código de
 > terceros, no se ha tocado la aplicación, `main` ni producción**. La implementación espera a que
 > Entorno 1 revise este diagnóstico y Josué lo autorice (docs/28).
+>
+> 🔓 **Actualizado el mismo día: Josué ha contestado DA-09, P-05, P-06, P-07 y P-10** (§10). Este
+> informe queda como la investigación y la línea base. **La arquitectura definitiva, con las tablas,
+> las herramientas, los flujos y las fases, está en `30_ARQUITECTURA_CEREBRO_CONVERSACIONAL.md`**, y
+> donde los dos documentos difieran, manda el 30.
 
 Leyenda de procedencia, la misma que la ficha del buscador (docs/27 §13):
 **✅ comprobado** (visto o medido por nosotros) · **📣 declarado** (lo dicen sus autores o
@@ -18,7 +23,9 @@ terceros) · **🔎 inferido** (deducción nuestra) · **❓ desconocido** (no v
    de IA y sin llamadas a modelos generativos»*. Solo la **IA libre Premium** puede usar un modelo
    generativo, y se construye **al final** (DA-05). Un chatbot basado en un LLM no puede ser el
    asistente normal sin que Josué cambie DA-09. Por eso este informe propone **dos cerebros con las
-   mismas herramientas y la misma memoria**, no uno.
+   mismas herramientas y la misma memoria**, no uno. 🔓 *Josué lo confirmó (§10): Pro sin IA
+   generativa y con memoria persistente, acciones confirmadas y acceso transversal; Premium con IA
+   generativa y el presupuesto pendiente.*
 2. ✅ **El punto de partida es mejor de lo que parece.** El motor determinista actual
    (`motorConversacion.js`, Fase 2) acierta **35 de 45** turnos del corpus difícil en español (§4).
    Entiende abreviaturas, erratas en las palabras de contenido, coloquialismos («sobar», «planchar la
@@ -349,17 +356,27 @@ contiene datos inventados.
 
 ---
 
-## 10. Decisiones que necesitan a Josué o a Entorno 1
+## 10. Decisiones: las que tomó Josué y las que quedan
 
-| | Decisión | Por qué |
+🔓 **Josué contestó las preguntas principales el 2026-12-19.** Están cerradas y **no se vuelven a
+plantear**. Se conserva la pregunta original junto a su respuesta para que no se pierda el porqué.
+La arquitectura que sale de ellas está en **`30_ARQUITECTURA_CEREBRO_CONVERSACIONAL.md`**.
+
+| | Pregunta de este informe | Respuesta de Josué (cerrada) |
 |---|---|---|
-| 1 | ¿Se mantiene **DA-09** tal cual (Pro sin LLM, Premium al final)? | Este encargo pide un «asistente conversacional avanzado»; si Josué quiere un LLM antes, tiene que cambiar DA-09 por escrito. **Mientras tanto, la propuesta lo respeta.** |
-| 2 | ¿Los **embeddings locales** (`multilingual-e5-small`, sin clave ni API) cuentan como «inferencia generativa»? | 🔎 Lectura que respeta las dos partes: **no generan texto ni usan claves**, así que encajarían en DA-09. Pero son un modelo de aprendizaje automático: que lo confirme él. Sin ellos, la recuperación es léxica (texto completo `spanish`), que sigue siendo útil. |
-| 3 | **P-07**: memoria (b) historial borrable, (c) recuerdos editables | Sin respuesta no se guarda nada entre conversaciones. |
-| 4 | **P-05**: acciones con confirmación | Sin respuesta el asistente solo consulta. |
-| 5 | **P-06**: cruzar módulos | Sin respuesta cada asistente ve solo su módulo. |
-| 6 | **P-10**: clave de IA del propietario y tope de gasto | Necesario para probar y para el Premium. |
-| 7 | Corregir los 5 fallos silenciosos del motor actual | Es trabajo de Entorno 1 en `src/`; aquí solo se diagnostica. |
+| 1 | ¿Se mantiene **DA-09**? | ✅ **Sí, con su alcance precisado.** **Pro**: sin IA generativa, motor propio por reglas, comprensión mejorada con código propio, memoria estructurada y persistente, herramientas autorizadas. **Premium**: IA generativa, comprensión flexible, modelos y API externos, memoria contextual avanzada y las mismas herramientas (con capacidades adicionales cuando corresponda). **La IA generativa es exclusiva de Premium.** |
+| 3 | **P-07**: ¿memoria? | ✅ **Los dos planes tienen memoria entre conversaciones**: recordar preferencias, objetivos, decisiones y datos importantes; recuperar, consultar, corregir y eliminar; fechas de creación y actualización; lo antiguo, sustituido o contradictorio gestionado; **lo dudoso nunca como hecho**. Pro con memoria estructurada sin IA generativa; Premium, además, con recuperación contextual avanzada. |
+| 4 | **P-05**: ¿acciones? | ✅ **Sí, acciones reales** (crear tareas, modificar horarios, actualizar objetivos, registrar entrenamientos, actualizar información autorizada y las que se añadan), **siempre** enseñando la acción y pidiendo confirmación; nada sin autorización, ni compras ni contratos, ni créditos de pago; **coste económico cero**. |
+| 5 | **P-06**: ¿cruzar módulos? | ✅ **Sí, acceso transversal** a todas las secciones (Principal, Bienestar, Vida, Gestión, Ajustes y preferencias autorizadas y las futuras), relacionando módulos, respetando autenticación, permisos y aislamiento por usuario. |
+| 6 | **P-10**: ¿clave y gasto? | ✅ **Pro nunca usa IA generativa. Premium puede usar API de pago, pero el presupuesto queda para una decisión posterior**: no hay autorización para gastar, ni para activar proveedores de pago, contratar servicios o consumir créditos. Investigar alternativas gratuitas, abiertas y locales. Todo coste futuro se documenta y necesita aprobación expresa. |
+
+Lo que **sigue abierto** (detalle en docs/30 §14):
+
+| | Decisión | Estado |
+|---|---|---|
+| 2 | ¿Incrustaciones locales (no generativas) en Pro? | Por la letra de DA-09 no son IA generativa. **docs/30 §5.6 no las propone de entrada**: primero recuperación por conceptos, texto completo y trigramas, y solo si las pruebas demuestran que no basta |
+| 7 | Corregir los 5 fallos silenciosos del motor actual | Es la **fase 1** del plan (docs/30 §11), en manos de Entorno 1 |
+| — | Presupuesto, proveedor y tope de Premium; cuentas gratuitas para evaluar; ejecutar el SQL; cómo se activa Premium; retención; Imagen personal, Relación y Diario hacia el proveedor | Pendientes de autorización (docs/30 §14) |
 
 ---
 
