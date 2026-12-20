@@ -1,12 +1,17 @@
 # Historial de versiones: docs/29 y docs/30 (cerebro conversacional)
 
-| Versión | Fecha | Estado | Copia conservada | Qué cambió |
-|---|---|---|---|---|
-| docs/29 v1 | 2026-12-19 | Commit `5a44b2e` y, con las decisiones de Josué, `5c907f2` (rama `claude/fervent-johnson-yy5u65`) | `29_v1_2026-12-19_5c907f2.md` | Investigación, línea base (35/5/5), comparativa de candidatos y decisiones abiertas, después cerradas por Josué |
-| docs/30 v1 | 2026-12-19 | Commit `5c907f2` | `30_v1_2026-12-19_5c907f2.md` | Primera arquitectura: núcleo común, dos motores, tablas, herramientas, fases F0–F9 |
-| docs/29 v2 (R0) | 2026-12-19 | Sin commit | `29_v2_R0_2026-12-19_sin_commit.md` | Errata R0 tras el resumen de la auditoría de Entorno 1: rama de Horarios, escrituras protegidas, batería independiente, paneles de IA, Imagen personal y calendario |
-| docs/30 v2 (R0) | 2026-12-19 | Sin commit | `30_v2_R0_2026-12-19_sin_commit.md` | Reescrita con P1–P12 y siete mejoras: reutilización de Horarios, DEP-35/C-84, sin diario propio, P3 retirado, RPC, caducidades, Relación, Imagen personal fuera, contador de gasto, batería independiente, fases R0–R10 |
-| docs/30 v2.1 (R0) | 2026-12-19 | Sin commit; **la vigente** | El propio `docs/30_ARQUITECTURA_CEREBRO_CONVERSACIONAL.md` | Segunda pasada con el informe completo de Entorno 1 (§0.1): *trigger* de `actualizado_en`, respuesta argumentada a P9 (pendiente de laboratorio), garantía de la inyección afinada, decisión 12, discrepancia 11/12 `AIPanel` y C-109–C-111 como pendientes |
-| docs/29 v2.1 (R0) | 2026-12-19 | Sin commit; **la vigente** | El propio `docs/29_CEREBRO_CONVERSACIONAL.md` | Remite a la segunda pasada de docs/30 |
+Rama: `claude/fervent-johnson-yy5u65`. Las copias de esta carpeta son literales: no se editan después de guardarse.
 
-Toda versión sin commit existe solo en la copia de trabajo de la sesión de Entorno 3 hasta que se autorice el commit.
+| Versión | Fecha | Commit | Copia conservada | Qué cambió |
+|---|---|---|---|---|
+| docs/29 v1 | 2026-12-19 | `5a44b2e` (investigación) y `5c907f2` (con las decisiones de Josué) | `29_v1_2026-12-19_5c907f2.md` | Investigación, línea base (35/5/5), comparativa de candidatos y decisiones abiertas, después cerradas por Josué |
+| docs/30 v1 | 2026-12-19 | `5c907f2` | `30_v1_2026-12-19_5c907f2.md` | Primera arquitectura: núcleo común, dos motores, tablas, herramientas, fases F0–F9 |
+| docs/29 v2 (R0) | 2026-12-19 | No tuvo commit propio: se publicó ya como 2.1 en `efe70cd` | `29_v2_R0_2026-12-19_previa_a_efe70cd.md` | Errata R0 tras el resumen de la primera auditoría de Entorno 1 |
+| docs/30 v2 (R0) | 2026-12-19 | No tuvo commit propio: se publicó ya como 2.1 en `efe70cd` | `30_v2_R0_2026-12-19_previa_a_efe70cd.md` | Reescrita con P1–P12 y siete mejoras |
+| docs/29 v2.1 (R0) | 2026-12-19 | **`efe70cd50b760407dd6431dda0dedaa2d120ebfa`** | `29_v2.1_R0_2026-12-19_efe70cd.md` | Remite a la segunda pasada de docs/30 |
+| docs/30 v2.1 (R0) | 2026-12-19 | **`efe70cd50b760407dd6431dda0dedaa2d120ebfa`** | `30_v2.1_R0_2026-12-19_efe70cd.md` | Segunda pasada con el informe completo de la primera auditoría (§0.1) |
+| docs/30 v2.2 (R0) | 2026-12-20 | Ninguno todavía; **la vigente** (copia de trabajo, pendiente de autorización para publicarla) | El propio `docs/30_ARQUITECTURA_CEREBRO_CONVERSACIONAL.md` | Segunda auditoría de Entorno 1 sobre `efe70cd` (§0.2): P9 rehecho (fila mensual, reserva atómica, alternativas A y B), inventario de IA con `SuggestionsButton` y la búsqueda con IA, integración de Horarios como decisión 13 con C-90, puerto de acciones sin vía paralela a Horarios, «olvidar uno» sin RPC, cerrojo por clave en «sustituir», C-109–C-111 como números nunca asignados y calendario sin DEP-30 |
+| docs/29 v2.2 (R0) | 2026-12-20 | Ninguno todavía; **la vigente** | El propio `docs/29_CEREBRO_CONVERSACIONAL.md` | Recuento de decisiones (trece) y remisión a docs/30 §0.2 |
+
+Nota: la copia `30_v2.1_…_efe70cd.md` cita en su cabecera el nombre antiguo de la copia de la v2 (`…_sin_commit.md`).
+Se deja así porque es una copia literal; el archivo se renombró en la 2.2 a `…_previa_a_efe70cd.md`.

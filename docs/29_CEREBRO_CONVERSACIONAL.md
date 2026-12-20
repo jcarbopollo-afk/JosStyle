@@ -30,7 +30,8 @@
 > - **Imagen personal queda fuera del asistente**, sin lectura ni escritura (docs/30 §8).
 > - **Calendario**: donde dice «Pro (ya…)», léase «cuando le toque»: el asistente sigue siendo una de las últimas grandes
 >   fases de JosStyle (docs/30 §13, fases R0–R10).
-> - **Segunda pasada (v2.1)** con el informe completo de Entorno 1: `docs/30` §0.1. Historial de versiones en
+> - **Segunda pasada (v2.1, commit `efe70cd`)** con el informe completo de Entorno 1: `docs/30` §0.1; y **v2.2** con la
+>   segunda auditoría: `docs/30` §0.2. Historial de versiones en
 >   `29_cerebro_conversacional/historico/HISTORIAL.md`.
 > - La línea base (§4), la latencia, la comparativa de candidatos (§3) y las fuentes **siguen siendo válidas**.
 
@@ -401,7 +402,7 @@ Lo que **sigue abierto** (detalle en docs/30 §14):
 |---|---|---|
 | 2 | ¿Incrustaciones locales (no generativas) en Pro? | Por la letra de DA-09 no son IA generativa. **docs/30 §5.6 no las propone de entrada**: primero recuperación por conceptos, texto completo y trigramas, y solo si las pruebas demuestran que no basta |
 | 7 | Corregir los 5 fallos silenciosos del motor actual | Es la **fase 1** del plan (docs/30 §11), en manos de Entorno 1 |
-| — | Las once decisiones abiertas tras la auditoría de Entorno 1 (Relación y Diario, paneles de IA, contador de gasto, retención, propuestas pendientes, activación de Premium, presupuesto, cuentas, SQL, incrustaciones y la skill del buscador). Imagen personal queda fuera del asistente | Pendientes del usuario (docs/30 §15, versión 2) |
+| — | Las trece decisiones abiertas (Relación y Diario, la IA existente —paneles, llamadas directas, sugerencias y búsqueda con IA—, contador de gasto, retención, propuestas pendientes, activación de Premium, presupuesto, cuentas, SQL, incrustaciones, la skill del buscador, el Asistente de Horarios como base de Pro e integrar la rama de Horarios en `main`). Imagen personal queda fuera del asistente | Pendientes del usuario (docs/30 §15, versión 2.2) |
 
 ---
 

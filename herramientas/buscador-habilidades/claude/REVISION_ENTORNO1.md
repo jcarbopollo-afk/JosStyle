@@ -56,9 +56,9 @@ _Fecha y firma de la sesión:_
 
 # Revisión para Entorno 1 (2): docs/29 y docs/30 tras la auditoría — R0
 
-_Entorno 3 · 2026-12-19 · estado: **pendiente de Entorno 1**. Corrección documental pedida tras la auditoría de
-Entorno 1. Sin implementación, sin SQL ejecutado, sin tocar `main`, ramas, Supabase ni Vercel, y sin commits de esta
-revisión._
+_Entorno 3 · 2026-12-19 (v2.1, publicada en el commit `efe70cd50b760407dd6431dda0dedaa2d120ebfa` con autorización
+expresa) y 2026-12-20 (v2.2, en la copia de trabajo, sin publicar) · estado: **pendiente de la tercera comprobación de
+Entorno 1**. Sin implementación, sin SQL ejecutado, sin tocar `main`, otras ramas, Supabase ni Vercel._
 
 ## Qué se ha cambiado
 
@@ -66,7 +66,7 @@ revisión._
   - §0 con el registro de cambios punto por punto (P1–P12 y las mejoras 1–7);
   - la v1 se conserva en `docs/29_cerebro_conversacional/historico/30_v1_2026-12-19_5c907f2.md`.
 - `docs/29_CEREBRO_CONVERSACIONAL.md`:
-  - una errata R0 al principio y la tabla de decisiones apuntando a las once abiertas;
+  - una errata R0 al principio y la tabla de decisiones apuntando a las abiertas (doce en la v2.1, trece en la v2.2);
   - la v1 se conserva en `historico/29_v1_2026-12-19_5c907f2.md`.
 - `docs/00_INDICE.md`: las filas 29 y 30.
 - Esta nota.
@@ -96,9 +96,9 @@ revisión._
 
 ## Decisiones que siguen siendo del usuario
 
-Las once de `docs/30` §15:
+Las trece de `docs/30` §15 (v2.2):
 1. Relación y Diario.
-2. Paneles de IA y `/api/ask-ai`.
+2. La IA existente: 11 `AIPanel`, 4 llamadas directas, `SuggestionsButton`, la búsqueda con IA y `/api/ask-ai`.
 3. Contador de gasto.
 4. Retención de conversaciones.
 5. Propuestas pendientes.
@@ -108,16 +108,40 @@ Las once de `docs/30` §15:
 9. SQL.
 10. Incrustaciones en Pro.
 11. La skill del buscador (la primera parte de esta nota).
+12. El Asistente de Horarios como base de Pro.
+13. Integrar la rama de Horarios en `main`, precedida de instalar `supabase/horarios-instalacion.sql` en producción
+    (C-90).
 
-## Segunda pasada con el informe completo (versión 2.1)
+## Segunda pasada con el informe completo (versión 2.1, commit `efe70cd`)
 
-Cada observación está contrastada en `docs/30` §0.1. Lo que **queda pendiente de Entorno 1**:
+Cada observación está contrastada en `docs/30` §0.1. Lo que quedó pendiente de Entorno 1 en la 2.1 (resuelto en la
+segunda auditoría, ver abajo):
 - **P9**: Entorno 3 propone una función `security definer` que solo suma, sin clave de servicio. Validarla en el
   laboratorio o descartarla.
 - **«12 `AIPanel`»**: en el código hay 11. Indicar qué cuenta como el duodécimo.
 - **C-109 a C-111**: indicar dónde están.
 - **Anotar las decisiones en `docs/03`**: el informe lo asigna a Entorno 1.
 - **Decisión 12 (nueva)**: el Asistente de Horarios como base de Pro. Es del usuario.
+
+## Segunda auditoría de Entorno 1 sobre `efe70cd` → versión 2.2
+
+Veredicto: **aprobado con observaciones**. Las diez están resueltas en `docs/30` §0.2:
+1. **P9**: la 2.1 era incorrecta («solo suma», cuando `liquidar` podía restar). §9.3 rehecho con dos alternativas.
+2. **Inventario de IA**: añadidos `SuggestionsButton` y la búsqueda con IA.
+3. **Integración de Horarios**: decisión 13 y C-90.
+4. **Puerto de acciones**: sin vía paralela a Horarios.
+5. «Olvidar uno» sin RPC.
+6. Cerrojo por clave en «sustituir».
+7. 11 `AIPanel`; corregir `CLAUDE.md` y `docs/15_asistentes` es de Entorno 1.
+8. C-109 a C-111, números nunca asignados.
+9. Historial y esta nota al día.
+10. Calendario sin DEP-30.
+
+**Para la tercera comprobación:**
+- Las dos alternativas de P9 (A, reserva máxima; B, justificante firmado) siguen **sin validar**.
+- El resumen de la segunda auditoría que llegó a Entorno 3 tenía diez puntos. Si el informe completo trae más, faltan.
+- Siguen reservados a Entorno 1, con autorización del usuario: corregir el recuento de paneles en `CLAUDE.md` y
+  `docs/15_asistentes`, y anotar las decisiones en `docs/03`.
 
 ## Decisión de Entorno 1 sobre la R0
 

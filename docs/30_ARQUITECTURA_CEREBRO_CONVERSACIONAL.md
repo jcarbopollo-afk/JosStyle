@@ -1,9 +1,10 @@
-# 30 · Arquitectura del cerebro conversacional de JosStyle (Pro y Premium) — versión 2.1 (R0)
+# 30 · Arquitectura del cerebro conversacional de JosStyle (Pro y Premium) — versión 2.2 (R0)
 
 > **ENTORNO 3.** Versión 2 del **2026-12-19**, tras la auditoría de Entorno 1. Sustituye a la versión 1 (commit
 > `5c907f2`), que se conserva entera en `29_cerebro_conversacional/historico/30_v1_2026-12-19_5c907f2.md`. Qué cambió y
-> por qué: §0. **La versión 2.1** añade la segunda pasada con el informe completo de Entorno 1 (§0.1). La 2 sin esa
-> pasada está en `historico/30_v2_R0_2026-12-19_sin_commit.md`, y el historial de versiones, en
+> por qué: §0. **La versión 2.2** corrige las observaciones de la segunda auditoría de Entorno 1 sobre el commit
+> `efe70cd` (§0.2). **La versión 2.1** (commit `efe70cd`) añadió la segunda pasada con el informe completo de Entorno 1 (§0.1). La 2 sin esa
+> pasada está en `historico/30_v2_R0_2026-12-19_previa_a_efe70cd.md`, y la 2.1, en `historico/30_v2.1_R0_2026-12-19_efe70cd.md`, y el historial de versiones, en
 > `29_cerebro_conversacional/historico/HISTORIAL.md`.
 >
 > **Es una propuesta para revisión, no una autorización para implementar.** No se ha tocado `main`, ninguna rama, el
@@ -79,16 +80,36 @@ Cada afirmación del informe, contrastada con el código de las dos ramas citada
 | P6: «`actualizado_en` no tiene trigger, así que nunca cambia» | ✅ Cierto en la v1 y en la v2 (solo lo ponía la RPC de sustituir) | **Resuelto en la 2.1**: *trigger* `asistente_tocar_actualizado` (§6.2) |
 | P7: ámbito protegido para Relación | ✅ | Resuelto (§8, columna `proteccion`) |
 | P8: Imagen personal fuera | ✅ | Resuelto (§8). Si algún día se autoriza, el ámbito sería `proteccion = 'imagen_personal'` |
-| P9: el contador «exige la clave de servicio o una base aparte» | 🔎 **No comprobado del todo, y discrepo en parte**. Una función `security definer` con `search_path` fijado, ejecutable solo por `authenticated`, y una tabla sin políticas de escritura permiten que el contador **solo suba**, sin clave de servicio. Hay que **validarlo en el laboratorio** antes de darlo por bueno | Alternativa documentada para que decida el usuario (§9.3); la opción de Entorno 1 (clave de servicio o base aparte) sigue en la tabla |
+| P9: el contador «exige la clave de servicio o una base aparte» | 🔎 La 2.1 proponía una función que «solo suma». ⚠️ **Era incorrecto**: `liquidar(id, coste_real)` permitía reducir lo registrado (segunda auditoría) | **Rehecho en la 2.2** (§9.3) |
 | P10: la atribución no es una garantía | ✅ | Resuelto (§7.6, redacción afinada en la 2.1) |
 | P11: batería independiente para los seis asistentes | ✅ Los 13 escenarios eran de Sueño | Resuelto en diseño (§12); se construye en R1 |
-| P12 y mejora 9: «los 12 `AIPanel`» | ⚠️ **En el código hay 11 usos** de `<AIPanel` en `main` y en la rama de Horarios (lista en §10); el duodécimo, el de Sueño, pasó a abrir el asistente en la v3.161.3 | Documentado con las tres alternativas (§10); **la diferencia de recuento queda pendiente** de que Entorno 1 diga qué cuenta como el duodécimo |
+| P12 y mejora 9: «los 12 `AIPanel`» | ✅ **Hay 11 usos** de `<AIPanel` en `main` y en la rama de Horarios (lista en §10); el duodécimo, el de Sueño, pasó a abrir el asistente en la v3.161.3 | **Aclarado en la segunda auditoría: son 11** (§10) |
 | Menores: conceptos recalculables, `unaccent` en `extensions`, límites del borrado real, propuestas en memoria, tono del calendario, puerto de acciones | ✅ | Resueltos (§6.3, §6.2, §6.7, §7.4, §13, §7.2) |
 | Mejora 4: RPC también para pasar una acción de «propuesta» a «confirmada» | ✅ | Solo hace falta **si** se decide guardar las propuestas (decisión 5); la transición condicional queda descrita en §6.4 |
 | Mejora 2: «el diario guarda una referencia a la operación protegida» | ✅ | Resuelto (§7.3); dónde vive esa referencia si no se guardan las conversaciones pasa a ser parte de la decisión 4 |
 | Decisión 1 del informe: el Asistente de Horarios como base de Pro | — | **Añadida como decisión 12** (§15): es una recomendación de Entorno 1 y Entorno 3, no una decisión tomada |
-| C-105 a C-112 | ✅ C-105–C-108 y C-112 existen; ❓ **C-109–C-111 no aparecen** en la rama | Pendiente de que Entorno 1 indique dónde están (§2.4) |
+| C-105 a C-112 | ✅ C-105–C-108 y C-112 existen; C-109–C-111 no aparecen en la rama | **Cerrado en la 2.2**: son números nunca asignados (§2.4) |
 | R0 incluye «Entorno 1 anota las decisiones en `docs/03`» | — | Pendiente de Entorno 1: Entorno 3 no toca `docs/03` |
+
+### 0.2 Segunda auditoría de Entorno 1 sobre `efe70cd` (versión 2.2)
+
+Veredicto de Entorno 1: **aprobado con observaciones**. Cada una, comprobada y resuelta así:
+
+| # | Observación | Comprobación | Resolución |
+|---|---|---|---|
+| 1 | **P9**: `liquidar(id, coste_real)` puede **reducir** el gasto registrado (también con coste cero), así que «solo suma» es falso | ✅ Cierto: en la 2.1 la liquidación ajustaba a la baja una reserva y no se decía quién podía llamarla | §9.3 rehecho: fila por usuario y mes, reserva atómica con una sola actualización condicional, límite que fija el usuario fuera de la aplicación, y dos alternativas contra liquidaciones manipuladas (cobrar siempre la reserva máxima o un justificante firmado por Vercel). Sigue el tope del proveedor como protección obligatoria. **Propuesta sin validar** |
+| 2 | **Inventario de IA**: faltaban `SuggestionsButton` y la búsqueda con IA de `UniversalSearchModal` | ✅ `ui.jsx:905` (`SuggestionsButton` → `askAI` en `ui.jsx:918`; montado en `App.jsx:4058` con `buildSuggestionsPrompt`, `App.jsx:3049`, que envía en JSON sueño, calistenia, fútbol, economía, salud, nutrición, estudios, productividad, objetivos, fe y bienestar). `ui.jsx:1050` (`UniversalSearchModal`, `buildContext` en `ui.jsx:1096`, `JSON.stringify(contexto)` en `ui.jsx:1099`, `askAI` en `ui.jsx:1101`), con `buildContext={() => currentState}` en `App.jsx:4063` (`currentState` en `App.jsx:2960`) | §10 ampliado en tres grupos, con lo que sale al proveedor y su efecto en las decisiones 1 y 2; §11 actualizado |
+| 3 | **Integración de Horarios**: es una decisión exclusiva del usuario; antes, la instalación de `supabase/horarios-instalacion.sql` en producción (C-90); y R1 se puede preparar en la rama de Horarios sin integrarla | ✅ C-90 (`docs/03` de la rama, línea 1858; D3: «R1 + la red + P4 se instalan juntos, en una transacción, ANTES de publicar», y activarlo en un Supabase alojado necesita otra autorización expresa) | §5.2, §13 y §14 corregidos; **nueva decisión 13** en §15 |
+| 4 | **Puerto de acciones**: el ejemplo `horario.editar` llamaba directamente a `guardarOperacionProtegida`, una vía paralela | ✅ Era así en §7.2 y en el diagrama de §4 | §7.2, §7.3 y §4 rehechos: un cambio de Horarios pedido desde fuera **abre el Asistente de Horarios y su borrador**; el puerto no expone ni `guardarHorario` ni `guardarOperacionProtegida` |
+| 5 | «Olvidar uno» no tiene RPC definida | ✅ | §6.4: es un `UPDATE` con RLS (y el borrado físico, un `DELETE`); no hay RPC propia |
+| 6 | `FOR UPDATE` sin recuerdo vigente y conflicto con el índice único parcial | ✅ Sin fila no bloquea nada: dos sustituciones simultáneas podían insertar las dos | §6.4: cerrojo transaccional por (usuario, clave) con `pg_advisory_xact_lock` y, como último recurso, el índice único aborta la transacción entera, sin estados intermedios |
+| 7 | Recuento de paneles: son 11; corregir `CLAUDE.md` y `docs/15_asistentes` es de Entorno 1 con autorización | ✅ | §10 |
+| 8 | C-109, C-110 y C-111: referencias nunca asignadas | ✅ No existen en ningún archivo de la rama | §2.4 y §14 |
+| 9 | Historial y nota de revisión: reflejar `efe70cd`, quitar «sin commit», «once» → doce (y trece con la nueva) | ✅ | `historico/HISTORIAL.md`, `REVISION_ENTORNO1.md`, `docs/29` |
+| 10 | Calendario: no usar DEP-30 como fundamento | ✅ La cita de §13 («primero quiero que esté toda la app hecha») es la frase de CLAUDE.md sobre DEP-30 y la IA | §13: el fundamento es la decisión expresa del usuario de dejar el asistente entre las últimas grandes fases |
+
+📌 El encargo menciona un informe completo de la segunda auditoría. Lo que llegó a esta sesión es el resumen con estos
+diez puntos. Si el informe completo contiene más observaciones, quedan pendientes hasta recibirlo.
 
 ---
 
@@ -158,9 +179,9 @@ las dos ramas ✅. Hoy hay **dos motores de comprensión deterministas que no co
 ### 2.4 Lo protegido: C-105 a C-112
 
 - En la rama contrastada **existen C-105, C-106, C-107, C-108 y C-112** (`docs/03` líneas 2755–2837; `docs/25` y
-  `docs/26`). **C-109, C-110 y C-111 no aparecen** en ningún archivo de la rama ✅ (búsqueda en `docs/`, `src/` y
-  `CLAUDE.md`).
-- Se protege **el rango entero**: si existen en otro sitio, Entorno 1 tendrá que indicar dónde.
+  `docs/26`). **C-109, C-110 y C-111 son números nunca asignados** ✅: no aparecen en ningún archivo de la rama
+  (búsqueda en `docs/`, `src/` y `CLAUDE.md`), y la segunda auditoría de Entorno 1 lo confirma. No son
+  funcionalidades pendientes ni hay nada que proteger con esos números.
 - **Regla para cualquier fase futura:**
   - las suites que las vigilan quedan en verde **sin modificarse**: `test-asistente-identidad`, `-fiabilidad`,
     `-comprension`, `-entendimiento` y `-horario`;
@@ -218,7 +239,8 @@ flowchart TB
   POL -- lectura --> DATOS[("Estado de App.jsx<br/>(ya cargado)")]
   POL -- escritura --> TARJ
   TARJ -- "toque" --> PUERTO
-  PUERTO -- "horario, horario+estudios+papelera" --> ESC["escritorOperaciones<br/>(DEP-35, operaciones_protegidas)"]
+  PUERTO -- "cambios de Horarios: abrir" --> AHOR["Asistente de Horarios + borrador<br/>(propuesta línea a línea · Deshacer)"]
+  AHOR -- "Revisar y guardar (pantalla de Horarios)" --> ESC["escritorOperaciones<br/>(DEP-35, operaciones_protegidas)"]
   PUERTO -- "Fitness" --> FIT["guardarFitness<br/>(guardia de versión / solo lectura)"]
   PUERTO -- "resto" --> SAVE["funciones de App.jsx → saveData"]
   MEM --> TABLAS[("asistente_recuerdos ...<br/>(RLS)")]
@@ -264,8 +286,13 @@ En Pro **no se inventa**: es lo que ya devuelven las dos familias de motor, con 
 
 - **Dependencias de Horarios.** `asistenteLenguaje` importa `horario.js`. Mover la capa a un sitio común no puede
   arrastrar el resto de Horarios a los otros asistentes.
-- **Integración previa.** La rama de Horarios no está en `main`: **R2 depende de integrarla antes** (decisión y trabajo
-  de Entorno 1).
+- **Integración en `main`: decisión exclusiva del usuario** (decisión 13). La rama de Horarios no está en `main`.
+  Antes de integrarla hay un requisito previo: instalar **`supabase/horarios-instalacion.sql` en producción**, porque
+  según C-90 (D3) la operación protegida, la red y P4 se instalan juntos y **antes** de publicar. Eso necesita su propia
+  autorización expresa.
+  - **R1 se puede preparar en la rama de Horarios** sin integrarla.
+  - **R2**, que cambia el motor de los cinco asistentes de `main`, necesita que el código de las dos líneas esté junto:
+    o en la rama de Horarios, con el usuario autorizándolo, o en `main` después de la integración.
 - **Privacidad de los chatbots.** `test-asistentes-chat` prohíbe en el chat imports que arrastren `ai.js`, `ui.jsx` o
   `supabase.js`. La capa común tiene que seguir siendo una hoja sin red, y las piezas de Horarios lo son
   («Puro, local, sin IA»), pero hay que comprobarlo con esa prueba.
@@ -406,12 +433,18 @@ de servicio. Cada una es **una transacción**.
 
 ```sql
 -- Sustituir: cierra el vigente y crea el nuevo en una sola transacción. El orden (primero cerrar, luego insertar)
--- evita el choque con el índice único parcial; el FOR UPDATE serializa dos sustituciones simultáneas de la misma clave.
+-- evita el choque con el índice único parcial dentro de la misma transacción.
+-- Concurrencia: FOR UPDATE solo bloquea una fila que EXISTE. Si no hay recuerdo vigente para esa clave, no bloquea nada,
+-- y dos sustituciones simultáneas insertarían las dos. Por eso, antes, un cerrojo transaccional por (usuario, clave):
+-- la segunda espera a que termine la primera y entonces ya encuentra el vigente y lo sustituye. Si aun así otra vía
+-- insertara un vigente a la vez, el índice único parcial lanza 23505 y la transacción ENTERA se deshace (ni el viejo
+-- queda cerrado ni el nuevo creado): el cliente recibe el error y puede reintentar.
 create function public.asistente_recuerdo_sustituir(p_clave text, p_nuevo jsonb)
 returns uuid language plpgsql security invoker as $$
 declare v_viejo uuid; v_nuevo uuid;
 begin
   if auth.uid() is null then raise exception 'sin_sesion'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text || ':' || p_clave, 0));
   select id into v_viejo from public.asistente_recuerdos
    where user_id = auth.uid() and clave = p_clave and estado = 'vigente' for update;
   if v_viejo is not null then
@@ -431,7 +464,8 @@ begin
   return v_nuevo;
 end $$;
 
--- Olvidar uno (retirar; el borrado físico es otra llamada), y olvidar TODO en una transacción.
+-- «Olvidar uno» NO necesita RPC: es un solo UPDATE con RLS (estado = 'retirado'), y el borrado físico, un DELETE.
+-- Una sola sentencia ya es atómica. «Olvidar todo» sí, porque toca tres tablas en una transacción:
 create function public.asistente_olvidar_todo() returns void language plpgsql security invoker as $$
 begin
   if auth.uid() is null then raise exception 'sin_sesion'; end if;
@@ -509,25 +543,37 @@ Las **lecturas** son las capacidades actuales (`asistente<Modulo>.js`) y las con
 
 El núcleo es **puro** (sin imports de `App.jsx`, de `ui.jsx` ni de Supabase) y **no da por hecho** que las funciones
 de `App.jsx` estén disponibles desde cualquier módulo. ✅ Hoy viven dentro del componente `App`: `addTarea`,
-`guardarHorario`, `guardarOperacionProtegida`, `guardarFitness`… `App.jsx` las **inyecta** al abrir el asistente:
+`guardarFitness`, `deleteAsignatura`… `App.jsx` **inyecta** solo las que el asistente puede usar:
 
 ```js
 const puerto = crearPuertoDeAcciones({
-  'tareas.crear':          { via: 'saveData',  ejecutar: (args) => addTarea(...) },
-  'horario.editar':        { via: 'protegida', ejecutar: (op)   => guardarOperacionProtegida({ tipo: 'editar_horario', ...op }) },
-  'fitness.registrar':     { via: 'fitness',   ejecutar: (s)    => guardarFitness(...) },
+  'tareas.crear':          { via: 'saveData', ejecutar: (args) => addTarea(...) },
+  'fitness.registrar':     { via: 'fitness',  ejecutar: (s)    => guardarFitness(...) },
+  // Horarios NO escribe por el puerto: lo que se inyecta es ABRIR su asistente con la petición. El cambio se propone
+  // allí, se revisa línea a línea, entra en el borrador (con su Deshacer) y se guarda con «Revisar y guardar», que es
+  // quien llama al escritor protegido (DEP-35).
+  'horario.pedirCambio':   { via: 'asistente_horarios', ejecutar: (texto) => abrirAsistenteDeHorarios({ texto }) },
   // una herramienta sin entrada en el puerto NO existe para el asistente («no puedo hacerlo desde aquí»)
 });
 ```
 
-Es el mismo patrón que `datosParaAsistente`: lo que no se inyecta, no existe.
+- Es el mismo patrón que `datosParaAsistente`: lo que no se inyecta, no existe.
+- 🚨 **El puerto nunca expone `guardarHorario` ni `guardarOperacionProtegida`.** Las únicas puertas al escritor
+  protegido siguen siendo las de siempre:
+  - la pantalla del borrador de Horarios;
+  - las funciones de `App.jsx` que ya lo usan por dentro, como `deleteAsignatura` (`App.jsx:2734` de la rama), que
+    prepara y manda la operación `borrar_asignatura`.
+- Si el asistente llegara a ofrecer «borrar una asignatura», inyectaría `deleteAsignatura`, la misma función que usa
+  Estudios, nunca la operación protegida directamente.
+- 🔎 `abrirAsistenteDeHorarios` **no existe todavía**: es la pieza que haría falta, una navegación hacia el borrador
+  con el texto ya escrito, como hace hoy `abrirAsistenteCon` con Sueño.
 
 ### 7.3 Vías de escritura (P2)
 
 | Datos | Vía obligatoria | Qué registra quién |
 |---|---|---|
-| `horarioTop` | **Solo** `escritorOperaciones.js` (`guardarHorario` / `guardarOperacionProtegida`), DEP-35. `saveData` y su cola rechazan la clave ✅ | El servidor guarda la operación en `operaciones_protegidas` (`op_id`, `huella`, `tipo`, `resultado`) ✅. El asistente guarda **solo la referencia** `op_id` |
-| Horario + `estudios` + `papelera` (borrar una asignatura que está en el horario, Deshacer de esas operaciones) | La **operación protegida** correspondiente (`tipo: 'borrar_asignatura'`, `'deshacer'`; `CLAVES_POR_ELEMENTOS`) ✅ | Ídem |
+| `horarioTop` | **Solo** `escritorOperaciones.js`, DEP-35, al que llegan la pantalla del borrador de Horarios y las funciones de `App.jsx` que ya lo usan. `saveData` y su cola rechazan la clave ✅. **El asistente no llama al escritor**: abre el Asistente de Horarios (§7.2) | El servidor guarda la operación en `operaciones_protegidas` (`op_id`, `huella`, `tipo`, `resultado`) ✅. El asistente guarda **solo la referencia** `op_id` |
+| Horario + `estudios` + `papelera` (borrar una asignatura que está en el horario, Deshacer de esas operaciones) | La **operación protegida** correspondiente (`tipo: 'borrar_asignatura'`, `'deshacer'`; `CLAVES_POR_ELEMENTOS`) ✅, **siempre a través de la función de `App.jsx` que ya la prepara** (`deleteAsignatura`, el Deshacer de siempre), nunca construida por el asistente | Ídem |
 | `horarioBorradores` | No se escribe desde el asistente. 📌 En la rama contrastada **no tiene escritor**: solo contrato de sello (DEP-33) | — |
 | Cambios del horario pedidos desde fuera de Horarios (asistente general) | **Se abren en el Asistente y el borrador de Horarios** para revisar línea a línea y guardar como siempre. No se crea un camino paralelo hacia el escritor | — |
 | Fitness | `guardarFitness` (respeta su solo lectura y su guardia de versión) | El elemento creado |
@@ -634,29 +680,107 @@ sintéticos) sigue en la versión 1 §8.3.
 
 ### 9.3 Dónde guardar el contador (decisión 3 del usuario)
 
-| Alternativa | ¿Se puede falsear? | Clave de servicio | Otra base | Valoración |
-|---|---|---|---|---|
-| Memoria de la función (como hoy) | — | No | No | ❌ Se reinicia; no es un tope |
-| `app_data` escrito por el cliente | **Sí**: el cliente controla su fila | No | No | ❌ No protege nada |
-| **Tabla `asistente_gasto` en Supabase con RLS de solo lectura para el usuario y una RPC `security definer` que solo SUMA** (`reservar(coste_max)` antes del modelo, `liquidar(id, coste_real)` después), llamada **por la función de Vercel con el JWT del usuario** | Un cliente con su JWT solo podría **sumar**, o sea gastar su propio presupuesto, nunca restar. Solo la función llama al modelo | **No** | **No** | 🔎 **Recomendada**: cumple las restricciones; necesita SQL del usuario y validación en laboratorio |
-| Tope mensual en la consola del proveedor | No, desde JosStyle | No | No | ✅ **Complemento obligatorio**: el último seguro, aunque falle todo lo demás |
-| Vercel KV / Upstash / otra base | — | — | **Sí** | ❌ Servicio adicional sin justificar |
-| La función con la clave de servicio de Supabase | — | **Sí** | No | ❌ Prohibido sin justificación y autorización |
+⚠️ **Corrección de la versión 2.2.** La 2.1 decía que, con `reservar` y `liquidar`, el contador «solo suma» y el usuario
+no puede reducirlo. **Era falso**: `liquidar(id, coste_real)` cambiaba una reserva por su coste real. Cualquiera con la
+sesión del usuario podía llamarla con un coste real de 0 y **devolver** lo reservado sin haber gastado menos. Lo que
+sigue sustituye a aquella propuesta. **Todo es propuesta pendiente de validación en el laboratorio local; no se ha
+ejecutado nada.**
 
-🔎 **Por qué la tercera fila no necesita la clave de servicio** (respuesta a P9; **pendiente de laboratorio**):
-- **La tabla `asistente_gasto`** tiene RLS solo con `select` para su usuario; sin políticas de `insert`, `update` ni
-  `delete`, ningún cliente puede escribirla directamente.
-- **Las funciones `reservar` y `liquidar`** son `security definer` con `set search_path = ''`. Se aplica
-  `revoke execute … from public, anon` y `grant execute … to authenticated`. Por dentro solo **suman** a la fila de
-  `auth.uid()` y devuelven si queda presupuesto.
-- **Lo que puede hacer Josué con su sesión**: llamarlas él mismo, que solo **acerca su tope**. No puede bajar el
-  contador.
-- **Lo que no puede hacer**: llamar al modelo sin pasar por la función de Vercel, que es la que tiene la clave del
-  proveedor.
-- **Riesgo residual**: con una sesión robada se podría agotar el presupuesto (denegación del servicio), nunca gastar
-  por encima del tope. Por eso el tope mensual del proveedor sigue siendo obligatorio.
-- **Sin validar**: la configuración exacta de los permisos de ejecución en Supabase. Se prueba en el laboratorio
-  local antes de proponerla.
+#### Lo que tiene que cumplir
+
+1. **Reserva atómica.** Dos peticiones simultáneas no pueden pasar las dos si juntas superan el tope.
+2. **Periodo mensual.** Una fila por usuario y mes.
+3. **Quién fija el límite.** No lo puede cambiar la aplicación.
+4. **Liquidaciones manipuladas.** Que nadie pueda rebajar lo gastado.
+5. **Sin clave de servicio ni otra base de datos** (restricción vigente).
+6. **El tope mensual del proveedor**, siempre, como última protección.
+
+#### Diseño común a las dos alternativas (🔎)
+
+```sql
+-- Límite: lo fija el usuario FUERA de la aplicación (SQL Editor de Supabase), nunca desde la app.
+create table public.asistente_limite_gasto (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  limite_mensual_centimos int not null check (limite_mensual_centimos >= 0)
+);
+-- Contador: una fila por usuario y mes.
+create table public.asistente_gasto (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  mes date not null,                                  -- primer día del mes, en Europe/Madrid
+  gastado_centimos int not null default 0 check (gastado_centimos >= 0),
+  primary key (user_id, mes)
+);
+alter table public.asistente_limite_gasto enable row level security;
+alter table public.asistente_gasto enable row level security;
+create policy "limite: ver propio" on public.asistente_limite_gasto for select using (auth.uid() = user_id);
+create policy "gasto: ver propio"  on public.asistente_gasto        for select using (auth.uid() = user_id);
+-- Ninguna política de insert, update ni delete: ningún cliente las escribe directamente.
+
+-- Reserva atómica: UNA sentencia condicional. En Postgres la condición se vuelve a comprobar sobre la fila bloqueada
+-- (READ COMMITTED), así que dos reservas simultáneas se ordenan y la segunda solo pasa si sigue cabiendo.
+create function public.asistente_reservar(p_centimos int) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v_mes date := date_trunc('month', now() at time zone 'Europe/Madrid')::date; v_ok boolean;
+begin
+  if auth.uid() is null or p_centimos is null or p_centimos <= 0 then return false; end if;
+  insert into public.asistente_gasto (user_id, mes) values (auth.uid(), v_mes) on conflict do nothing;
+  update public.asistente_gasto g set gastado_centimos = g.gastado_centimos + p_centimos
+   where g.user_id = auth.uid() and g.mes = v_mes
+     and g.gastado_centimos + p_centimos <=
+         coalesce((select l.limite_mensual_centimos from public.asistente_limite_gasto l where l.user_id = auth.uid()), 0)
+  returning true into v_ok;
+  return coalesce(v_ok, false);                       -- sin límite fijado: 0 → no se reserva nada (nada se gasta)
+end $$;
+revoke execute on function public.asistente_reservar(int) from public, anon;
+grant  execute on function public.asistente_reservar(int) to authenticated;
+```
+
+- **Sin límite fijado no hay gasto posible**: el valor por defecto es 0.
+- Una petición «sin coste» (`p_centimos <= 0`) no reserva nada.
+- La función de Vercel calcula la reserva antes de llamar al modelo, con el máximo de salida que pide y la tarifa
+  vigente. Si `reservar` devuelve `false`, **no llama al modelo** y el asistente vuelve a Pro.
+
+#### Alternativa A: cobrar siempre la reserva máxima (sin liquidación)
+
+- **No existe `liquidar`.** Lo reservado queda gastado aunque el modelo consuma menos.
+- **Manipulación**: no hay ninguna función que reste, así que nadie puede rebajar el contador. Con la sesión del
+  usuario solo se puede **reservar más**, es decir, acercar el tope (riesgo de agotar el presupuesto, nunca de
+  pasarlo).
+- **Coste**: cuenta de más; el presupuesto se agota antes que el gasto real. Variante: una liquidación que **solo
+  sube** (si el coste real superó la reserva) no rompe la garantía.
+- **Complejidad**: mínima. Ningún secreto nuevo.
+
+#### Alternativa B: liquidación con justificante firmado por la función de Vercel
+
+- **`liquidar(reserva_id, coste_real, firma)`** acepta el coste real solo si `firma` es un HMAC de
+  `(reserva_id, user_id, coste_real)` hecho con un secreto que comparten la función de Vercel y la base de datos (en
+  Supabase Vault 📣, leído por la función `security definer`; HMAC con `pgcrypto`).
+- Necesita una tabla de reservas (id, usuario, mes, importe máximo, estado) para no liquidar dos veces la misma
+  reserva.
+- **Manipulación**: sin el secreto no se puede fabricar una firma válida. Repetir una firma ya usada no hace nada,
+  porque la reserva ya está liquidada.
+- **Coste**: preciso; el presupuesto refleja el gasto real.
+- **Complejidad**:
+  - un secreto en dos sitios (variables de Vercel y Vault) y su rotación;
+  - `pgcrypto` y Vault con su SQL;
+  - reservas que nunca se liquidan (la función cae tras reservar) se dan por gastadas al máximo cuando caducan,
+    comprobado al leer.
+- ❓ El uso de Vault desde una función `security definer` y su coste en el plan están por verificar en la documentación
+  de Supabase.
+
+| | A · reserva máxima | B · justificante firmado | Clave de servicio en Vercel | Vercel KV / otra base |
+|---|---|---|---|---|
+| ¿Se puede rebajar lo gastado? | **No** (no hay resta) | **No** sin el secreto | No (solo el servidor escribe) | No |
+| Supera el tope con peticiones a la vez | No (actualización condicional) | No | Depende de cómo se escriba | Depende |
+| Precisión del gasto | Por exceso | Exacta | Exacta | Exacta |
+| Secretos nuevos | Ninguno | Uno, en Vercel y en Vault | La clave de servicio (acceso total) | Credenciales del servicio |
+| Restricciones vigentes | Cumple | Cumple | ❌ Prohibida sin justificar y autorizar | ❌ Dependencia nueva |
+| Complejidad | Baja | Media | Baja, con un riesgo alto | Media |
+
+🔎 **Recomendación técnica (no decidida):** A para empezar, por simple y porque nadie puede rebajar el contador; B solo
+si la diferencia entre lo reservado y lo gastado resulta importante con datos reales de R8. **En las dos, el tope
+mensual configurado en la consola del proveedor es obligatorio**: es el último seguro aunque falle todo lo demás.
+Decisión 3 del usuario; validación en el laboratorio antes de cualquier SQL real.
 
 ---
 
@@ -667,13 +791,21 @@ sintéticos) sigue en la versión 1 §8.3.
 | Pieza | Dónde | Qué hace |
 |---|---|---|
 | `AIPanel` (`ui.jsx`) | **11 usos**: Estudios «Analizar mis estudios», Economía «Consejo financiero», Inicio «Consejo del día», Fe «Reflexionar sobre mis últimas entradas» y «¿Voy por buen camino?», Objetivos «¿Voy por buen camino?», Nutrición «Analizar mi semana», Productividad «Consejo de hábitos», Negocio «Mejorar mis ideas», Diario «Detectar patrones emocionales», Salud «Analizar mi salud» | Panel generativo a un toque |
-| Llamadas directas a `askAI` | Estudios: explicar un concepto y plan de un examen; Nutrición: foto de comida → JSON (`askAIWithImage`); Objetivos: pedir revisión | Generativo |
-| `/api/ask-ai` | Vercel | Pasarela con sesión, límite en memoria y modelo de `ANTHROPIC_MODEL` |
+| Llamadas directas a `askAI` (4) | Estudios: explicar un concepto (`EstudiosView.jsx:79`) y plan de un examen (`:136`); Nutrición: foto de comida → JSON (`askAIWithImage`, `NutritionView.jsx:154`); Objetivos: pedir revisión (`ObjectivesView.jsx:49`) | Generativo |
+| **`SuggestionsButton`** (`ui.jsx:905`, `askAI` en `ui.jsx:918`), montado en `App.jsx:4058` | Botón flotante de sugerencias, presente en toda la aplicación | Al tocarlo, envía al proveedor **un JSON con datos de varios módulos** (`buildSuggestionsPrompt`, `App.jsx:3049`): las últimas 7 noches de sueño, calistenia, los últimos 5 partidos, economía con los últimos 10 movimientos, salud, nutrición con las últimas 10 comidas, estudios, productividad, objetivos, fe con las últimas 3 entradas de su diario y bienestar |
+| **Búsqueda con IA de `UniversalSearchModal`** (`ui.jsx:1050`; contexto en `:1096`, `JSON.stringify(contexto)` en `:1099`, `askAI` en `:1101`) | El buscador universal, en su modo de pregunta a la IA | Envía al proveedor **`currentState` entero** (`buildContext={() => currentState}`, `App.jsx:4063`): sueño, calistenia, fútbol, economía, salud, nutrición, estudios, negocio, productividad, objetivos, calendario, **diario**, biblioteca, fe y bienestar (`App.jsx:2960`). Relación e Imagen personal no están en `currentState` |
+| `/api/ask-ai` | Vercel | La pasarela de todo lo anterior: sesión, límite en memoria, modelo de `ANTHROPIC_MODEL` |
 
-📌 `docs/15_asistentes/INVENTARIO.md` cuenta **12** paneles: el de Sueño pasó a abrir el asistente determinista en la
-v3.161.3 (`SleepView.jsx`, línea 376) ✅, así que hoy son 11. La cifra «12» de los documentos anteriores ya no es
-exacta. ⚠️ El informe de Entorno 1 vuelve a decir 12: **pendiente de conciliar** (si cuenta las llamadas directas o
-un panel de otra rama, que lo indique).
+Hay **tres grupos distintos** de IA generativa hoy: **11 `AIPanel`**, **4 llamadas directas a `askAI`** y **dos
+componentes generativos de alcance transversal** (`SuggestionsButton` y la búsqueda con IA). Los dos últimos son los
+que más datos envían y **afectan directamente a las decisiones de privacidad**:
+- a la **decisión 1**, porque el diario viaja en la búsqueda con IA y las entradas de Fe en las sugerencias;
+- a la **decisión 2**, que pasa a cubrir los tres grupos.
+
+📌 **Son 11 `AIPanel`**, aclarado en la segunda auditoría de Entorno 1. `docs/15_asistentes/INVENTARIO.md` y
+`CLAUDE.md` dicen 12 porque contaban el de Sueño, que pasó a abrir el asistente determinista en la v3.161.3
+(`SleepView.jsx`, línea 376) ✅. **Corregir esos dos documentos corresponde a Entorno 1 y necesita autorización del
+usuario**: Entorno 3 no los toca.
 
 **Tres alternativas (sin elegir; decisión 2 del usuario):**
 
@@ -682,6 +814,7 @@ un panel de otra rama, que lo indique).
 | Qué es | Los paneles siguen como están; el asistente es otra cosa | Se retiran y su función la hace el asistente (Pro por reglas o Premium) | Los paneles pasan a ser accesos al asistente con su pregunta ya escrita (como «Analizar mi sueño» hoy) |
 | DA-09 | Hoy los paneles son IA generativa fuera de Premium: su estado está protegido («no se tocan sin decisión aparte»), no resuelto | Pro los contestaría sin IA; lo generativo solo en Premium | Ídem |
 | Coste | El de hoy | Cero en Pro | Cero en Pro |
+| Alcance | Las tres familias (paneles, llamadas directas, sugerencias y búsqueda) | Ídem | Ídem: la decisión no se limita a los paneles |
 | Riesgo | Dos IA con reglas distintas y una pasarela con límite en memoria | Perder respuestas que Pro no sabe dar | Lo mismo, en menor grado; precedente ya probado |
 | Esfuerzo | Ninguno | Alto | Medio |
 
@@ -694,9 +827,12 @@ La matriz de la versión 1 §9 sigue valiendo, con estos cambios:
 - **«Diario de acciones»**: deja de ser una tabla. Ahora es la referencia en el mensaje o en memoria, y para Horarios,
   `operaciones_protegidas`, que ya existe.
 - **«Propuestas»**: en memoria, nada almacenado.
-- **Contador de gasto**: tabla con RPC que solo suma, sin clave de servicio (§9.3).
+- **Contador de gasto**: fila por usuario y mes, reserva atómica y ninguna función que reste (alternativa A) o liquidación
+  con justificante firmado (alternativa B), sin clave de servicio (§9.3).
 - **Imagen personal**: fuera.
-- **Relación y Diario**: nunca al proveedor sin decisión expresa.
+- **Relación y Diario**: nunca al proveedor sin decisión expresa **desde el asistente**. ⚠️ Hoy el diario ya viaja al proveedor
+  desde la búsqueda con IA (`currentState`) y las entradas de Fe desde las sugerencias (§10): es la IA existente, fuera de
+  esta arquitectura, y entra en las decisiones 1 y 2.
 
 ---
 
@@ -737,15 +873,17 @@ La matriz de la versión 1 §9 sigue valiendo, con estos cambios:
 
 ## 13. Fases R0–R10 y calendario
 
-🗓 **El asistente sigue siendo una de las últimas grandes fases de JosStyle**, después de lo que Josué tiene por
-delante (CLAUDE.md: «primero quiero que esté toda la app hecha»). Premium, al final del todo (DA-05). Ninguna fase
-empieza sin la revisión de Entorno 1 y la orden de Josué.
+🗓 **El asistente sigue siendo una de las últimas grandes fases de JosStyle por decisión expresa del usuario**: él lo ha
+dejado entre las últimas grandes fases de desarrollo, como recogen la auditoría de Entorno 1 y los encargos de R0. La
+frase de CLAUDE.md «primero quiero que esté toda la app hecha» se refiere a DEP-30 y a lo que queda de la IA, y no se
+usa como fundamento. Premium, al final del todo (DA-05). Ninguna fase empieza sin la revisión de Entorno 1 y la orden
+de Josué.
 
 | Fase | Contenido | Depende de | Complejidad |
 |---|---|---|---|
-| **R0** | Corrección documental (esta versión) | — | Hecha, pendiente de revisión |
-| **R1** | Batería independiente sellada (§12) y línea base de los seis asistentes, sin tocar el motor | Integración de la rama de Horarios en `main` (para contar el sexto) | Media |
-| **R2** | Comprensión común de Pro reutilizando Horarios (§5): lenguaje, nombres, patrón de C-112 y contexto unificado; corregir los 5 fallos silenciosos | R1; rama de Horarios integrada | Media-alta |
+| **R0** | Corrección documental (esta versión) | — | Versión 2.2, pendiente de la tercera comprobación de Entorno 1 |
+| **R1** | Batería independiente sellada (§12) y línea base de los seis asistentes, sin tocar el motor | **Se puede preparar en la rama de Horarios sin integrarla en `main`**: allí están los seis asistentes | Media |
+| **R2** | Comprensión común de Pro reutilizando Horarios (§5): lenguaje, nombres, patrón de C-112 y contexto unificado; corregir los 5 fallos silenciosos | R1; el código de las dos líneas junto: en la rama de Horarios (si el usuario lo autoriza) o en `main` tras la **decisión 13**, que exige antes instalar `horarios-instalacion.sql` en producción (C-90) | Media-alta |
 | **R3** | Núcleo de solo lectura: registro, política, esquema y validador, plan común; los seis asistentes sin cambiar respuestas | R2 | Media |
 | **R4** | Acciones confirmadas y protegidas: puerto de acciones, tarjeta común, vías de §7.3, propuestas en memoria, `accionId` recuperable | R3; decisión 5 | Media-alta |
 | **R5** | Memoria estructurada: `asistente_recuerdos` + RPC, pantalla «Lo que recuerdo» | R3; **SQL del usuario** tras laboratorio | Media |
@@ -761,12 +899,17 @@ empieza sin la revisión de Entorno 1 y la orden de Josué.
 
 - **Atomicidad**: solo la de la operación protegida de Horarios y la de cada RPC; el resto, §7.5.
 - **Dos aparatos**: «el último en escribir gana» en las claves sin protección, igual que hoy.
-- **La integración de Horarios en `main`** es requisito de R1 y R2, y no es de esta arquitectura.
+- **La integración de Horarios en `main` es una decisión exclusiva del usuario** (decisión 13). Va precedida de instalar
+  `supabase/horarios-instalacion.sql` en producción (C-90), con su propia autorización. R1 no la necesita (se prepara
+  en la rama de Horarios). R2 necesita las dos líneas juntas.
 - **Reutilizar puede cambiar respuestas**: lo vigila la batería.
 - **SQL sin validar** (§6.2 y §6.4) y `es_sin_tildes` en una columna generada: ❓ hasta el laboratorio.
 - **Borrado real**: limitado por copias de seguridad y registros del proveedor (§6.7).
 - **Inyección**: garantizada solo por la confirmación y las restricciones (§7.6).
-- **C-109 a C-111 no localizados** en la rama (§2.4).
+- **Contador de gasto**: la propuesta de §9.3 no está validada; hasta que lo esté, la única protección real sería el
+  tope del proveedor.
+- **La IA existente envía datos amplios** (búsqueda con IA y sugerencias, §10), independientemente de esta arquitectura.
+- **C-109 a C-111**: números nunca asignados (§2.4); no hay nada pendiente con ellos.
 - **Fuentes de terceros sin verificar**: la retención de copias de Supabase, el plan de Vercel Cron, la inclusión de
   `pg_cron` y los términos de los proveedores gratuitos.
 
@@ -779,8 +922,8 @@ Ninguna recomendación técnica de este documento es una decisión aprobada.
 | | Decisión | Recomendación técnica (🔎, no decidida) |
 |---|---|---|
 | 1 | Relación y Diario: alcance de memoria y acceso de Premium | Pro con protección heredada; proveedor, nada |
-| 2 | Los 11 `AIPanel`, las 4 llamadas directas y `/api/ask-ai`: convivencia, sustitución o absorción | Sin recomendación hasta R9 |
-| 3 | Almacenamiento del contador de gasto Premium | Tabla con RPC que solo suma + tope del proveedor |
+| 2 | La IA existente —los 11 `AIPanel`, las 4 llamadas directas a `askAI`, `SuggestionsButton`, la búsqueda con IA de `UniversalSearchModal` y `/api/ask-ai`—: convivencia, sustitución o absorción, y qué datos pueden enviar | Sin recomendación hasta R9 |
+| 3 | Almacenamiento y diseño del contador de gasto Premium (§9.3) | Alternativa A (reserva máxima, sin resta) + tope del proveedor; validar en laboratorio |
 | 4 | Retención de conversaciones y si se guardan; y, con ello, dónde viven las referencias de las acciones (en los mensajes guardados o en una tabla mínima de referencias, sin copiar contenido) | — (si se guardan: lectura filtrada + limpieza al abrir) |
 | 5 | Propuestas pendientes: memoria temporal o persistencia | Memoria (C-84) |
 | 6 | Activación de Premium y sistema de suscripción | — |
@@ -789,7 +932,8 @@ Ninguna recomendación técnica de este documento es una decisión aprobada.
 | 9 | SQL que tendría que ejecutar el usuario | Solo tras el laboratorio local |
 | 10 | Incrustaciones locales en Pro | No de entrada |
 | 11 | Activación de la skill del buscador de Entorno 3 | Pendiente de Entorno 1 (`herramientas/buscador-habilidades/claude/REVISION_ENTORNO1.md`) |
-| 12 | Que el Asistente de Horarios sea la base de la comprensión común de Pro (decisión 1 del informe de Entorno 1) | Sí, es la recomendación de Entorno 1 y de este documento; requiere integrar antes la rama de Horarios |
+| 12 | Que el Asistente de Horarios sea la base de la comprensión común de Pro (decisión 1 del informe de Entorno 1) | Sí, es la recomendación de Entorno 1 y de este documento |
+| 13 | **Integrar la rama `claude/horarios-fase4-constructor` en `main`**, precedida de instalar `supabase/horarios-instalacion.sql` en producción (C-90) | Sin recomendación de calendario: es exclusivamente del usuario. R1 no depende de ella |
 
 ---
 
@@ -828,6 +972,9 @@ Ninguna recomendación técnica de este documento es una decisión aprobada.
 - `src/lib/motorConversacion.js` (imports de `indiceBusqueda` y `fechasConversacion`; `responderMensaje` 694).
 - `src/components/ui.jsx:820` (`AIPanel`); los 11 usos listados en §10.
 - `src/views/SleepView.jsx:376`.
+- `src/components/ui.jsx:905` y `:918` (`SuggestionsButton`); `:1050`, `:1096`, `:1099` y `:1101` (`UniversalSearchModal`).
+- `src/App.jsx:2960` (`currentState`), `:3049` (`buildSuggestionsPrompt`), `:4058` y `:4063`.
+- Rama de Horarios: `docs/03` C-90 (línea 1858) y `App.jsx:2734` (`deleteAsignatura`).
 - `vercel.json`: sin `crons`.
 
 **Externas (📣):**
