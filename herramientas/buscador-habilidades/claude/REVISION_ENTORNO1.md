@@ -51,3 +51,78 @@ Activarla sería **copiar** ese archivo a `.claude/skills/buscador-universal/SKI
 - [ ] No activar: …
 
 _Fecha y firma de la sesión:_
+
+---
+
+# Revisión para Entorno 1 (2): docs/29 y docs/30 tras la auditoría — R0
+
+_Entorno 3 · 2026-12-19 · estado: **pendiente de Entorno 1**. Corrección documental pedida tras la auditoría de
+Entorno 1. Sin implementación, sin SQL ejecutado, sin tocar `main`, ramas, Supabase ni Vercel, y sin commits de esta
+revisión._
+
+## Qué se ha cambiado
+
+- `docs/30_ARQUITECTURA_CEREBRO_CONVERSACIONAL.md` → **versión 2**:
+  - §0 con el registro de cambios punto por punto (P1–P12 y las mejoras 1–7);
+  - la v1 se conserva en `docs/29_cerebro_conversacional/historico/30_v1_2026-12-19_5c907f2.md`.
+- `docs/29_CEREBRO_CONVERSACIONAL.md`:
+  - una errata R0 al principio y la tabla de decisiones apuntando a las once abiertas;
+  - la v1 se conserva en `historico/29_v1_2026-12-19_5c907f2.md`.
+- `docs/00_INDICE.md`: las filas 29 y 30.
+- Esta nota.
+
+## Lo que Entorno 1 tiene que comprobar
+
+1. **Reutilización (§2 y §5 de docs/30)**:
+   - la tabla de piezas de la rama `claude/horarios-fase4-constructor` (`0e74b7c`): qué se reutiliza, qué se adapta y
+     qué falta;
+   - que la propuesta **no crea un segundo sistema** de comprensión, contexto, acciones ni registro.
+2. **C-105 a C-112**: en la rama solo existen C-105–C-108 y C-112. **C-109, C-110 y C-111 no aparecen en ningún
+   archivo**. Si existen en otro sitio, indicar dónde para protegerlos con su referencia exacta.
+3. **Vías de escritura (§7.3)**:
+   - `horarioTop` solo por `escritorOperaciones.js` (DEP-35);
+   - horario + Estudios + papelera por la operación protegida;
+   - sin diario propio;
+   - propuestas en memoria (C-84).
+4. **P3 retirado**: el falso hallazgo sobre `app_data` y su petición de SQL.
+5. **Garantías reales frente a mitigaciones**: atomicidad (§7.5) e inyección (§7.6).
+6. **SQL y RPC (§6.2 y §6.4)**: borrador sin validar. Requiere el laboratorio local (`unaccent` en `extensions`, la
+   configuración en una columna generada, `security invoker`, permisos de `anon`) antes de proponérselo a Josué.
+7. **Requisito de R1 y R2**: integrar la rama de Horarios en `main`.
+8. **Inventario de IA (§10)**: 11 `AIPanel` + 4 llamadas directas (el inventario de `docs/15_asistentes` dice 12).
+9. **Anotar en `docs/03`**, si lo considera correcto: la lectura «coste cero de la acción frente a coste del modelo»,
+   «Imagen personal fuera pese a P-06» y la herencia de las protecciones de Relación. Entorno 3 no ha tocado
+   `docs/03`.
+
+## Decisiones que siguen siendo del usuario
+
+Las once de `docs/30` §15:
+1. Relación y Diario.
+2. Paneles de IA y `/api/ask-ai`.
+3. Contador de gasto.
+4. Retención de conversaciones.
+5. Propuestas pendientes.
+6. Activación de Premium.
+7. Presupuesto, proveedor y límite.
+8. Cuentas para la evaluación.
+9. SQL.
+10. Incrustaciones en Pro.
+11. La skill del buscador (la primera parte de esta nota).
+
+## Segunda pasada con el informe completo (versión 2.1)
+
+Cada observación está contrastada en `docs/30` §0.1. Lo que **queda pendiente de Entorno 1**:
+- **P9**: Entorno 3 propone una función `security definer` que solo suma, sin clave de servicio. Validarla en el
+  laboratorio o descartarla.
+- **«12 `AIPanel`»**: en el código hay 11. Indicar qué cuenta como el duodécimo.
+- **C-109 a C-111**: indicar dónde están.
+- **Anotar las decisiones en `docs/03`**: el informe lo asigna a Entorno 1.
+- **Decisión 12 (nueva)**: el Asistente de Horarios como base de Pro. Es del usuario.
+
+## Decisión de Entorno 1 sobre la R0
+
+- [ ] Aprobada: puede pasarse a R1 cuando Josué lo decida
+- [ ] Aprobada con cambios: …
+- [ ] Rehacer: …
+
+_Fecha y firma de la sesión:_

@@ -9,6 +9,30 @@
 > informe queda como la investigación y la línea base. **La arquitectura definitiva, con las tablas,
 > las herramientas, los flujos y las fases, está en `30_ARQUITECTURA_CEREBRO_CONVERSACIONAL.md`**, y
 > donde los dos documentos difieran, manda el 30.
+>
+> 🔁 **R0 (2026-12-19, tras la auditoría de Entorno 1): erratas de este informe.** La versión anterior se conserva en
+> `29_cerebro_conversacional/historico/29_v1_2026-12-19_5c907f2.md`. Lo que se corrige aquí, y se desarrolla en
+> `docs/30` (versión 2):
+> - **Este informe midió solo `main` y no estudió la rama `claude/horarios-fase4-constructor`**, que tiene un
+>   asistente determinista de órdenes mucho más avanzado: comprensión por lemas (C-112), nombres con fonética e
+>   identidad (C-105 a C-108), plan, borrador con Deshacer y el escritor protegido (DEP-35). **La recomendación de
+>   «reforzar el motor propio» se precisa**: la base común de Pro es lo que ya existe en las dos ramas, no un motor
+>   nuevo (docs/30 §2 y §5).
+> - **Las «herramientas que llaman a las funciones de las pantallas» (§6 y §9) no bastan**:
+>   - `horarioTop` y las operaciones de horario + Estudios + papelera solo se escriben por la operación protegida;
+>   - las propuestas sin confirmar viven en memoria (C-84);
+>   - **no hay un diario de acciones nuevo** (docs/30 §7.3).
+> - **§7 (protocolo de pruebas)** usaba el mismo corpus para corregir y para medir, y solo de Sueño. La batería válida
+>   es independiente, sellada antes de cambiar el motor y para los seis asistentes (docs/30 §12). El corpus de
+>   `29_cerebro_conversacional/` queda como **conjunto de desarrollo**.
+> - **«Los 12 paneles de IA»**: hoy son **11** `AIPanel` y 4 llamadas directas a `askAI`; el de Sueño pasó a abrir el
+>   asistente en la v3.161.3 (docs/30 §10).
+> - **Imagen personal queda fuera del asistente**, sin lectura ni escritura (docs/30 §8).
+> - **Calendario**: donde dice «Pro (ya…)», léase «cuando le toque»: el asistente sigue siendo una de las últimas grandes
+>   fases de JosStyle (docs/30 §13, fases R0–R10).
+> - **Segunda pasada (v2.1)** con el informe completo de Entorno 1: `docs/30` §0.1. Historial de versiones en
+>   `29_cerebro_conversacional/historico/HISTORIAL.md`.
+> - La línea base (§4), la latencia, la comparativa de candidatos (§3) y las fuentes **siguen siendo válidas**.
 
 Leyenda de procedencia, la misma que la ficha del buscador (docs/27 §13):
 **✅ comprobado** (visto o medido por nosotros) · **📣 declarado** (lo dicen sus autores o
@@ -41,6 +65,7 @@ terceros) · **🔎 inferido** (deducción nuestra) · **❓ desconocido** (no v
    (≈73 %) superaba a su mejor variante (≈68 %) (§3.2). **No hay base para adoptar una capa de memoria
    de terceros como dependencia.**
 5. **Recomendación:**
+   - *(R0: ver la errata de arriba; la base es la comprensión que ya existe en `main` y en Horarios)*
    - **Pro (ya, compatible con DA-09):** reforzar el motor propio. Hay que tolerar erratas en las
      fechas, no adivinar nunca una fecha y añadir una **memoria estructurada propia en Supabase con
      RLS**: preferencias, objetivos y decisiones, con validez temporal, origen y «sustituido por».
@@ -376,7 +401,7 @@ Lo que **sigue abierto** (detalle en docs/30 §14):
 |---|---|---|
 | 2 | ¿Incrustaciones locales (no generativas) en Pro? | Por la letra de DA-09 no son IA generativa. **docs/30 §5.6 no las propone de entrada**: primero recuperación por conceptos, texto completo y trigramas, y solo si las pruebas demuestran que no basta |
 | 7 | Corregir los 5 fallos silenciosos del motor actual | Es la **fase 1** del plan (docs/30 §11), en manos de Entorno 1 |
-| — | Presupuesto, proveedor y tope de Premium; cuentas gratuitas para evaluar; ejecutar el SQL; cómo se activa Premium; retención; Imagen personal, Relación y Diario hacia el proveedor | Pendientes de autorización (docs/30 §14) |
+| — | Las once decisiones abiertas tras la auditoría de Entorno 1 (Relación y Diario, paneles de IA, contador de gasto, retención, propuestas pendientes, activación de Premium, presupuesto, cuentas, SQL, incrustaciones y la skill del buscador). Imagen personal queda fuera del asistente | Pendientes del usuario (docs/30 §15, versión 2) |
 
 ---
 
