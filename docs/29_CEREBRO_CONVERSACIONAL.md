@@ -396,13 +396,12 @@ La arquitectura que sale de ellas está en **`30_ARQUITECTURA_CEREBRO_CONVERSACI
 | 5 | **P-06**: ¿cruzar módulos? | ✅ **Sí, acceso transversal** a todas las secciones (Principal, Bienestar, Vida, Gestión, Ajustes y preferencias autorizadas y las futuras), relacionando módulos, respetando autenticación, permisos y aislamiento por usuario. |
 | 6 | **P-10**: ¿clave y gasto? | ✅ **Pro nunca usa IA generativa. Premium puede usar API de pago, pero el presupuesto queda para una decisión posterior**: no hay autorización para gastar, ni para activar proveedores de pago, contratar servicios o consumir créditos. Investigar alternativas gratuitas, abiertas y locales. Todo coste futuro se documenta y necesita aprobación expresa. |
 
-Lo que **sigue abierto** (detalle en docs/30 §14):
+Lo que **sigue abierto** (detalle en docs/30 §15):
 
 | | Decisión | Estado |
 |---|---|---|
-| 2 | ¿Incrustaciones locales (no generativas) en Pro? | Por la letra de DA-09 no son IA generativa. **docs/30 §5.6 no las propone de entrada**: primero recuperación por conceptos, texto completo y trigramas, y solo si las pruebas demuestran que no basta |
-| 7 | Corregir los 5 fallos silenciosos del motor actual | Es la **fase 1** del plan (docs/30 §11), en manos de Entorno 1 |
-| — | Las trece decisiones abiertas (Relación y Diario, la IA existente —paneles, llamadas directas, sugerencias y búsqueda con IA—, contador de gasto, retención, propuestas pendientes, activación de Premium, presupuesto, cuentas, SQL, incrustaciones, la skill del buscador, el Asistente de Horarios como base de Pro e integrar la rama de Horarios en `main`). Imagen personal queda fuera del asistente | Pendientes del usuario (docs/30 §15, versión 2.2) |
+| 7 | Corregir los 5 fallos silenciosos del motor actual | Es la fase **R2** del plan (docs/30 §13), en manos de Entorno 1 |
+| — | Las trece decisiones abiertas (Relación y Diario, la IA existente —paneles, llamadas directas, sugerencias y búsqueda con IA—, contador de gasto, retención, propuestas pendientes, activación de Premium, presupuesto, cuentas, SQL, incrustaciones —por la letra de DA-09 no son IA generativa; docs/30 §6.5 no las propone de entrada: primero recuperación por conceptos, texto completo y trigramas, y solo si las pruebas demuestran que no basta—, la skill del buscador, el Asistente de Horarios como base de Pro e integrar la rama de Horarios en `main`). Imagen personal queda fuera del asistente | Pendientes del usuario (docs/30 §15, versión 2.2) |
 
 ---
 

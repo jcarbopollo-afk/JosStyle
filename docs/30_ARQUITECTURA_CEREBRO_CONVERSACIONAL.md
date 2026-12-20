@@ -7,8 +7,10 @@
 > pasada está en `historico/30_v2_R0_2026-12-19_previa_a_efe70cd.md`, y la 2.1, en `historico/30_v2.1_R0_2026-12-19_efe70cd.md`, y el historial de versiones, en
 > `29_cerebro_conversacional/historico/HISTORIAL.md`.
 >
-> **Es una propuesta para revisión, no una autorización para implementar.** No se ha tocado `main`, ninguna rama, el
-> código de la aplicación, Supabase ni Vercel. No se ha ejecutado SQL, no se ha instalado nada, no se ha activado ningún
+> **Es una propuesta para revisión, no una autorización para implementar.** La v2.2 se publicó, con autorización
+> expresa, **exclusivamente en la rama `claude/fervent-johnson-yy5u65`** (commit
+> `e5d9bbe176b2bc64f4fb12da3ec77fd09039fcf8`); ninguna otra rama se ha tocado. No se ha modificado `main`, ni el código
+> de la aplicación, ni el SQL del repositorio, ni Supabase ni Vercel. No se ha ejecutado SQL, no se ha instalado nada, no se ha activado ningún
 > proveedor y no se ha generado ningún gasto. El SQL de §6 es un **borrador sin validar**: antes de darlo por bueno hay
 > que pasarlo en un laboratorio local (como hizo Horarios con Postgres y PostgREST) y lo ejecutaría Josué en su fase.
 >
