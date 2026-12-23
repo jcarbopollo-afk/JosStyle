@@ -2,6 +2,12 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-23 — Tracker, v3.169.0, en la rama `claude/tracker`; sin integrar ni publicar):**
+> El plan del día por actividades, en una tarjeta encima de las tareas (barra segmentada, línea temporal que se despliega dentro y
+> pantalla de edición). Datos en `productividad.tracker` (`src/lib/tracker.js`), por fecha: cambia a las 00:00 aunque la app esté
+> cerrada. Independiente de Hoy, la Agenda y el Calendario. **Integrar en `main` lo autoriza Josué** tras probar la demo. Detalle:
+> la entrada del `CHANGELOG.md` y C-TRK en `docs/03`.
+
 > **📅 ACTUALIZACIÓN (2026-12-10 — Estudios: Exámenes v1, el rediseño de Exámenes, integrado en `main` como v3.168.0 desde `claude/estudios-examenes-redisenio`, con autorización expresa de Josué; independiente de Horarios, sin SQL):**
 > La tarjeta de examen, cerrada, dice solo nombre, fecha y días que faltan; al tocarla se abre en su sitio (más alta y más ancha)
 > con todos sus datos, su estado, el plan de repaso, «Editar» y «Borrar». El Home de Estudios ya no navega a la asignatura al

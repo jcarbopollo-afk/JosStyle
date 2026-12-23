@@ -447,3 +447,13 @@ recorrido completo tocando la pantalla. Cuando Josué reporte un fallo, **pedirl
 exactos, contraste AA garantizado en los 24 casos de acento × tema, casos límite de fondo/texto casi
 negro y casi blanco recuperados por `ensureContrast`, límite de temas guardados bloqueando en el
 tope).
+
+### Tracker (v3.169.0, rama `claude/tracker`)
+
+| Archivo | Qué | Estado |
+|---|---|---|
+| `src/lib/tracker.js` | Datos por fecha, normalizador, validación de horas y solapes, inicio propuesto, estados, barra, `podar` (solo hoy y mañana) | 🆕 **NUEVO** |
+| `src/components/tracker.jsx` | `TarjetaTracker` (barra, línea temporal desplegable, «Preparar mañana») y `EditorTracker` (pantalla de edición) | 🆕 **NUEVO** |
+| `ProductivityView.jsx` (`TareasTab`) · `App.jsx` · `tokens.js` | La tarjeta encima de las tareas; `tracker` en `DEFAULT_PRODUCTIVIDAD`; `normalizarTrackerDe` en la carga; guardado | ✏️ **MODIFICADO** |
+| `scripts/test-tracker.mjs` · `test-app-real.mjs` | 57 comprobaciones de reglas; sección «Tracker» en Chromium | 🆕 / ✏️ |
+

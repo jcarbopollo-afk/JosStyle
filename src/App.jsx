@@ -8,6 +8,8 @@ import { anadirApunte, resumenDelDia, progresoDelDia, apuntesDe } from './lib/ce
    Josué no salían en ninguna de las cuatro. Se migra al cargar, antes de que
    nada las lea. */
 import { completarTarea, normalizarTareasDe, planConcentrarse } from './lib/tareas';
+/* Tracker — su normalizador va en la misma cadena que las tareas (regla 5). */
+import { normalizarTrackerDe } from './lib/tracker';
 /* 🚨 E3 F31 (SU F1) — la siesta dejó de ser «un número de minutos» y pasó a ser una
    pregunta de sí o no con sus minutos aparte. `normalizarSueno` MIGRA lo guardado al
    cargar, antes de que nadie lo lea (EH F46), y **no reescribe el campo viejo**: un
@@ -843,7 +845,7 @@ export default function App() {
          semanal— filtran por `t.fecha`, y la pantalla de Productividad guardaba
          `fechaLimite`. Es el mismo reparto que `migrarEstiloHombre` (EH F46):
          se migra lo crudo, no lo normalizado. */
-      setProductividad(normalizarRutinasDe(normalizarMetasDe(normalizarTareasDe(prod))));
+      setProductividad(normalizarTrackerDe(normalizarRutinasDe(normalizarMetasDe(normalizarTareasDe(prod)))));
       /* 🚨 E3 F27 — los objetivos llegan con los campos de la PR F5 (`estado`,
          `prioridad`, `categoria`, `principal`, `fechaObjetivo`) y **conservan
          los cinco de siempre**, que leen otros veinticuatro archivos. */
@@ -3501,6 +3503,14 @@ export default function App() {
             onConcentrarse={concentrarseDesdeOrganizacion}
             accent={accent}
             foco={focoPara('tareas')} onFocoConsumido={consumirFoco}
+            /* Tracker — el día lo da `useHoyISO` (cambia a las 00:00 y al volver a la app).
+               Marcar va sin Deshacer (se revierte tocando otra vez, como el Pomodoro en
+               curso); guardar la pantalla de edición, con Deshacer. */
+            hoyTracker={diaDeHoy}
+            tracker={productividad.tracker}
+            onGuardarTracker={(tracker, { deshacer = false } = {}) => (deshacer
+              ? snapshotAndSave({ productividad: { ...productividad, tracker } })
+              : guardarProductividadSinDeshacer({ ...productividad, tracker }))}
           />
         );
       case 'calendario':

@@ -1690,3 +1690,24 @@ respeta lo ya decidido, sin parar el flujo, y queda **escrito para que Josué lo
 
 Y dos límites de cálculo, también escritos en `ARQUITECTURA_TECNICA.md` §21: por tiempo no se propone subir (no hay
 una regla fiable, prompt 5 §11) y nunca se propone subir el peso (el incremento de los discos no se sabe).
+
+### C-TRK — 🟡 RESUELTA CON LECTURA PROVISIONAL (Tracker, v3.169.0, 2026-12-23) · Seis cuestiones que el encargo dejaba abiertas
+
+Decisiones de Josué que no se reabren: Tracker vive en Gestión → Organización → Tareas; es independiente de Hoy, la Agenda y el
+Calendario; el día cambia a las **00:00** con la fecha; «Preparar mañana» crea el día siguiente y nada más lejano; consultar y
+marcar se hace desplegando la tarjeta; crear y editar, en una pantalla aparte. Las seis abiertas, con la lectura que respeta todo:
+
+1. **«Preparar mañana» no es un segmento** ni se marca: es la puerta al día siguiente, no algo que se haga o no se haga. Contarla
+   haría que un día perfecto nunca llegara al 100 %.
+2. **✓ y ✗ en cada actividad**: pulsar la otra cambia directamente (realizada ↔ no realizada) y pulsar la puesta la quita (vuelve a
+   sin evaluar). Un toque que rotara los tres estados obligaría a pasar por uno que no se quiere.
+3. **No se cruza la medianoche**: «el inicio antes del fin» dentro del día, porque a las 00:00 el día cambia.
+4. **Orden por hora de inicio, automático**: sin solapes el orden es único, y la línea temporal es la del día.
+5. **Sin preparar**: la tarjeta dice «Hoy no hay actividades preparadas» y, desplegada, ofrece «Crear el de hoy» y «Preparar mañana».
+6. **Marcar no entra en el Deshacer global** (se revierte tocando otra vez, como el Pomodoro y la rutina en curso, y no gasta los
+   diez pasos); **guardar la pantalla de edición sí** (un borrado se puede deshacer). No va a la papelera: una actividad vive un día.
+
+Además: los datos van **dentro de `productividad`** (`tracker.dias[fecha]`) y no en una clave propia, que habría que registrar en la
+carga, el guardado, la exportación y la sincronización. Consecuencia: viajan con `productividad` al contexto de la IA (solo a un
+toque explícito, regla 7). Si Josué lo quiere fuera, se cambia a una clave propia.
+
