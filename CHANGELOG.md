@@ -1,5 +1,60 @@
 # CHANGELOG.md
 
+## [3.168.1] — Corrección de 5 fallos (textos negros, Hoy ↔ Estudios, la bombilla, Apariencia › Fondo, Apariencia en Imagen personal), en la rama `claude/correccion-5-fallos` (2026-12-22)
+
+> Encargo de Josué, sobre `main` (`13b5056`, v3.168.0), en una rama aparte. **Sin merge, sin `main`, sin despliegue y sin
+> tocar producción** (lo integra Josué si lo aprueba). Sin SQL ni cambios en Supabase. Las versiones 3.163–3.167 siguen siendo
+> de Horarios.
+
+### 🐛 001 — Textos negros sobre fondo oscuro (Gestión › Organización › una tarea)
+- **Causa (compartida, no de un texto):** (1) ni el contenedor raíz ni `body` heredaban el color del tema, así que todo texto
+  sin color propio —un `<button>` de la barra, un «Eliminar tarea» con hijos y sin `style`— caía al negro por defecto del
+  navegador; (2) **`COLORS.danger` no existe** en `tokens.js` y se usaba en 32 sitios (fecha vencida, «Eliminar tarea», errores
+  y borrados de Productividad, Objetivos, Imagen personal y Ajustes): `color: undefined` → negro heredado.
+- **Corrección:** `body` y el contenedor raíz llevan `COLORS.text` (en el mismo efecto que ya ponía el color de fondo de
+  `body`, y se actualiza al cambiar de tema); `COLORS.danger` → `COLORS.negative` (el token que sí existe); «Eliminar tarea»
+  con su color de peligro. La prioridad «Alta» de `tareas.js` también pedía el token `'danger'` (se lee como
+  `COLORS[token]`, caía al gris secundario): ahora `'negative'`.
+
+### 🐛 002 — Hoy ↔ Exámenes y Estudios
+- **Causa:** Estudios lee las fechas con `fechasAcademicas()` y respeta el estado del examen; Hoy no. `pendientes()` (hoy.js),
+  la tarjeta «Estudios» de Hoy (`examenDestacado`), el aviso «Examen de … sin horas» y el aviso de examen de
+  `avisosHorario.js` leían `estudios.examenes` sin mirar `estado`: **un examen marcado «Realizado» seguía saliendo como
+  pendiente** y tapaba al siguiente de verdad. Hoy además contaba los días contra la hora del reloj y no en fecha local.
+- **Corrección:** los cuatro excluyen el examen «Realizado» (`estadoExamen`, el de Estudios); Hoy cuenta los días con
+  `diasHastaLocal` (la cuenta de la tarjeta de Estudios). Ni un dato cambia ni se duplica. La integración (Calendario y
+  Agenda por `eventosDerivados` → `fechasAcademicas`, «Ver todos» y sus filtros) ya era coherente y no se ha rehecho.
+
+### 🐛 003 — La bombilla (sugerencias)
+- El menú se cierra al tocar o pulsar fuera (`pointerdown` en captura sobre el documento, solo mientras está abierto, con su
+  limpieza); tocar dentro no lo cierra; la X y el propio botón siguen funcionando; el toque de fuera llega a su destino.
+
+### 🔎 004 — Desbordamiento horizontal en Ajustes › Apariencia › Fondo
+- **No reproducido** en Chromium a 390, 375 y 320 px con los cinco tipos de fondo, con foto puesta, el editor de la foto,
+  «Ajustar cómo se ve», fotos anteriores y paleta (`scrollWidth` = ancho de la pantalla en todos). **Sin cambios**: no se ha
+  tocado CSS a ciegas. Hace falta una captura o vídeo de su iPhone con el tipo de fondo que tenía.
+
+### 🐛 005 — Apariencia en Imagen personal
+- **Causa:** los ajustes de Apariencia son globales (tema, acento, fondo, opacidad de las tarjetas, intensidad de los bordes,
+  sombra, texto, densidad, radio, movimiento) y llegan a cada vista por `COLORS`, los atributos de `<html>` y las piezas
+  compartidas (`Card`). Imagen personal ya usaba `Card`, pero sus superficies propias —las seis tarjetas de la portada,
+  Hábitos y rutinas, el buscador y las plaquitas de cada categoría— llevaban un `surface2` y un borde **sólidos fijos**: no
+  seguían la opacidad, los bordes, la sombra ni el desenfoque.
+- **Corrección:** la lógica de superficie de `Card` pasa a `estiloSuperficie()` en `ui.jsx` (mismo resultado para `Card`), y
+  esas superficies la usan con el tono `surface2` y su versión translúcida `surface2Alpha`, que `aplicarTema` ya calculaba.
+  Se actualiza en directo desde Ajustes. Los estados al tocar no se cambian: Imagen personal no escribe los suyos por
+  decisión cerrada (`test-microinteracciones`). Ni un dato ni un comportamiento de Imagen personal cambia.
+
+### 🧪 Pruebas
+- `test-hoy.mjs`: 3 comprobaciones nuevas (002). `test-microinteracciones.mjs`: 5 nuevas (005).
+- Exploración en Chromium (antes/después): 001 sin textos negros en tema oscuro; 002 con un examen «Realizado» hoy, `main`
+  avisaba de él y ahora avisa del siguiente; 003 con ratón y con toque; 005 superficies al 40 % y cambio en directo al 100 %.
+- `verificar.sh` completo (pasada limpia, sin nada en paralelo): todo verde salvo dos bloques que **ya fallan igual en `main`
+  sin estos cambios** (comprobado): `test-resumen-rangos` (1 de 170, depende de la fecha) y, en `test-app-real`, 7
+  comprobaciones de las hojas de MS F6/F15/F19: este Chromium devuelve `align-items: flow-end` donde `tipoDeCapa`
+  (`profundidad.js`) espera `flex-end`, y clasifica la hoja como ventana. Fuera de este encargo; no se tocan.
+  `test-motion-f20` sigue en SEALED. R1: el aspecto en el iPhone, Safari real y el 004 quedan para Josué.
+
 ## [3.168.0] — Estudios: Exámenes v1, el rediseño de Exámenes (la tarjeta que se abre en su sitio y «Ver más» sin tope), integrado en `main` desde `claude/estudios-examenes-redisenio` (2026-12-10)
 
 > Encargo de Josué, sobre `main` (`dcb649e`, v3.162.0), en un clon aparte; probado por Josué en su iPhone con la demo y

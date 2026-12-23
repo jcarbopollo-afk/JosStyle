@@ -1147,7 +1147,12 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', accent);
     document.documentElement.style.setProperty('--color-negativo', COLORS.negative);
-  }, [accent, COLORS.negative]);
+    /* 🐛 Corrección 001 — y el COLOR DE TEXTO HEREDADO. Nadie lo fijaba: un texto sin `color` propio
+       (el botón «Eliminar tarea» con texto de `BotonBorrarDefinitivo`, los `<button>` de la barra…)
+       heredaba el negro por defecto del navegador, ilegible sobre el fondo oscuro. Las hojas y los
+       avisos son portales sobre el `body`, fuera del contenedor de la app: por eso va también aquí. */
+    document.body.style.color = COLORS.text;
+  }, [accent, COLORS.negative, COLORS.text]);
 
   // Fase A5 — Bloqueo automático (apartado 146): sin PIN no hay nada que auto-bloquear; con
   // "nunca" (por defecto) tampoco se arma ningún temporizador. Reinicia el temporizador con
@@ -3985,6 +3990,9 @@ export default function App() {
         '--color-text': COLORS.text,
         '--color-text-muted': COLORS.textMuted,
         background: COLORS.bg,
+        // 🐛 Corrección 001 — el color de texto que hereda todo lo que no trae el suyo (ver el efecto
+        // del acento, arriba): sin esto era el negro por defecto del navegador sobre el fondo oscuro.
+        color: COLORS.text,
         /* 🚨 SF F1 — EL ALTO MÍNIMO SE MUDA A `index.css` (clase `alto-visible`), Y NO ES UN CAPRICHO.
            `100vh` no es la altura visible en Safari de iOS: incluye la franja que tapan la barra de
            direcciones y la de herramientas, así que este contenedor medía MÁS que la pantalla y la

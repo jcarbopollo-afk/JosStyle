@@ -2,6 +2,14 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-22 — Corrección de 5 fallos, v3.168.1, en la rama `claude/correccion-5-fallos` desde `main` `13b5056`; sin merge, sin `main`, sin despliegue y sin producción; espera la aprobación de Josué):**
+> 001 textos negros (causa compartida: sin color heredado en `body`/raíz y el token inexistente `COLORS.danger`, 32 usos →
+> `COLORS.negative`); 002 Hoy contaba como pendiente el examen «Realizado» (`pendientes`, tarjeta «Estudios», aviso de horas
+> y aviso de examen; ahora leen el estado como Estudios); 003 la bombilla se cierra al tocar fuera; 004 **no reproducido**
+> (sin cambios; falta una captura de su iPhone); 005 las superficies propias de Imagen personal siguen la opacidad, los
+> bordes, la sombra y el desenfoque de Ajustes (`estiloSuperficie()` en `ui.jsx`, la misma lógica de `Card`). Detalle: la
+> entrada 3.168.1 del `CHANGELOG.md`. `test-resumen-rangos` ya estaba rojo en `main` (1/170, depende de la fecha).
+>
 > **📅 ACTUALIZACIÓN (2026-12-10 — Estudios: Exámenes v1, el rediseño de Exámenes, integrado en `main` como v3.168.0 desde `claude/estudios-examenes-redisenio`, con autorización expresa de Josué; independiente de Horarios, sin SQL):**
 > La tarjeta de examen, cerrada, dice solo nombre, fecha y días que faltan; al tocarla se abre en su sitio (más alta y más ancha)
 > con todos sus datos, su estado, el plan de repaso, «Editar» y «Borrar». El Home de Estudios ya no navega a la asignatura al

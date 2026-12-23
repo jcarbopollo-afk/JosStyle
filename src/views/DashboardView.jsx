@@ -29,6 +29,7 @@ import { imcDe, NOMBRE_MODULO as NOMBRE_SALUD } from '../lib/salud';
 import { calidadDe, ultimaNoche } from '../lib/sueno';
 import { ResumenRachaHoy } from './RachasView';
 import { resumenDelDia, eventosDelDia } from '../lib/calendario';
+import { estadoExamen, diasHastaLocal } from '../lib/fechasAcademicas';
 import { puntuacionDelDia, mensajePuntuacion } from '../lib/puntuacion';
 import { saludoCompleto } from '../lib/fotoPerfil';
 import { CirculoAvatar } from '../components/avatarPerfil';
@@ -284,20 +285,29 @@ function ResumenProductividadHoy({ productividad, objetivos, accent, onNavegar }
   );
 }
 
+/* 🐛 Corrección 002 — los exámenes que Hoy tiene por delante, leídos COMO LOS LEE ESTUDIOS: sin los ya
+   marcados «Realizado» (su estado se guarda en el examen) y con los días contados en fecha LOCAL contra
+   hoy (`diasHastaLocal`, la misma cuenta de la tarjeta de Estudios), no contra la hora del reloj. Antes
+   la tarjeta «Estudios» y el aviso de horas seguían enseñando un examen ya hecho, y cada uno contaba los
+   días a su manera. Un examen sin fecha no tiene días: no entra. Solo lee: no guarda nada. */
+function examenesPorDelante(estudios, hoy = todayISO()) {
+  return (estudios?.examenes || [])
+    .filter((ex) => ex && estadoExamen(ex.estado).id !== 'realizado')
+    .map((ex) => ({ ex, dias: diasHastaLocal(hoy, ex.fecha) }))
+    .filter((x) => Number.isFinite(x.dias) && x.dias >= 0)
+    .sort((a, b) => a.dias - b.dias || (a.ex.hora || '99:99').localeCompare(b.ex.hora || '99:99'));
+}
+
 // Fase 20 — tercera automatización fija: examen dentro de los próximos 3 días sin ninguna hora
 // de estudio registrada en los últimos 7 días para esa misma asignatura. Calculado al vuelo
 // sobre estudios.examenes/horas, sin guardar nada nuevo — mismo criterio que AvisoSuenoCorto.
 function AvisoExamenSinHoras({ estudios, accent, notificaciones }) {
   const cutoff7 = addDays(todayISO(), -7);
-  const diasHastaFecha = (fechaISO) => Math.ceil((new Date(fechaISO + 'T00:00:00').getTime() - Date.now()) / 86400000);
   const proximo = estudios
-    ? estudios.examenes
-        .map((ex) => ({ ex, dias: diasHastaFecha(ex.fecha) }))
-        .filter((x) => x.dias >= 0 && x.dias <= 3)
-        .sort((a, b) => a.dias - b.dias)[0]
+    ? examenesPorDelante(estudios).filter((x) => x.dias <= 3)[0]
     : null;
   const horasRecientes = proximo
-    ? estudios.horas
+    ? (estudios.horas || [])
         .filter((h) => h.asignaturaId === proximo.ex.asignaturaId && h.fecha >= cutoff7)
         .reduce((s, h) => s + Number(h.horas || 0), 0)
     : 0;
@@ -652,10 +662,7 @@ export default function DashboardView({
   const objetivosCumplidos = objetivos?.lista?.filter((o) => o.cumplido).length || 0;
 
   // Examen más próximo (apartado 6: "Examen de Biología — 3 días → abrir directamente el examen").
-  const examenDestacado = (estudios?.examenes || [])
-    .map((ex) => ({ ex, dias: Math.ceil((new Date(`${ex.fecha}T00:00:00`).getTime() - Date.now()) / 86400000) }))
-    .filter((x) => x.dias >= 0)
-    .sort((a, b) => a.dias - b.dias)[0] || null;
+  const examenDestacado = examenesPorDelante(estudios)[0] || null;
 
   /* 🐛 Fase 1B (CX-12) — la tarjeta «Entreno» enseñaba la habilidad de calistenia «destacada»,
      que ya no se puede registrar: vacía para quien entrena a diario en Fitness y congelada para

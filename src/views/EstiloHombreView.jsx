@@ -36,7 +36,7 @@ import { createPortal } from 'react-dom';
 import { Settings, Check, ArrowLeft, Search, X, ChevronUp, ChevronDown, ArrowUpDown, Plus, SlidersHorizontal, Database, Lock, Pencil } from 'lucide-react';
 import { COLORS, CAPAS } from '../tokens';
 import { hexToRgba } from '../lib/helpers';
-import { Card, PrimaryButton, Switch, TextInput } from '../components/ui';
+import { Card, PrimaryButton, Switch, TextInput, estiloSuperficie } from '../components/ui';
 import {
   modulosActivos, todosLosModulos, alternarModulo, estadoPantalla,
   resumenEstiloHombre, normalizarEstiloHombre,
@@ -330,9 +330,11 @@ export function Plaquita({
     <Contenedor
       onClick={onAbrir || undefined}
       className={`rounded-2xl p-2.5 flex items-center gap-2${onAbrir ? ' text-left w-full' : ''}`}
+      /* 🐛 Corrección 005 — la superficie del tema (opacidad, bordes, sombra y desenfoque de Ajustes ›
+         Apariencia), como cualquier `Card`. El borde de acento de la pulsable se queda. */
       style={{
-        background: COLORS.surface2,
-        border: `1px solid ${onAbrir ? accent : COLORS.border}`,
+        ...estiloSuperficie(2),
+        ...(onAbrir ? { border: `1px solid ${accent}` } : {}),
         minWidth: 0,
       }}
     >
@@ -390,7 +392,8 @@ export function TarjetaPortadaEH({ tarjeta, accent, sub = null, onAbrir = null, 
   return (
     <div
       className="relative rounded-2xl h-full"
-      style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}`, minWidth: 0 }}
+      /* 🐛 Corrección 005 — la superficie del tema, no un `surface2` sólido fijo. */
+      style={{ ...estiloSuperficie(2), minWidth: 0 }}
     >
       <Principal
         {...(onAbrir ? { type: 'button', onClick: onAbrir } : {})}
@@ -428,7 +431,7 @@ export function AccesoHabitosEH({ habitos }) {
     <div
       role="group" aria-label={habitos.texto ? `${habitos.nombre}: ${habitos.texto}` : habitos.nombre}
       className="rounded-2xl p-3 flex items-center gap-3"
-      style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}`, minWidth: 0 }}
+      style={{ ...estiloSuperficie(2), minWidth: 0 }}
     >
       <span className="text-2xl leading-none flex-shrink-0" aria-hidden="true">{habitos.icono}</span>
       <div className="min-w-0 flex-1">
@@ -2491,7 +2494,7 @@ export function PeluqueriaEH({ estado, accent, datosGlobales = {}, onCambiar, on
         </div>
       )}
 
-      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
       <AvisoDesactivar
         aviso={confirmar} accent={accent}
@@ -2770,7 +2773,7 @@ export function MiEstiloDeCorteEH({ estado, accent, datosGlobales = {}, onCambia
         </div>
       )}
 
-      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
     </Card>
   );
 }
@@ -2919,7 +2922,7 @@ export function PerfilPielEH({ estado, accent, datosGlobales = {}, onCambiar, on
       {/* Regla 8 — se dice qué llega después, no "próximamente". */}
       <p className="text-[10px] text-center" style={{ color: COLORS.textMuted }}>{panel.nota}</p>
 
-      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
     </Card>
   );
 }
@@ -3545,7 +3548,7 @@ export function ProductosPielEH({ estado, accent, datosGlobales = {}, onCambiar,
       {/* ⚠️ Regla 8 + D2-03: se dice que no hay catálogo, en vez de fingir uno. */}
       <p className="text-[11px] mb-3" style={{ color: COLORS.textMuted }}>{CATALOGO_VACIO_PORQUE}</p>
 
-      {error && <p className="text-[11px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+      {error && <p className="text-[11px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
       {/* Apartados 8 y 9 — ⭐ Para ti, cada uno con su porqué. */}
       {rec.activo && rec.productos.length > 0 && (
@@ -4109,7 +4112,7 @@ export function ElegirPartesBarba({ estado, accent, onCambiar, onCerrar }) {
         })}
       </div>
 
-      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
       <div className="mt-3">
         <PrimaryButton accent={accent} onClick={guardar}>Continuar</PrimaryButton>
@@ -4243,7 +4246,7 @@ export function PerfilBarbaEH({ estado, accent, datosGlobales = {}, onCambiar, o
         </div>
       )}
 
-      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+      {error && <p className="text-[10px] mt-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
     </Card>
   );
 }
@@ -4383,7 +4386,7 @@ export function RutinasBarbaEH({ estado, accent, onCambiar, onCerrar, onEliminar
           <p className="text-sm font-semibold" style={{ color: COLORS.text }}>🪒 Mi rutina</p>
         </div>
 
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {/* Apartado 6 — el checklist de hoy. */}
         {panel.hoy.length > 0 && (
@@ -4905,7 +4908,7 @@ export function SonrisaEH({ estado, accent, rachas = null, onCambiar, onCerrar, 
     return (
       <Card>
         {cabecera('🪥 Higiene diaria', () => setZona(null))}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {panel.hoy.map((lista) => (
           <div key={lista.id} className="rounded-2xl p-2.5 mb-2"
@@ -5035,7 +5038,7 @@ export function SonrisaEH({ estado, accent, rachas = null, onCambiar, onCerrar, 
     return (
       <Card>
         {cabecera('🦷 Cuidado dental', () => setZona(null))}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         <p className="text-[10px] font-semibold uppercase tracking-wide mb-1" style={{ color: COLORS.textMuted }}>
           🪥 Cambio de cepillo
@@ -5134,7 +5137,7 @@ export function SonrisaEH({ estado, accent, rachas = null, onCambiar, onCerrar, 
     return (
       <Card>
         {cabecera('📅 Revisiones', () => setZona(null))}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
         {panel.revisiones.map((r) => (
           <div key={r.id} className="rounded-2xl p-2.5 mb-1"
             style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}>
@@ -5180,7 +5183,7 @@ export function SonrisaEH({ estado, accent, rachas = null, onCambiar, onCerrar, 
     return (
       <Card>
         {cabecera('📈 Seguimiento', () => setZona(null))}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
         {/* ⚠️ Derivado, y sin competición. */}
         {panel.semana && (
           <p className="text-[11px] mb-2" style={{ color: COLORS.text }}>{panel.semana.texto}</p>
@@ -5393,7 +5396,7 @@ export function PerfumesEH({ estado, accent, datosGlobales = {}, onCambiar, onCe
             </div>
           </div>
         ))}
-        {error && <p className="text-[10px]" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px]" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
       </Card>
     );
   }
@@ -5407,7 +5410,7 @@ export function PerfumesEH({ estado, accent, datosGlobales = {}, onCambiar, onCe
     return (
       <Card>
         {cabecera('🧴 Mi colección')}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
         {pagina.items.map((p) => (
           <div key={p.id} className="rounded-2xl p-2.5 mb-1"
             style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}>
@@ -5492,7 +5495,7 @@ export function PerfumesEH({ estado, accent, datosGlobales = {}, onCambiar, onCe
     return (
       <Card>
         {cabecera('🎯 Quiero probar')}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
         {panel.porProbar.map((p) => (
           <div key={p.id} className="rounded-2xl p-2.5 flex items-center gap-2 mb-1"
             style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}>
@@ -5542,7 +5545,7 @@ export function PerfumesEH({ estado, accent, datosGlobales = {}, onCambiar, onCe
     return (
       <Card>
         {cabecera('📋 Historial')}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
         {/* ⚠️ *"Sin necesidad de hacerlo cada vez"*: ni racha ni hueco. */}
         <p className="text-[10px] mb-2" style={{ color: COLORS.textMuted }}>
           Apunta cuándo usas cada uno, si te apetece. No hace falta hacerlo siempre.
@@ -5695,7 +5698,7 @@ export function RecomendacionesPerfumesEH({ estado, accent, datosGlobales = {}, 
           )}
           <p className="text-sm font-semibold" style={{ color: COLORS.text }}>💡 ¿Cuál me pongo?</p>
         </div>
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {/* Apartado 5 — *"¿Para qué lo necesitas?"*. Se elige, no se deduce. */}
         <p className="text-[10px] font-semibold mb-1" style={{ color: COLORS.textMuted }}>¿Para qué lo necesitas?</p>
@@ -6114,7 +6117,7 @@ export function AccesoriosEH({ estado, armario = null, accent, datosGlobales = {
         {cabecera('🕶️ Mis accesorios')}
         {/* ⚠️ Apartado 3, dicho: si no, apuntaría su reloj en los dos sitios. */}
         <p className="text-[10px] mb-2" style={{ color: COLORS.textMuted }}>{TEXTOS_ACCESORIOS.viveEnElArmario}</p>
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {panel.accesorios.map((a) => {
           const comb = combinacionesDeAccesorio(estado, arm, a.id, datosGlobales);
@@ -6323,7 +6326,7 @@ export function AccesoriosEH({ estado, armario = null, accent, datosGlobales = {
     return (
       <Card>
         {cabecera('🎯 Quiero comprar')}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
         {panel.deseos.map((d) => (
           <div key={d.id} className="rounded-2xl p-2.5 mb-1 flex items-center gap-2"
             style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}>
@@ -6557,7 +6560,7 @@ export function GustosEH({ estado, accent, datosGlobales = {}, objetivos = null,
         {bloque.id === 'hacer' && (
           <p className="text-[10px] mb-2" style={{ color: COLORS.textMuted }}>{TEXTOS_GUSTOS.noEsTarea}</p>
         )}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {bloque.entradas.map((x) => (
           <div key={x.id} className="rounded-2xl p-2.5 mb-1"
@@ -8433,7 +8436,7 @@ export function ManosPiesEH({ estado, accent, onCambiar, onCerrar, onEliminarRut
           <p className="text-sm font-semibold flex-1" style={{ color: COLORS.text }}>{panel.titulo}</p>
         </div>
         <p className="text-[10px] mb-2" style={{ color: COLORS.textMuted }}>{panel.sub}</p>
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {/* ── Apartado 1 — las tres plaquitas, cada una con su interruptor ── */}
         {panel.secciones.map((s) => (
@@ -8874,7 +8877,7 @@ export function RutinaCuerpoEH({ estado, modulo, accent, datosGlobales = {}, foc
       {foco === 'seguimiento' && bloqueSeguimiento}
       <Card>
         {cabecera}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {/* ── Apartado 5 — el checklist de hoy ──────────────────────────── */}
         {panel.hoy.length > 0 && (
@@ -9160,7 +9163,7 @@ export function RecomendacionesCuerpoEH({ estado, modulo, accent, datosGlobales 
     <div className="space-y-3">
       <Card>
         {cabecera}
-        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>}
+        {error && <p className="text-[10px] mb-2" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>}
 
         {recs.recomendaciones.length === 0 && (
           <p className="text-[11px]" style={{ color: COLORS.textMuted }}>
@@ -10941,7 +10944,7 @@ export default function EstiloHombreView({ estiloHombre, accent, datosGlobales =
       {!ordenando && pantalla !== 'sin_modulos' && (
         <button onClick={() => setBuscando(true)}
           className="w-full rounded-2xl px-3 py-2 text-left"
-          style={{ background: COLORS.surface2, border: `1px solid ${COLORS.border}` }}>
+          style={estiloSuperficie(2)}>
           <span className="text-[11px]" style={{ color: COLORS.textMuted }}>
             {TEXTOS_BUSCADOR.titulo}
           </span>

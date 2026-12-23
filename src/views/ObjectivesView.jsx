@@ -144,7 +144,7 @@ function TarjetaObjetivo({ objetivo, metas, accent, destacada, onAbrir }) {
         <div className="flex items-center gap-3 mt-2 flex-wrap">
           <span className="text-xs" style={{ color: COLORS.textMuted }}>{objetivo.plazo}</span>
           {plazoTexto && (
-            <span className="text-xs" style={{ color: plazoTexto === 'Vencida' ? COLORS.danger : COLORS.textMuted }}>{plazoTexto}</span>
+            <span className="text-xs" style={{ color: plazoTexto === 'Vencida' ? COLORS.negative : COLORS.textMuted }}>{plazoTexto}</span>
           )}
           {!objetivo.cumplido && <ChipPrioridadObj id={objetivo.prioridad} />}
           {estado !== 'activo' && (
@@ -284,7 +284,7 @@ function DetalleObjetivo({ objetivo, metas, accent, onGuardar, onCompletar, onEs
           </span>
         </div>
         {limite && (
-          <p className="text-xs mt-1" style={{ color: limite.vencida ? COLORS.danger : COLORS.textMuted }}>
+          <p className="text-xs mt-1" style={{ color: limite.vencida ? COLORS.negative : COLORS.textMuted }}>
             {limite.origen === 'elegida' ? 'Fecha que elegiste' : 'Según el plazo'}: {limite.fecha.split('-').reverse().join('/')}
           </p>
         )}
@@ -348,7 +348,7 @@ function DetalleObjetivo({ objetivo, metas, accent, onGuardar, onCompletar, onEs
           onClick={() => { onDelete(objetivo.id); onCerrar(); }}
           aria-label={`Eliminar el objetivo ${objetivo.texto}`}
           className="flex items-center gap-2 text-xs font-semibold toque-44"
-          style={{ color: COLORS.danger }}
+          style={{ color: COLORS.negative }}
         >
           <Trash2 size={15} /> Eliminar objetivo
         </button>

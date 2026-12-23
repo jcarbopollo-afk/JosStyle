@@ -123,5 +123,21 @@ console.log('\n✨ EH · Fase 50/65 — Microinteracciones y animaciones\n');
   ok(/queda bonito/.test(TEXTOS_MICRO.gratuita), 'con la frase del apartado 23');
 }
 
+/* ---------------------------------------------------------------------------
+   🐛 CORRECCIÓN 005 — LAS SUPERFICIES DE LA PORTADA SIGUEN AJUSTES › APARIENCIA
+   --------------------------------------------------------------------------- */
+{
+  console.log('\n5 · La superficie del tema (Corrección 005)');
+  const trozo = (nombre) => { const i = VISTA.indexOf(`export function ${nombre}(`); return i < 0 ? '' : VISTA.slice(i, VISTA.indexOf('\n}\n', i)); };
+  ok(/export function estiloSuperficie\(/.test(UI), 'la superficie del tema vive en `ui.jsx`, junto a `Card`');
+  ok(/\.\.\.estiloSuperficie\(1\)/.test(UI.slice(UI.indexOf('export function Card('), UI.indexOf('export function Card(') + 900)),
+    '⚠️ y `Card` la usa: una sola lógica de opacidad, bordes, sombra y desenfoque');
+  for (const c of ['Plaquita', 'TarjetaPortadaEH', 'AccesoHabitosEH']) {
+    const t = trozo(c);
+    ok(/estiloSuperficie\(2\)/.test(t) && !/background:\s*COLORS\.surface2,/.test(t),
+      `🐛 ${c} sigue la opacidad, los bordes y la sombra de Ajustes (no un \`surface2\` sólido fijo)`);
+  }
+}
+
 console.log(`\n${fallos === 0 ? '✅' : '❌'} ${n - fallos}/${n} comprobaciones\n`);
 process.exit(fallos === 0 ? 0 : 1);

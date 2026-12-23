@@ -50,6 +50,7 @@ import {
 import { eventosDerivados } from './calendarioIntegracion';
 import { visibleEn } from './actividades';
 import { diasEntre } from './fechasSemana';
+import { estadoExamen } from './fechasAcademicas';
 
 /* ===========================================================================
    1 · AHORA, SIGUIENTE Y CUÁNTO QUEDA (apartados 3, 4 y 5)
@@ -162,6 +163,10 @@ export function pendientes({ productividad = null, estudios = null, hoy = todayI
   for (const x of estudios?.examenes || []) {
     const fecha = /^\d{4}-\d{2}-\d{2}$/.test(x?.fecha || '') ? x.fecha : '';
     if (!fecha || fecha < hoy || fecha > limite) continue;
+    /* 🐛 Corrección 002 — un examen que Josué ya marcó como «Realizado» en Estudios no está pendiente.
+       El estado se guarda en el examen (`fechasAcademicas.js`: «pasada no es completada», y al revés):
+       sin esto, Hoy seguía contándolo como algo por hacer el mismo día en que ya lo había hecho. */
+    if (estadoExamen(x?.estado).id === 'realizado') continue;
     const asig = (estudios?.asignaturas || []).find((a) => a.id === x.asignaturaId);
     salida.push({
       id: `examen:${x.id}`,

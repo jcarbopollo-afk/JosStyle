@@ -1797,7 +1797,7 @@ export function AvatarCabecera({ perfil, accent, onCambiar, lado = 56 }) {
       {/* ⚠️ El error se dice aquí mismo, con lo que hay que corregir: un fallo
           silencioso al elegir una foto es la regla 8 exacta. */}
       {error && (
-        <p className="text-[11px] mt-1.5 text-right max-w-[170px]" style={{ color: COLORS.danger || COLORS.textMuted }}>{error}</p>
+        <p className="text-[11px] mt-1.5 text-right max-w-[170px]" style={{ color: COLORS.negative || COLORS.textMuted }}>{error}</p>
       )}
       {/* 📎 P1 — el selector común; la validación de la foto de perfil sigue siendo la suya. */}
       <SelectorDeArchivos controlRef={fileRef} clase="imagen" accept={TIPOS_ACEPTADOS.join(',')} disabled={cargando} mostrarError={false} onElegir={(f) => elegir(eventoDeArchivos(f))} />

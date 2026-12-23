@@ -42,6 +42,7 @@ import { uid, todayISO, addDays } from './helpers';
 import { normalizarHorarioTop, resolverDia, minutosDe, diaDeFecha, DIAS_SEMANA } from './horario';
 import { minutosAhora, pendientes, diasEntre, describirMinutos } from './hoy';
 import { mochilaDeFecha, progresoMochila } from './mochila';
+import { estadoExamen } from './fechasAcademicas';
 
 /* ===========================================================================
    1 · TIPOS Y PRIORIDADES (apartados 2 y 3)
@@ -142,6 +143,8 @@ export function avisosCandidatos(estado, fecha, { asignaturas = [], productivida
   // Apartados 17 y 18 — un examen. Es lo único que sube a crítica sola.
   for (const x of estudios?.examenes || []) {
     if (!x.fecha || x.fecha < hoy) continue;
+    // 🐛 Corrección 002 — un examen ya marcado «Realizado» en Estudios no se avisa (como en `pendientes`).
+    if (estadoExamen(x.estado).id === 'realizado') continue;
     const dias = diasEntre(fecha, x.fecha);
     if (dias < 0 || dias > 3) continue;
     const asig = (estudios?.asignaturas || []).find((s) => s.id === x.asignaturaId);
