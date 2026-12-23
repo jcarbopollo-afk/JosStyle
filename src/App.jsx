@@ -849,8 +849,8 @@ export default function App() {
          `fechaLimite`. Es el mismo reparto que `migrarEstiloHombre` (EH F46):
          se migra lo crudo, no lo normalizado. */
       /* 🔒 Tracker — si la 3.169.0 lo dejó dentro de Productividad, sale de ahí (ni la IA ni el resto lo ven). */
-      const { productividad: prodSinTracker, trackerViejo } = separarTrackerDe(prod);
-      setProductividad(normalizarRutinasDe(normalizarMetasDe(normalizarTareasDe(prodSinTracker))));
+      const { productividad: prodSinTracker, trackerViejo } = separarTrackerDe(normalizarRutinasDe(normalizarMetasDe(normalizarTareasDe(prod))));
+      setProductividad(prodSinTracker);
       const trackerCargado = migrarTracker(trk, trackerViejo);
       setTracker(trackerCargado.tracker);
       /* La migración se escribe una vez en su clave. El campo viejo desaparece de Productividad en su
@@ -2290,7 +2290,7 @@ export default function App() {
     if (parcheTocaHorario(patch) && horarioSoloLecturaRef.current) return Promise.resolve(NO_GUARDA_HORARIO());
     /* 🛡 A-bis (§1) — el horario que se guarda lleva su `version` y, fuera del arranque, su testigo. */
     if (patch.horarioTop) patch = { ...patch, horarioTop: prepararHorarioParaGuardar(patch.horarioTop) };
-    const snapshot = { sueno, calistenia, futbol, economia, salud, nutricion, estudios, negocio, productividad, objetivos, calendario, diario, biblioteca, relacion, fe, bienestar, papelera, armario, rachas, gamificacion, horarioTop, fitness, cumpleanos, tracker };
+    const snapshot = { sueno, calistenia, futbol, economia, salud, nutricion, estudios, negocio, productividad, objetivos, calendario, diario, biblioteca, relacion, fe, bienestar, papelera, armario, rachas, gamificacion, horarioTop, fitness, tracker, cumpleanos };
     /* 🔎 Entrega A — en solo lectura el paso de Deshacer NO lleva el horario: lo que hay en
        pantalla es la versión normalizada (una colección malformada sale vacía) y deshacer ese
        paso más tarde, ya editable, la escribiría encima de lo que hay en la cuenta. */
@@ -2329,7 +2329,7 @@ export default function App() {
        conoce. */
     if (patch.fitness && !fitnessSoloLecturaRef.current) { setFitness(patch.fitness); guardados.push(saveData(uidUser, 'fitness', patch.fitness)); }
     if (patch.cumpleanos) { setCumpleanos(patch.cumpleanos); guardados.push(saveData(uidUser, 'cumpleanos', patch.cumpleanos)); }
-    if (patch.tracker) { setTracker(patch.tracker); guardados.push(saveData(uidUser, CLAVE_TRACKER, patch.tracker)); }
+    if (patch.tracker) { setTracker(patch.tracker); guardados.push(saveData(uidUser, 'tracker', patch.tracker)); }
     return resultadoDeGuardados(guardados);
   };
 

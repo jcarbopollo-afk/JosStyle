@@ -108,7 +108,7 @@ ok(!mezcla.dias['2026-12-01'], 'guardar limpia los días viejos');
 
 console.log('\n7 · Integración e independencia');
 const app = leer('src/App.jsx');
-ok(/loadData\(uidUser, CLAVE_TRACKER, DEFAULT_TRACKER\)/.test(app) && /separarTrackerDe\(prod\)/.test(app), '🔒 se carga de su clave y se separa de Productividad al cargar');
+ok(/loadData\(uidUser, CLAVE_TRACKER, DEFAULT_TRACKER\)/.test(app) && /separarTrackerDe\(normalizarRutinasDe\(normalizarMetasDe\(normalizarTareasDe\(prod\)\)\)\)/.test(app), '🔒 se carga de su clave y se separa de Productividad al cargar');
 const estado = app.match(/const currentState = \{([^}]*)\}/);
 ok(estado && !/tracker/i.test(estado[1]), '🔒 currentState (el contexto de la IA) no lleva el Tracker');
 const cableado = app.slice(app.indexOf('onGuardarTracker='), app.indexOf('onGuardarTracker=') + 500);
