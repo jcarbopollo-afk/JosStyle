@@ -26,7 +26,11 @@ código se fusionó sin conflicto (`App.jsx` y `ProductivityView.jsx` tocaban zo
 
 ### 🧪 Pruebas
 `test-tracker.mjs` 67 (57 + 10 de separación y migración); sección «Tracker» del recorrido 30 (29 + 1: nada se escribe en Productividad);
-exploración con reloj simulado 53 (44 + 9: aislamiento, IA, migración, ▲ en rojo). Resultado de `verificar.sh`: en `HANDOFF.md`.
+exploración con reloj simulado 53 (44 + 9: aislamiento, IA, migración, ▲ en rojo). `verificar.sh` completo: todo verde salvo los dos
+bloques que **ya fallan igual en `main`** (`test-resumen-rangos`, 1 de 170, depende de la fecha; y 7 comprobaciones de hojas de MS
+F6/F15/F19 en el recorrido, por `align-items: flow-end` en este Chromium). Recorrido: 4205 correctas, 7 fallidas (esas siete).
+Una primera pasada sacó 3 fallos nuevos de la separación (contratos de `test-tareas`, `test-editar-examenes` y `test-cumpleanos`):
+se adaptó el código a esos contratos, sin tocar las comprobaciones.
 
 ## [3.169.0] — Tracker: el plan del día por actividades, en Gestión → Organización → Tareas (rama `claude/tracker`, sin integrar ni publicar; 2026-12-23)
 
