@@ -108,7 +108,7 @@ export const NOMBRES_DE_CLAVE = Object.freeze({
   personalizacion: 'la personalización', notificaciones: 'los avisos', historialColor: 'los colores recientes',
   temaPersonalizado: 'tu tema', temasGuardados: 'tus temas', historial: 'el historial de cambios', papelera: 'Eliminados recientemente',
   armario: 'el Armario', rachas: 'las rachas', gamificacionRachas: 'los logros de las rachas', audio: 'el sonido',
-  horarioTop: 'el Horario', estiloHombre: 'Imagen personal', fitness: 'Fitness', cumpleanos: 'los cumpleaños',
+  horarioTop: 'el Horario', estiloHombre: 'Imagen personal', fitness: 'Fitness', cumpleanos: 'los cumpleaños', tracker: 'el Tracker',
 });
 
 export const nombreDeClave = (clave) => NOMBRES_DE_CLAVE[clave] || 'una parte de tus datos';

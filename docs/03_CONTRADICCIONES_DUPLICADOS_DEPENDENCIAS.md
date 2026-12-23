@@ -1707,7 +1707,7 @@ marcar se hace desplegando la tarjeta; crear y editar, en una pantalla aparte. L
 6. **Marcar no entra en el Deshacer global** (se revierte tocando otra vez, como el Pomodoro y la rutina en curso, y no gasta los
    diez pasos); **guardar la pantalla de edición sí** (un borrado se puede deshacer). No va a la papelera: una actividad vive un día.
 
-Además: los datos van **dentro de `productividad`** (`tracker.dias[fecha]`) y no en una clave propia, que habría que registrar en la
-carga, el guardado, la exportación y la sincronización. Consecuencia: viajan con `productividad` al contexto de la IA (solo a un
-toque explícito, regla 7). Si Josué lo quiere fuera, se cambia a una clave propia.
+Además: en la 3.169.0 los datos iban dentro de `productividad`. **✅ Josué decidió (2026-12-23) separarlo de Productividad y de la
+IA:** desde la 3.170.0 tiene su **clave propia `tracker`** en `app_data`, fuera de `currentState` (el contexto de la IA), con migración
+desde `productividad.tracker`. Queda fuera de la exportación CSV/XLSX hasta que Josué diga si la quiere.
 

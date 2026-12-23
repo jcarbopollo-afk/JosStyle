@@ -454,6 +454,6 @@ tope).
 |---|---|---|
 | `src/lib/tracker.js` | Datos por fecha, normalizador, validación de horas y solapes, inicio propuesto, estados, barra, `podar` (solo hoy y mañana) | 🆕 **NUEVO** |
 | `src/components/tracker.jsx` | `TarjetaTracker` (barra, línea temporal desplegable, «Preparar mañana») y `EditorTracker` (pantalla de edición) | 🆕 **NUEVO** |
-| `ProductivityView.jsx` (`TareasTab`) · `App.jsx` · `tokens.js` | La tarjeta encima de las tareas; `tracker` en `DEFAULT_PRODUCTIVIDAD`; `normalizarTrackerDe` en la carga; guardado | ✏️ **MODIFICADO** |
+| `ProductivityView.jsx` (`TareasTab`) · `App.jsx` · `estadosAsincronos.js` | La tarjeta encima de las tareas; **clave propia `tracker`** (3.170.0: estado, carga, guardado, Deshacer, migración desde `productividad.tracker`), fuera de `currentState` | ✏️ **MODIFICADO** |
 | `scripts/test-tracker.mjs` · `test-app-real.mjs` | 57 comprobaciones de reglas; sección «Tracker» en Chromium | 🆕 / ✏️ |
 

@@ -488,9 +488,6 @@ export const DEFAULT_PRODUCTIVIDAD = {
      · `rutinaEjecuciones` — el historial, que sobrevive a editar la plantilla.
      · `rutinaEnCurso`     — la que está corriendo, para que sobreviva a recargar. */
   rutinaEjecuciones: [], rutinaEnCurso: null,
-  /* Tracker — el plan del día por actividades, guardado por fecha (`src/lib/tracker.js`).
-     No es una tarea: Hoy, la Agenda y el Calendario no lo leen. Solo hoy y mañana. */
-  tracker: { version: 1, dias: {} },
 };
 export const PERIODOS_META = ['Diaria', 'Semanal', 'Mensual', 'Anual'];
 

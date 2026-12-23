@@ -3809,7 +3809,8 @@ ok(sesion_pr4 && sesion_pr4.tareaId === 'vieja_pr4',
    es la real y no se puede fijar sin afectar a las secciones siguientes. */
 console.log('\n── Tracker ──');
 const HOY_TRK = new Date().toLocaleDateString('sv-SE');
-const trk_ = () => guardado.filter((g) => g && g.key === 'productividad').at(-1)?.value?.tracker;
+/* 🔒 Su clave es la suya: `tracker`, nunca dentro de `productividad`. */
+const trk_ = () => guardado.filter((g) => g && g.key === 'tracker').at(-1)?.value;
 const segs_trk = () => page.evaluate(() => [...document.querySelectorAll('#tracker [data-segmento]')].map((s) => s.dataset.segmento).join(','));
 await pulsar('Gestión');
 await pulsar('Organización');
@@ -3876,6 +3877,8 @@ await pulsar('Añadir'); await pulsar('Guardar'); await page.waitForTimeout(900)
 const dias_trk = Object.keys(trk_()?.dias || {}).sort();
 ok(dias_trk.length === 2 && dias_trk[0] === HOY_TRK, 'Tracker — mañana queda preparado sin tocar hoy (y no se guarda nada más)');
 ok(!(trk_()?.dias?.[HOY_TRK] || []).some((a) => /Preparar mañana/.test(a.nombre)), 'Tracker — «Preparar mañana» no es una actividad guardada');
+ok(!guardado.filter((g) => g && g.key === 'productividad').some((g) => g.value && 'tracker' in g.value),
+  '🔒 Tracker — nada del Tracker se escribe dentro de Productividad');
 ok(!(guardado.filter((g) => g && g.key === 'productividad').at(-1)?.value?.tareas || []).some((t) => /Entrenar piernas|Preparado para mañana/.test(t.texto)),
   '🚨 Tracker — sus actividades no son tareas');
 await pulsar('Inicio'); await page.waitForTimeout(900);

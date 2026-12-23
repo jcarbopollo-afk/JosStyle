@@ -74,10 +74,31 @@ export function normalizarTracker(t) {
   return { version: VERSION_TRACKER, dias };
 }
 
-/** Para la cadena de normalizadores de `App.jsx` (regla 5). */
-export function normalizarTrackerDe(productividad) {
-  if (!productividad || typeof productividad !== 'object') return productividad;
-  return { ...productividad, tracker: normalizarTracker(productividad.tracker) };
+/* 🔒 SEPARADO DE PRODUCTIVIDAD Y DE LA IA (decisión de Josué, 2026-12-23): el Tracker vive en su
+   propia clave de `app_data` (`tracker`), fuera de `productividad` y fuera de `currentState`, que es
+   también el contexto de la IA. La 3.169.0 (sin publicar) lo guardaba en `productividad.tracker`:
+   `separarTrackerDe` lo saca de ahí al cargar, y `migrarTracker` decide qué se queda. */
+export const CLAVE_TRACKER = 'tracker';
+
+const tieneDias = (t) => Object.keys(normalizarTracker(t).dias).length > 0;
+
+/** Productividad sin el campo viejo, y lo que hubiera en él. */
+export function separarTrackerDe(productividad) {
+  if (!productividad || typeof productividad !== 'object' || !('tracker' in productividad)) {
+    return { productividad, trackerViejo: null };
+  }
+  const { tracker: trackerViejo, ...resto } = productividad;
+  return { productividad: resto, trackerViejo };
+}
+
+/**
+ * Lo que vale al cargar: la clave propia si tiene algo; si no, lo que hubiera en Productividad.
+ * `migrar` dice si hay que escribir la clave propia (una sola vez: luego ya tiene datos).
+ */
+export function migrarTracker(propio, viejo) {
+  if (tieneDias(propio)) return { tracker: normalizarTracker(propio), migrar: false };
+  if (tieneDias(viejo)) return { tracker: normalizarTracker(viejo), migrar: true };
+  return { tracker: normalizarTracker(propio), migrar: false };
 }
 
 export const mananaDe = (hoy) => addDays(hoy, 1);

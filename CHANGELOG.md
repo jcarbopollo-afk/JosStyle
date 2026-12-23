@@ -1,5 +1,33 @@
 # CHANGELOG.md
 
+## [3.170.0] — Integración para probar: Tracker separado de Productividad y de la IA + las correcciones de la 3.168.1, en `claude/integracion-tracker-fallos` (preview de Vercel; sin `main` ni producción; 2026-12-23)
+
+> Encargo de Josué tras probar la demo de Tracker: una rama de integración desde `main` (`13b5056`, v3.168.0) con
+> `claude/correccion-5-fallos` (`bcfce6f`) y `claude/tracker` (`d77959c`) fusionadas, y una **preview independiente de Vercel**.
+> **Sin merge a `main`, sin producción** y sin borrar las ramas originales. Sin SQL (una clave nueva de `app_data`, con su RLS).
+
+### 🔒 Tracker, separado de Productividad y de la IA (decisión de Josué)
+- **Clave propia `tracker`** en `app_data` (`CLAVE_TRACKER`), con su estado en `App.jsx`, su carga, su guardado, su paso de Deshacer y su
+  etiqueta de sincronización. **Ya no está en `DEFAULT_PRODUCTIVIDAD`** ni se escribe dentro de `productividad`.
+- **Fuera del contexto de la IA:** no está en `currentState` (lo que se manda a la IA) ni lo lee ningún asistente, el buscador, Hoy, la
+  Agenda, el Calendario o los avisos. Comprobado en Chromium: la petición de «Generar sugerencias» no lleva ninguna actividad.
+- **Migración:** si la 3.169.0 dejó el Tracker en `productividad.tracker`, al cargar sale de ahí (`separarTrackerDe`) y se escribe una vez
+  en su clave (`migrarTracker`), con sus estados. El campo viejo desaparece de Productividad en su siguiente guardado.
+
+### ✅ Lo que trae de la 3.168.1
+001 textos negros (color del tema heredado, `COLORS.danger` → `COLORS.negative`); 002 Hoy ↔ Exámenes/Estudios (examen «Realizado» y
+días en fecha local); 003 la bombilla se cierra al tocar fuera; 005 tarjetas, buscador y plaquitas de Imagen personal con la apariencia;
+y el **▲ de prioridad Alta** (`'danger'` → `'negative'` en `tareas.js`), que en Tracker y en Tareas salía gris. **El 004 (Fondo) sigue sin
+reproducir y sin cambios.**
+
+### 🔀 Conflictos
+Solo `CHANGELOG.md`, `HANDOFF.md` y `package.json`: se conservan las dos entradas (la de Tracker encima) y la versión sube a 3.170.0. El
+código se fusionó sin conflicto (`App.jsx` y `ProductivityView.jsx` tocaban zonas distintas).
+
+### 🧪 Pruebas
+`test-tracker.mjs` 67 (57 + 10 de separación y migración); sección «Tracker» del recorrido 30 (29 + 1: nada se escribe en Productividad);
+exploración con reloj simulado 53 (44 + 9: aislamiento, IA, migración, ▲ en rojo). Resultado de `verificar.sh`: en `HANDOFF.md`.
+
 ## [3.169.0] — Tracker: el plan del día por actividades, en Gestión → Organización → Tareas (rama `claude/tracker`, sin integrar ni publicar; 2026-12-23)
 
 > Encargo de Josué, sobre `main` (`13b5056`, v3.168.0), en la rama independiente `claude/tracker`. **Ni merge, ni `main`, ni

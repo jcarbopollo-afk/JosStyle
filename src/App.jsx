@@ -8,8 +8,8 @@ import { anadirApunte, resumenDelDia, progresoDelDia, apuntesDe } from './lib/ce
    Josué no salían en ninguna de las cuatro. Se migra al cargar, antes de que
    nada las lea. */
 import { completarTarea, normalizarTareasDe, planConcentrarse } from './lib/tareas';
-/* Tracker — su normalizador va en la misma cadena que las tareas (regla 5). */
-import { normalizarTrackerDe } from './lib/tracker';
+/* 🔒 Tracker — clave propia (`tracker`), fuera de Productividad y de `currentState` (el contexto de la IA). */
+import { DEFAULT_TRACKER, CLAVE_TRACKER, separarTrackerDe, migrarTracker } from './lib/tracker';
 /* 🚨 E3 F31 (SU F1) — la siesta dejó de ser «un número de minutos» y pasó a ser una
    pregunta de sí o no con sus minutos aparte. `normalizarSueno` MIGRA lo guardado al
    cargar, antes de que nadie lo lea (EH F46), y **no reescribe el campo viejo**: un
@@ -583,6 +583,8 @@ export default function App() {
     setHorarioSoloLectura(motivo || null);
   };
   const [cumpleanos, setCumpleanos] = useState(DEFAULT_CUMPLEANOS);
+  /* 🔒 Tracker — su propio estado y su propia clave: nunca dentro de `productividad`. */
+  const [tracker, setTracker] = useState(DEFAULT_TRACKER);
   const [futbol, setFutbol] = useState([]);
   const [economia, setEconomia] = useState(DEFAULT_ECONOMIA);
   const [salud, setSalud] = useState(DEFAULT_SALUD);
@@ -747,8 +749,9 @@ export default function App() {
         loadData(uidUser, 'estiloHombre', DEFAULT_ESTILO_HOMBRE),
         loadData(uidUser, 'fitness', DEFAULT_FITNESS),
         loadData(uidUser, 'cumpleanos', DEFAULT_CUMPLEANOS),
+        loadData(uidUser, CLAVE_TRACKER, DEFAULT_TRACKER),
       ];
-      const [a, p, s, c, f, e, sal, sf, nut, est, neg, prod, obj, cal, dia, bib, bibArch, rel, feData, bien, pers, notif, hcol, tp, temGuard, h, pap, arm, rach, gam, aud, hor, eh, fit, cumple] = await Promise.all(cargas);
+      const [a, p, s, c, f, e, sal, sf, nut, est, neg, prod, obj, cal, dia, bib, bibArch, rel, feData, bien, pers, notif, hcol, tp, temGuard, h, pap, arm, rach, gam, aud, hor, eh, fit, cumple, trk] = await Promise.all(cargas);
       if (cancelled) return;
       /* 🚨 MS F16, apartados 5 y 20 — si no se pudo cargar NADA, no se enseña una cuenta vacía que
          no es la suya: se dice, y se vuelve a intentar. Si solo falla una parte, la aplicación
@@ -845,7 +848,15 @@ export default function App() {
          semanal— filtran por `t.fecha`, y la pantalla de Productividad guardaba
          `fechaLimite`. Es el mismo reparto que `migrarEstiloHombre` (EH F46):
          se migra lo crudo, no lo normalizado. */
-      setProductividad(normalizarTrackerDe(normalizarRutinasDe(normalizarMetasDe(normalizarTareasDe(prod)))));
+      /* 🔒 Tracker — si la 3.169.0 lo dejó dentro de Productividad, sale de ahí (ni la IA ni el resto lo ven). */
+      const { productividad: prodSinTracker, trackerViejo } = separarTrackerDe(prod);
+      setProductividad(normalizarRutinasDe(normalizarMetasDe(normalizarTareasDe(prodSinTracker))));
+      const trackerCargado = migrarTracker(trk, trackerViejo);
+      setTracker(trackerCargado.tracker);
+      /* La migración se escribe una vez en su clave. El campo viejo desaparece de Productividad en su
+         siguiente guardado (ya no está en memoria); hasta entonces, si esta escritura fallara, la próxima
+         carga lo vuelve a migrar. */
+      if (trackerCargado.migrar) saveData(uidUser, CLAVE_TRACKER, trackerCargado.tracker);
       /* 🚨 E3 F27 — los objetivos llegan con los campos de la PR F5 (`estado`,
          `prioridad`, `categoria`, `principal`, `fechaObjetivo`) y **conservan
          los cinco de siempre**, que leen otros veinticuatro archivos. */
@@ -2279,7 +2290,7 @@ export default function App() {
     if (parcheTocaHorario(patch) && horarioSoloLecturaRef.current) return Promise.resolve(NO_GUARDA_HORARIO());
     /* 🛡 A-bis (§1) — el horario que se guarda lleva su `version` y, fuera del arranque, su testigo. */
     if (patch.horarioTop) patch = { ...patch, horarioTop: prepararHorarioParaGuardar(patch.horarioTop) };
-    const snapshot = { sueno, calistenia, futbol, economia, salud, nutricion, estudios, negocio, productividad, objetivos, calendario, diario, biblioteca, relacion, fe, bienestar, papelera, armario, rachas, gamificacion, horarioTop, fitness, cumpleanos };
+    const snapshot = { sueno, calistenia, futbol, economia, salud, nutricion, estudios, negocio, productividad, objetivos, calendario, diario, biblioteca, relacion, fe, bienestar, papelera, armario, rachas, gamificacion, horarioTop, fitness, cumpleanos, tracker };
     /* 🔎 Entrega A — en solo lectura el paso de Deshacer NO lleva el horario: lo que hay en
        pantalla es la versión normalizada (una colección malformada sale vacía) y deshacer ese
        paso más tarde, ya editable, la escribiría encima de lo que hay en la cuenta. */
@@ -2318,6 +2329,7 @@ export default function App() {
        conoce. */
     if (patch.fitness && !fitnessSoloLecturaRef.current) { setFitness(patch.fitness); guardados.push(saveData(uidUser, 'fitness', patch.fitness)); }
     if (patch.cumpleanos) { setCumpleanos(patch.cumpleanos); guardados.push(saveData(uidUser, 'cumpleanos', patch.cumpleanos)); }
+    if (patch.tracker) { setTracker(patch.tracker); guardados.push(saveData(uidUser, CLAVE_TRACKER, patch.tracker)); }
     return resultadoDeGuardados(guardados);
   };
 
@@ -2956,6 +2968,8 @@ export default function App() {
     setEstiloHombre(last.estiloHombre || DEFAULT_ESTILO_HOMBRE); saveData(uidUser, 'estiloHombre', last.estiloHombre || DEFAULT_ESTILO_HOMBRE);
     /* 🎂 Solo si el paso lo tenía: un paso de antes de Cumpleaños no puede vaciarlo. */
     if (last.cumpleanos) { setCumpleanos(last.cumpleanos); saveData(uidUser, 'cumpleanos', last.cumpleanos); }
+    /* 🔒 Tracker — igual: un paso de antes del Tracker no lo vacía. */
+    if (last.tracker) { setTracker(last.tracker); saveData(uidUser, CLAVE_TRACKER, last.tracker); }
     setHistory(rest); saveData(uidUser, 'historial', rest);
   };
 
@@ -3510,12 +3524,15 @@ export default function App() {
             foco={focoPara('tareas')} onFocoConsumido={consumirFoco}
             /* Tracker — el día lo da `useHoyISO` (cambia a las 00:00 y al volver a la app).
                Marcar va sin Deshacer (se revierte tocando otra vez, como el Pomodoro en
-               curso); guardar la pantalla de edición, con Deshacer. */
+               curso); guardar la pantalla de edición, con Deshacer. 🔒 Su clave es la suya:
+               ni toca `productividad` ni entra en `currentState`. */
             hoyTracker={diaDeHoy}
-            tracker={productividad.tracker}
-            onGuardarTracker={(tracker, { deshacer = false } = {}) => (deshacer
-              ? snapshotAndSave({ productividad: { ...productividad, tracker } })
-              : guardarProductividadSinDeshacer({ ...productividad, tracker }))}
+            tracker={tracker}
+            onGuardarTracker={(siguiente, { deshacer = false } = {}) => {
+              if (deshacer) return snapshotAndSave({ tracker: siguiente });
+              setTracker(siguiente);
+              return saveData(uidUser, CLAVE_TRACKER, siguiente);
+            }}
           />
         );
       case 'calendario':

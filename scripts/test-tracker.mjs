@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
-  DEFAULT_TRACKER, minutosDe, normalizarActividad, normalizarTracker, normalizarTrackerDe,
+  DEFAULT_TRACKER, minutosDe, normalizarActividad, normalizarTracker, separarTrackerDe, migrarTracker, CLAVE_TRACKER,
   mananaDe, actividadesDe, podar, erroresDeActividad, erroresDelDia, inicioPropuesto,
   crearActividad, conActividades, marcar, siguienteEstado, progreso, ordenar,
 } from '../src/lib/tracker.js';
@@ -26,7 +26,7 @@ const MANANA = '2026-12-24';
 const act = (id, inicio, fin, extra = {}) => ({ id, nombre: `A-${id}`, inicio, fin, prioridad: 'media', notas: '', estado: null, ...extra });
 
 console.log('\n1 · Datos y normalizador');
-ok(JSON.stringify(DEFAULT_PRODUCTIVIDAD.tracker) === JSON.stringify(DEFAULT_TRACKER), 'el default vive en DEFAULT_PRODUCTIVIDAD.tracker');
+ok(!('tracker' in DEFAULT_PRODUCTIVIDAD) && CLAVE_TRACKER === 'tracker', '🔒 el Tracker NO está en DEFAULT_PRODUCTIVIDAD: tiene su clave propia, `tracker`');
 ok(minutosDe('09:30') === 570 && minutosDe('24:00') === null && minutosDe('') === null, 'minutosDe acepta HH:MM válidas y nada más');
 ok(normalizarActividad({ id: 'x', nombre: 'n', inicio: '25:00', fin: '10:00' }) === null, 'una actividad con hora imposible se descarta');
 ok(normalizarActividad({ id: 'x', nombre: 'n', inicio: '09:00', fin: '10:00', estado: 'raro', prioridad: 'urgente' }).estado === null
@@ -35,7 +35,16 @@ ok(normalizarActividad({ id: 'x', nombre: 'n', inicio: '09:00', fin: '10:00', es
 const sucio = normalizarTracker({ dias: { [HOY]: [act('b', '11:00', '12:00'), act('a', '09:00', '10:00'), null, act('a', '13:00', '14:00')], 'no-fecha': [act('z', '09:00', '10:00')] } });
 ok(sucio.dias[HOY].map((a) => a.id).join() === 'a,b' && !sucio.dias['no-fecha'], 'datos corruptos: fuera nulos, ids repetidos y claves que no son fecha; orden por hora');
 ok(JSON.stringify(normalizarTracker(undefined)) === JSON.stringify(DEFAULT_TRACKER) && JSON.stringify(normalizarTracker({ dias: [] })) === JSON.stringify(DEFAULT_TRACKER), 'sin tracker guardado (usuario antiguo) sale el vacío');
-ok(normalizarTrackerDe({ tareas: [1] }).tareas.length === 1 && normalizarTrackerDe({ tareas: [] }).tracker.version === 1, 'normalizarTrackerDe conserva el resto de productividad');
+const sep = separarTrackerDe({ tareas: [1], tracker: { dias: { [HOY]: [act('a', '09:00', '10:00')] } } });
+ok(!('tracker' in sep.productividad) && sep.productividad.tareas.length === 1 && sep.trackerViejo.dias[HOY].length === 1,
+  '🔒 separarTrackerDe saca el campo viejo de Productividad y conserva el resto');
+ok(separarTrackerDe({ tareas: [] }).trackerViejo === null && separarTrackerDe(null).productividad === null, 'sin campo viejo no cambia nada');
+const mig = migrarTracker(null, sep.trackerViejo);
+ok(mig.migrar === true && actividadesDe(mig.tracker, HOY).length === 1, 'MIGRACIÓN: sin clave propia, lo de Productividad pasa a la clave propia (sin perder nada)');
+const propio = { dias: { [HOY]: [act('p', '07:00', '08:00')] } };
+ok(migrarTracker(propio, sep.trackerViejo).migrar === false && actividadesDe(migrarTracker(propio, sep.trackerViejo).tracker, HOY)[0].id === 'p',
+  'con clave propia, manda la clave propia y no se vuelve a migrar');
+ok(migrarTracker(undefined, undefined).migrar === false, 'usuario nuevo: nada que migrar');
 
 console.log('\n2 · Horas');
 ok(Object.keys(erroresDeActividad(act('n', '10:00', '11:00'), [])).length === 0, 'una actividad válida no da errores');
@@ -99,7 +108,15 @@ ok(!mezcla.dias['2026-12-01'], 'guardar limpia los días viejos');
 
 console.log('\n7 · Integración e independencia');
 const app = leer('src/App.jsx');
-ok(/normalizarTrackerDe\(normalizarRutinasDe\(normalizarMetasDe\(normalizarTareasDe\(prod\)\)\)\)/.test(app), 'el normalizador va en la cadena de carga (regla 5)');
+ok(/loadData\(uidUser, CLAVE_TRACKER, DEFAULT_TRACKER\)/.test(app) && /separarTrackerDe\(prod\)/.test(app), '🔒 se carga de su clave y se separa de Productividad al cargar');
+const estado = app.match(/const currentState = \{([^}]*)\}/);
+ok(estado && !/tracker/i.test(estado[1]), '🔒 currentState (el contexto de la IA) no lleva el Tracker');
+const cableado = app.slice(app.indexOf('onGuardarTracker='), app.indexOf('onGuardarTracker=') + 500);
+ok(!/productividad/.test(cableado) && /CLAVE_TRACKER/.test(cableado), '🔒 guardar el Tracker no toca Productividad');
+ok(/patch\.tracker/.test(app) && /last\.tracker/.test(app), 'Deshacer conoce la clave propia (guardar y restaurar)');
+for (const f of ['src/lib/asistenteProductividad.js', 'src/lib/integracionPR.js', 'src/lib/indiceBusqueda.js']) {
+  ok(!/tracker/i.test(leer(f)), `🔒 ${f} no lee el Tracker`);
+}
 ok(/hoyTracker=\{diaDeHoy\}/.test(app), 'el día lo da useHoyISO (00:00 y al volver a la app)');
 const vista = leer('src/views/ProductivityView.jsx');
 ok(/<TarjetaTracker /.test(vista) && vista.indexOf('<TarjetaTracker ') < vista.indexOf('{/* CABECERA — "Hoy · 4 pendientes"'), 'la tarjeta va encima de las tareas');
