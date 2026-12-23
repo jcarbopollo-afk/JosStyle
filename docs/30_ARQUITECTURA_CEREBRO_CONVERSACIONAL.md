@@ -1,4 +1,4 @@
-# 30 · Arquitectura del cerebro conversacional de JosStyle (Pro y Premium) — versión 2.2 (R0)
+# 30 · Arquitectura del cerebro conversacional de JosStyle (Pro y Premium) — versión 2.3
 
 > **ENTORNO 3.** Versión 2 del **2026-12-19**, tras la auditoría de Entorno 1. Sustituye a la versión 1 (commit
 > `5c907f2`), que se conserva entera en `29_cerebro_conversacional/historico/30_v1_2026-12-19_5c907f2.md`. Qué cambió y
@@ -15,6 +15,11 @@
 > que pasarlo en un laboratorio local (como hizo Horarios con Postgres y PostgREST) y lo ejecutaría Josué en su fase.
 >
 > El asistente sigue siendo **una de las últimas grandes fases** de JosStyle (§13). Nada de esto es trabajo inmediato.
+>
+> **Versión 2.3 (2026-12-23, solo documental):** añade la capacidad pendiente **«Resolución contextual de ambigüedades y
+> errores de escritura»** (§5.3), pedida por Josué, con su reparto entre Pro y Premium y dos decisiones abiertas nuevas
+> (§15, 14 y 15). No cambia ninguna decisión aprobada ni la arquitectura funcional. La 2.2 se conserva literal en
+> `29_cerebro_conversacional/historico/30_v2.2_R0_2026-12-20_eadf400.md`. Registro: §0.3.
 
 Leyenda: **✅ verificado** en el código o la documentación citados · **🔎 hipótesis o propuesta** nuestra ·
 **📣 declarado** por terceros · **❓ sin verificar**.
@@ -33,7 +38,7 @@ Leyenda: **✅ verificado** en el código o la documentación citados · **🔎 
 2. Lo que ya existe y cómo se reutiliza (la regla principal)
 3. Principios que se conservan
 4. Arquitectura revisada
-5. Comprensión del lenguaje en Pro: la base común
+5. Comprensión del lenguaje en Pro: la base común (§5.3: ambigüedades y errores de escritura)
 6. Memoria (borrador de tablas y RPC)
 7. Herramientas, acciones y escrituras protegidas
 8. Datos protegidos: Relación, Diario, Imagen personal y lo privado para la IA
@@ -112,6 +117,18 @@ Veredicto de Entorno 1: **aprobado con observaciones**. Cada una, comprobada y r
 
 📌 El encargo menciona un informe completo de la segunda auditoría. Lo que llegó a esta sesión es el resumen con estos
 diez puntos. Si el informe completo contiene más observaciones, quedan pendientes hasta recibirlo.
+
+### 0.3 Capacidad nueva: resolución contextual de ambigüedades y errores de escritura (versión 2.3)
+
+| Qué | Dónde |
+|---|---|
+| Josué pide incorporar al diseño la capacidad de entender mensajes con erratas, palabras incompletas, abreviaturas, errores del dictado y expresiones ambiguas, y de preguntar cuando no se puede resolver con seguridad (decisión registrada en `docs/29` §10, fila 8) | §5.3 (definición, comportamiento, calidad del razonamiento, reparto Pro/Premium) |
+| Se apoya en piezas que ya existen o ya están previstas: no es un módulo nuevo | §5.3.4 |
+| Lo que aprende de una aclaración va por la memoria ya diseñada (inmediata y `asistente_recuerdos`), con sus protecciones | §5.3.6 |
+| Pruebas: se amplían las filas «Erratas y dictado» y «Ambigüedad» de la batería | §12.2 |
+| Dos decisiones nuevas del usuario | §15, filas 14 y 15 |
+
+Nada de esto es una autorización para implementar. No se ha tocado código, SQL, Supabase ni Vercel.
 
 ---
 
@@ -300,6 +317,120 @@ En Pro **no se inventa**: es lo que ya devuelven las dos familias de motor, con 
   («Puro, local, sin IA»), pero hay que comprobarlo con esa prueba.
 - **Cambios de respuesta.** Unificar `resolverEntidad` o los normalizadores puede cambiar respuestas de los cinco
   asistentes: la batería de R1 lo tiene que detectar antes.
+
+---
+
+### 5.3 Capacidad pendiente: resolución contextual de ambigüedades y errores de escritura (🔎, v2.3)
+
+**Origen.** Un ejemplo real de conversación en el que el mensaje tenía posibles errores de transcripción, palabras
+incompletas y expresiones ambiguas. El sistema lo leyó literalmente, generó interpretaciones, recuperó el contexto
+anterior, contrastó y descartó hipótesis, vio que le faltaba información y preparó una pregunta. **Se conserva la
+capacidad de explorar, no el estilo**: en aquel ejemplo repitió posibilidades, especuló y dedicó demasiadas palabras a
+lecturas poco probables. Eso es justo lo que esta capacidad tiene que evitar.
+
+**Qué es y qué no es.** No es un sistema nuevo: es una **regla de comportamiento del núcleo de comprensión** de los
+dos planes, montada sobre las piezas de §2.2 y §5.1. Generaliza lo que ya hacen, cada uno en su terreno, C-108
+(«pregunta ante dos parecidas»), las aclaraciones con botones de `motorConversacion` y los fallos 1 y 2 de
+`docs/29` §4.3 (erratas en fechas y «algo que parece una fecha y no lo entiendo» se pregunta).
+
+#### 5.3.1 Comportamiento esperado
+
+El asistente:
+1. detecta posibles erratas ortográficas, fonéticas y de transcripción (dictado), palabras cortadas y abreviaturas;
+2. identifica expresiones ambiguas y palabras con varios significados;
+3. usa el contexto reciente de la conversación (memoria inmediata, §6.1);
+4. consulta el contexto persistente **autorizado** cuando es pertinente (recuerdos vigentes y datos de los módulos que
+   la política de acceso deja leer, §8);
+5. genera internamente interpretaciones alternativas;
+6. evalúa su coherencia con lo disponible: el dominio del asistente, los catálogos reales (asignaturas, ejercicios,
+   tareas…), el turno anterior y los recuerdos;
+7. descarta las incompatibles (una asignatura que no existe, una fecha imposible, una acción que ese asistente no tiene);
+8. decide si alguna es **suficientemente probable**;
+9. si no lo es, **pregunta** con las posibilidades relevantes (como mucho tres, con botones cuando sea posible);
+10. aprende de la aclaración solo por los mecanismos de memoria autorizados (§5.3.6).
+
+#### 5.3.2 Calidad del razonamiento (lo que se mejora respecto al ejemplo)
+
+- **Hipótesis acotadas.** Se consideran solo las que tienen apoyo (errata de una palabra conocida, entidad del
+  catálogo, contexto). Sin repetir la misma lectura con otras palabras. Una lectura sin apoyo no se genera.
+- **Primero el contexto.** Lo dicho en el mensaje gana a lo heredado (§5.1, punto 5); lo heredado desempata antes de
+  preguntar.
+- **Confianza calibrada, en tres franjas** (el patrón de `asistenteNombres`: `UMBRAL_SEGURO` 0.85 y `UMBRAL_DUDOSO`
+  0.6 ✅):
+  - **segura**: se responde directamente. Si se corrigió algo que cambia el sentido, se dice en una línea («Entiendo
+    *ayer*.»), sin explicar el razonamiento;
+  - **dudosa con pocas candidatas**: una pregunta concreta con esas candidatas;
+  - **sin candidata razonable**: se dice qué parte no se entiende y se pide que la repita; **nunca** se inventa un
+    significado ni se contesta con otro día, otra asignatura u otro dato.
+- **Nada de hipótesis absurdas presentadas como igual de probables.** Las candidatas se ordenan por apoyo y se cortan.
+- **El razonamiento no se enseña.** El usuario recibe una respuesta natural, una interpretación breve si hace falta y
+  una pregunta concreta cuando la necesita.
+- **Una escritura nunca sale de una interpretación dudosa**: la ambigüedad se resuelve antes de la tarjeta de
+  confirmación, y la tarjeta enseña los parámetros exactos (§7.4, principio 5 de §3).
+
+#### 5.3.3 Ejemplo de comportamiento
+
+| El usuario escribe | Situación | Respuesta del asistente |
+|---|---|---|
+| «kuanto dormi aller» | Errata de fecha con una sola lectura razonable | Contesta las horas de ayer (con «Entiendo *ayer*.» solo si se corrigió una palabra que decide el periodo) |
+| «apunta estudiar la de los lunes» | Dos asignaturas candidatas los lunes | «¿Cuál: Física o Química?» con dos botones |
+| «mueve fisica al jue… no, al vier» | Dictado con corrección | Toma «viernes» (`limpiarDictado` ✅) y propone el cambio con su tarjeta |
+| Una palabra sin parecido con nada del dominio ni del contexto | Sin candidata | «No entiendo “…”. ¿Puedes decirlo de otra forma?» |
+
+#### 5.3.4 Encaje en la arquitectura (sin duplicar)
+
+| Parte de la capacidad | Pieza que la hace o la hará | Estado |
+|---|---|---|
+| Normalizar y limpiar el dictado | `asistenteLenguaje` (`normalizarTexto`, `limpiarDictado`) | ✅ existe (rama de Horarios) |
+| Erratas y fonética sobre catálogos, siglas, abreviaturas | `asistenteNombres` (`distancia`, `claveFonetica`, `resolverNombre`) | ✅ existe; abreviaturas por dominio pendientes (§2.2) |
+| Erratas en el léxico de conceptos | `indiceBusqueda` (`distanciaErratas`) | ✅ existe; unificar las dos distancias en R2 (§2.2) |
+| Erratas en palabras de fecha y «parece fecha y no la entiendo» | `fechasConversacion` | Previsto en R2 (fallos 1 y 2 de `docs/29` §4.3) |
+| Varias lecturas de un verbo o una orden | Patrón de C-112 (lema → marco → orden canónica) | ✅ existe para horario; generalizar por dominio en R2 |
+| Contexto reciente y desempate | Contexto unificado (`motorConversacion` + sesión de Horarios) | Previsto en R2 |
+| Preguntar con botones | Aclaraciones de `motorConversacion`; `botonesDeClases` (C-108) | ✅ existen; una sola forma común en R2–R3 |
+| Contexto persistente | `asistente_recuerdos` y recuperación §6.5, con la política §8 | Previsto en R5–R6 |
+| Comprensión flexible con modelo | Motor Premium, sobre el mismo plan `{ …, aclaracion, origen }` | Previsto en R9 |
+
+Lo único que añade esta capacidad es **el criterio común**: las tres franjas de confianza, el límite de candidatas,
+la prioridad del contexto y la regla «nunca escribir desde una lectura dudosa». No hace falta ningún módulo, tabla ni
+dependencia nuevos.
+
+#### 5.3.5 Pro y Premium
+
+| | **Pro** (sin IA generativa, DA-09) | **Premium** (con modelo, cuando se autorice) |
+|---|---|---|
+| Erratas ortográficas y de dictado | Distancia de edición, fonética castellana, `limpiarDictado`, léxicos por dominio | Lo mismo primero; el modelo, para lo que las reglas no reconocen (frases muy deformadas, jerga nueva) |
+| Palabras cortadas y abreviaturas | Prefijos sobre catálogos y léxicos; abreviaturas por dominio | Además, abreviaturas no registradas, deducidas por el modelo y **siempre** confirmadas si deciden algo |
+| Ambigüedad | Candidatas de los catálogos y del contexto, puntuadas; pregunta con botones | Interpretación más flexible de frases largas o coloquiales; la misma regla de franjas y de pregunta |
+| Contexto | Contexto unificado y recuerdos por conceptos, texto completo y trigramas (§6.5) | Además, recuperación contextual avanzada si se autoriza (incrustaciones, decisión 10) |
+| Límite honesto | Lo que no cubren las reglas se pregunta, no se adivina | Si falla el modelo o se agota el presupuesto, vuelve a Pro (principio 7 de §3) |
+| Coste | Cero | Línea de coste de interpretación (P-10, §9); la acción confirmada sigue gratis |
+
+**En los dos**: el modelo, si lo hay, **propone una lectura**, no decide: la validan los catálogos y los datos de
+JosStyle (principios 3 y 4 de §3), y una lectura que acabe en escritura pasa por la tarjeta. Lo que el modelo deduzca se
+guarda, si se guarda, como `certeza = 'inferido'`, y lo inferido siempre se pregunta (§6.5).
+
+#### 5.3.6 Memoria: aprender de las aclaraciones
+
+- **Dentro de la conversación**: la aclaración queda en la memoria inmediata (alias confirmados, como C-107), y no se
+  vuelve a preguntar lo mismo en esa conversación.
+- **Entre conversaciones** (cuando exista R5): solo con el camino de memoria ya diseñado, como un recuerdo de
+  `tipo = 'preferencia'` (por ejemplo, «“mates” es Matemáticas II») con `certeza = 'confirmado'` porque lo confirmó el
+  usuario, visible y borrable en «Lo que recuerdo», y con la **protección** de su ámbito (§8): una aclaración hecha
+  dentro de Relación no sale de Relación; nada de Imagen personal.
+- Si esas aclaraciones se guardan automáticamente o preguntando cada vez lo decide el usuario (§15, fila 14).
+- Nunca se guarda el texto con erratas como dato ni se copia contenido de un módulo en la memoria (§6.1).
+
+#### 5.3.7 Riesgos
+
+- **Sobrecorregir**: convertir una palabra correcta y rara en otra conocida. Mitigación: la franja segura exige apoyo,
+  y una corrección que decide el periodo o la entidad se dice.
+- **Preguntar demasiado**: un asistente que pregunta en cada mensaje cansa. Mitigación: el contexto desempata antes y
+  la batería mide la proporción de preguntas.
+- **Aprender mal**: un alias confirmado en un contexto que no vale en otro. Mitigación: alias por dominio y caducidad
+  en la memoria inmediata; los persistentes, visibles y borrables.
+- **Cambiar respuestas de los asistentes de hoy**: lo vigilan la batería de R1 y las suites protegidas de C-105 a C-112
+  (§2.4), que no se modifican.
 
 ---
 
@@ -858,8 +989,8 @@ La matriz de la versión 1 §9 sigue valiendo, con estos cambios:
 
 | Bloque | Ejemplos |
 |---|---|
-| Erratas y dictado | «kuanto dormi aller», «alas 6 pm», «imformatica», «entrene pexo» |
-| Ambigüedad | «fatal», «la de los lunes» con dos candidatas, homónimos (C-108) |
+| Erratas y dictado | «kuanto dormi aller», «alas 6 pm», «imformatica», «entrene pexo»; palabras cortadas y abreviaturas («mates», «jue»); dictado con corrección (§5.3) |
+| Ambigüedad | «fatal», «la de los lunes» con dos candidatas, homónimos (C-108); las tres franjas de §5.3.2: respuesta directa, pregunta con candidatas, «no lo entiendo» sin inventar; ninguna escritura desde una lectura dudosa; proporción de preguntas |
 | Contexto | elipsis, «la otra», «lo primero que te pregunté», caducidad, cambio de asistente a media conversación |
 | Órdenes múltiples | «apunta comprar creatina y mueve Física al jueves», cláusulas sin verbo (C-112) |
 | Correcciones | «no, el martes», «mejor todo el mes», renombrar sin perder identidad (C-105) |
@@ -936,6 +1067,8 @@ Ninguna recomendación técnica de este documento es una decisión aprobada.
 | 11 | Activación de la skill del buscador de Entorno 3 | Pendiente de Entorno 1 (`herramientas/buscador-habilidades/claude/REVISION_ENTORNO1.md`) |
 | 12 | Que el Asistente de Horarios sea la base de la comprensión común de Pro (decisión 1 del informe de Entorno 1) | Sí, es la recomendación de Entorno 1 y de este documento |
 | 13 | **Integrar la rama `claude/horarios-fase4-constructor` en `main`**, precedida de instalar `supabase/horarios-instalacion.sql` en producción (C-90) | Sin recomendación de calendario: es exclusivamente del usuario. R1 no depende de ella |
+| 14 | Aclaraciones aprendidas (§5.3.6): si se guardan como recuerdos entre conversaciones, y si automáticamente o preguntando cada vez | Preguntando la primera vez; visibles y borrables en «Lo que recuerdo» |
+| 15 | Umbrales de la resolución de ambigüedades (§5.3.2): cuántas candidatas se ofrecen y si se avisa siempre de una corrección o solo cuando cambia el sentido | Como mucho tres candidatas; avisar solo cuando la corrección decide el periodo, la entidad o la acción. Se fijan con la batería de R1 |
 
 ---
 

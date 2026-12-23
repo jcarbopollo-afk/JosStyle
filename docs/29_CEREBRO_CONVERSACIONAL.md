@@ -34,6 +34,10 @@
 >   segunda auditoría: `docs/30` §0.2. Historial de versiones en
 >   `29_cerebro_conversacional/historico/HISTORIAL.md`.
 > - La línea base (§4), la latencia, la comparativa de candidatos (§3) y las fuentes **siguen siendo válidas**.
+>
+> ➕ **v2.3 (2026-12-23, documental):** Josué incorpora al diseño la capacidad «Resolución contextual de ambigüedades y
+> errores de escritura» (§10, fila 8; desarrollo en docs/30 §5.3). Recoge y generaliza los fallos 1 y 2 de §4.3. La 2.2
+> se conserva literal en `29_cerebro_conversacional/historico/29_v2.2_R0_2026-12-20_eadf400.md`.
 
 Leyenda de procedencia, la misma que la ficha del buscador (docs/27 §13):
 **✅ comprobado** (visto o medido por nosotros) · **📣 declarado** (lo dicen sus autores o
@@ -395,13 +399,14 @@ La arquitectura que sale de ellas está en **`30_ARQUITECTURA_CEREBRO_CONVERSACI
 | 4 | **P-05**: ¿acciones? | ✅ **Sí, acciones reales** (crear tareas, modificar horarios, actualizar objetivos, registrar entrenamientos, actualizar información autorizada y las que se añadan), **siempre** enseñando la acción y pidiendo confirmación; nada sin autorización, ni compras ni contratos, ni créditos de pago; **coste económico cero**. |
 | 5 | **P-06**: ¿cruzar módulos? | ✅ **Sí, acceso transversal** a todas las secciones (Principal, Bienestar, Vida, Gestión, Ajustes y preferencias autorizadas y las futuras), relacionando módulos, respetando autenticación, permisos y aislamiento por usuario. |
 | 6 | **P-10**: ¿clave y gasto? | ✅ **Pro nunca usa IA generativa. Premium puede usar API de pago, pero el presupuesto queda para una decisión posterior**: no hay autorización para gastar, ni para activar proveedores de pago, contratar servicios o consumir créditos. Investigar alternativas gratuitas, abiertas y locales. Todo coste futuro se documenta y necesita aprobación expresa. |
+| 8 | (2026-12-23, a petición de Josué) ¿El asistente debe entender mensajes con erratas, palabras incompletas, abreviaturas, errores del dictado y expresiones ambiguas? | ✅ **Sí: es una capacidad del diseño del asistente**, «Resolución contextual de ambigüedades y errores de escritura». Detecta la anomalía, mira el contexto, considera solo las lecturas razonables, responde si una es suficientemente clara y, si no, **pregunta** con las posibilidades relevantes; nunca inventa significados. Conserva la exploración del ejemplo original pero con menos repeticiones, mejor selección de hipótesis, más contexto, confianza calibrada y preguntas precisas, sin enseñar el razonamiento. Respeta DA-09 (Pro por reglas, Premium con modelo), la memoria y sus permisos, y no duplica sistemas. **No adelanta el desarrollo**: el asistente sigue entre las últimas grandes fases. Definición y reparto Pro/Premium: docs/30 §5.3 (v2.3) |
 
 Lo que **sigue abierto** (detalle en docs/30 §15):
 
 | | Decisión | Estado |
 |---|---|---|
 | 7 | Corregir los 5 fallos silenciosos del motor actual | Es la fase **R2** del plan (docs/30 §13), en manos de Entorno 1 |
-| — | Las trece decisiones abiertas (Relación y Diario, la IA existente —paneles, llamadas directas, sugerencias y búsqueda con IA—, contador de gasto, retención, propuestas pendientes, activación de Premium, presupuesto, cuentas, SQL, incrustaciones —por la letra de DA-09 no son IA generativa; docs/30 §6.5 no las propone de entrada: primero recuperación por conceptos, texto completo y trigramas, y solo si las pruebas demuestran que no basta—, la skill del buscador, el Asistente de Horarios como base de Pro e integrar la rama de Horarios en `main`). Imagen personal queda fuera del asistente | Pendientes del usuario (docs/30 §15, versión 2.2) |
+| — | Las quince decisiones abiertas (Relación y Diario, la IA existente —paneles, llamadas directas, sugerencias y búsqueda con IA—, contador de gasto, retención, propuestas pendientes, activación de Premium, presupuesto, cuentas, SQL, incrustaciones —por la letra de DA-09 no son IA generativa; docs/30 §6.5 no las propone de entrada: primero recuperación por conceptos, texto completo y trigramas, y solo si las pruebas demuestran que no basta—, la skill del buscador, el Asistente de Horarios como base de Pro e integrar la rama de Horarios en `main`; y, desde la v2.3, guardar las aclaraciones aprendidas y los umbrales de la resolución de ambigüedades). Imagen personal queda fuera del asistente | Pendientes del usuario (docs/30 §15, versión 2.3) |
 
 ---
 
