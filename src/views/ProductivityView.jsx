@@ -986,7 +986,7 @@ function DetalleRutina({ rutina, ejecuciones, hoy, accent, onGuardar, onDelete, 
           onClick={() => { onDelete(rutina.id); onCerrar(); }}
           aria-label={`Eliminar la rutina ${rutina.nombre}`}
           className="flex items-center gap-2 text-xs font-semibold toque-44"
-          style={{ color: COLORS.danger }}
+          style={{ color: COLORS.negative }}
         >
           <Trash2 size={15} /> Eliminar rutina
         </button>
@@ -1559,7 +1559,7 @@ function TarjetaTarea({ tarea, hoy, accent, onCompletar, onAbrir, onConcentrarse
           {tarea.texto}
         </p>
         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-          <span className="text-xs" style={{ color: vencida ? COLORS.danger : COLORS.textMuted }}>
+          <span className="text-xs" style={{ color: vencida ? COLORS.negative : COLORS.textMuted }}>
             {textoDeFecha(tarea, hoy)}
           </span>
           {!tarea.hecha && <ChipPrioridad id={tarea.prioridad} />}
@@ -1755,7 +1755,7 @@ function DetalleTarea({ tarea, hoy, accent, onEditar, onCompletar, onReprogramar
         <p className="text-base font-bold" style={{ color: COLORS.text }}>{tarea.texto}</p>
         {tarea.descripcion && <p className="text-sm mt-1" style={{ color: COLORS.textMuted }}>{tarea.descripcion}</p>}
         <div className="flex items-center gap-3 mt-2 flex-wrap">
-          <span className="text-xs" style={{ color: estadoDeFecha(tarea, hoy) === 'vencida' ? COLORS.danger : COLORS.textMuted }}>
+          <span className="text-xs" style={{ color: estadoDeFecha(tarea, hoy) === 'vencida' ? COLORS.negative : COLORS.textMuted }}>
             {textoDeFecha(tarea, hoy)}
           </span>
           <ChipPrioridad id={tarea.prioridad} />
@@ -1815,6 +1815,10 @@ function DetalleTarea({ tarea, hoy, accent, onEditar, onCompletar, onReprogramar
           titulo="¿Eliminar la tarea?"
           detalle="Puedes recuperarla desde Eliminados recientemente."
           onConfirm={() => { onDelete(tarea.id); onCerrar(); }}
+          /* 🐛 Corrección 001 — sin `style`, el texto heredaba el negro del navegador. Es una acción
+             destructiva: su color es el de peligro del tema, como el resto de borrados con texto. */
+          className="text-sm font-semibold toque-destructivo toque-44"
+          style={{ color: COLORS.negative }}
         >
           Eliminar tarea
         </BotonBorrarDefinitivo>
@@ -2021,7 +2025,7 @@ function TarjetaMeta({ meta, objetivos, accent, onAbrir, onCompletar }) {
         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
           <span className="text-xs" style={{ color: COLORS.textMuted }}><CifraQueCambia valor={p.porcentaje}>{p.texto}</CifraQueCambia></span>
           {p.superado && <span className="text-xs" style={{ color: COLORS.textMuted }}>Objetivo superado</span>}
-          {fecha && <span className="text-xs" style={{ color: fecha === 'Vencida' ? COLORS.danger : COLORS.textMuted }}>{fecha}</span>}
+          {fecha && <span className="text-xs" style={{ color: fecha === 'Vencida' ? COLORS.negative : COLORS.textMuted }}>{fecha}</span>}
         </div>
         {/* ⚠️ El objetivo del que cuelga, si lo tiene: es lo que hace visible la
             jerarquía sin necesidad de una pantalla de relaciones. */}
@@ -2242,7 +2246,7 @@ function DetalleMeta({ meta, objetivos, tareas, accent, onGuardar, onCompletar, 
           onClick={() => { onDelete(meta.id); onCerrar(); }}
           aria-label={`Eliminar la meta ${meta.nombre}`}
           className="flex items-center gap-2 text-xs font-semibold toque-44"
-          style={{ color: COLORS.danger }}
+          style={{ color: COLORS.negative }}
         >
           <Trash2 size={15} /> Eliminar meta
         </button>

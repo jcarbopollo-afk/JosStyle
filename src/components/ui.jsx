@@ -16,31 +16,37 @@ import { useVacioQueLlega } from './vacioMotion';
 import { SelectorDeArchivos } from './selectorArchivos';
 import { eventoDeArchivos, ACEPTA_IMAGEN_O_PDF } from '../lib/seleccionArchivos';
 
+/* 🐛 Corrección 005 — LA SUPERFICIE DEL TEMA, en un solo sitio. Es exactamente lo que `Card` ya hacía
+   (FO Fases 4 y 7, SF F1): fondo con la «Opacidad de las tarjetas», borde con la «Intensidad de los
+   bordes», la «Sombra de las tarjetas» y el desenfoque cuando la superficie deja ver el fondo. Se saca
+   aquí para que una superficie que NO es una `Card` (las tarjetas de la portada de Imagen personal, por
+   ejemplo) siga los mismos ajustes sin copiar la lógica. `nivel` 2 es el tono `surface2` —el de esas
+   tarjetas— con su versión translúcida `surface2Alpha`, que `aplicarTema` ya calculaba. Al 100 % de
+   opacidad, sin sombra, devuelve los colores sólidos de siempre: sin tocar Ajustes nada cambia. */
+export function estiloSuperficie(nivel = 1) {
+  const solido = nivel === 2 ? COLORS.surface2 : COLORS.surface;
+  const fondo = (nivel === 2 ? COLORS.surface2Alpha : COLORS.surfaceAlpha) || solido;
+  const translucida = fondo !== solido;
+  return {
+    background: fondo,
+    border: `1px solid ${COLORS.borderAlpha || COLORS.border}`,
+    boxShadow: COLORS.cardShadow && COLORS.cardShadow !== 'none' ? COLORS.cardShadow : undefined,
+    backdropFilter: translucida ? desenfoque('medium') : undefined,
+    // 🚨 SF F1 — sin la versión con prefijo, un iPhone con iOS anterior al 18 no aplica el desenfoque.
+    WebkitBackdropFilter: translucida ? desenfoque('medium') : undefined,
+  };
+}
+
 export function Card({ children, style, className = '', id }) {
   return (
     <div
       id={id}
       className={`rounded-3xl p-5 ${className}`}
-      // FO Fase 4 (apartados 7 y 12) — `surfaceAlpha` en vez de `surface`. Al 100 % de
-      // opacidad es EXACTAMENTE el mismo color sólido de siempre, así que sin tocar nada
-      // nada cambia; por debajo, deja ver la fotografía de fondo, que es lo que hace que
-      // poner una foto sirva de algo. `backdropFilter` mantiene el texto legible sobre
-      // una foto con detalle: sin él, una tarjeta translúcida sobre una imagen movida se
-      // vuelve ilegible.
-      style={{
-        background: COLORS.surfaceAlpha || COLORS.surface,
-        // FO Fase 7 — el borde y la sombra también salen del sistema. `borderAlpha`
-        // al 100 % es el borde sólido de siempre, y `cardShadow` es `none` por
-        // defecto: sin tocar nada, la tarjeta se ve exactamente igual que antes.
-        border: `1px solid ${COLORS.borderAlpha || COLORS.border}`,
-        boxShadow: COLORS.cardShadow && COLORS.cardShadow !== 'none' ? COLORS.cardShadow : undefined,
-        backdropFilter: COLORS.surfaceAlpha && COLORS.surfaceAlpha !== COLORS.surface ? desenfoque('medium') : undefined,
-        // 🚨 SF F1 — sin la versión con prefijo, un iPhone con iOS anterior al 18 NO aplica el
-        // desenfoque: la tarjeta se queda plana sobre la foto de fondo y el texto pierde
-        // legibilidad. `HubView` ya lo llevaba desde la Fase N4; aquí faltaba.
-        WebkitBackdropFilter: COLORS.surfaceAlpha && COLORS.surfaceAlpha !== COLORS.surface ? desenfoque('medium') : undefined,
-        ...style,
-      }}
+      // FO Fase 4 (apartados 7 y 12) — `surfaceAlpha` en vez de `surface`: al 100 % es el color sólido de
+      // siempre; por debajo deja ver la fotografía de fondo, con `backdropFilter` para que el texto se lea.
+      // FO Fase 7 — el borde y la sombra también salen del sistema. Todo ello vive ahora en
+      // `estiloSuperficie()` (justo encima), con el mismo resultado (Corrección 005).
+      style={{ ...estiloSuperficie(1), ...style }}
     >
       {children}
     </div>
@@ -909,6 +915,21 @@ export function SuggestionsButton({ accent, buildPrompt, lado = 'izquierda' }) {
   const [errorMsg, setErrorMsg] = useState('');
   const [asked, setAsked] = useState(false);
   const [iaPendiente, setIaPendiente] = useState(false);
+  const contenedor = useRef(null);
+
+  /* 🐛 Corrección 003 — el panel solo se cerraba con su X (12 px). Ahora también al tocar FUERA
+     de él y de su bombilla. `pointerdown` vale para el dedo y para el ratón; va en captura para
+     enterarse aunque lo de fuera pare la propagación, y NO cancela nada: el botón de fuera que se
+     toque recibe su toque como siempre. Tocar dentro (o la propia bombilla, que ya lo alterna)
+     no lo cierra. El escuchador solo existe mientras el panel está abierto y se quita al cerrar. */
+  useEffect(() => {
+    if (!open) return undefined;
+    const alTocar = (ev) => {
+      if (contenedor.current && !contenedor.current.contains(ev.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', alTocar, true);
+    return () => document.removeEventListener('pointerdown', alTocar, true);
+  }, [open]);
 
   const handleAsk = async () => {
     setLoading(true);
@@ -933,7 +954,7 @@ export function SuggestionsButton({ accent, buildPrompt, lado = 'izquierda' }) {
     /* Entrega 3 · F1, apartado 1 — la altura la pone `accion-superior` (index.css) a partir
        de `env(safe-area-inset-top)`: en un iPhone con isla este botón caía justo encima de la
        batería. Nunca devolver aquí un `top` en línea, que ganaría a la clase. */
-    <div className={`accion-superior fixed z-flotante ${lado === 'derecha' ? 'accion-derecha' : 'accion-izquierda'}`}>
+    <div className={`accion-superior fixed z-flotante ${lado === 'derecha' ? 'accion-derecha' : 'accion-izquierda'}`} ref={contenedor}>
       <button
         onClick={() => setOpen((o) => !o)}
         className="toque-44 w-9 h-9 rounded-full flex items-center justify-center transition-transform active:scale-90"

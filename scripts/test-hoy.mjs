@@ -262,6 +262,25 @@ console.log('\n═══ Contexto para la IA y avisos agrupados ═══\n');
 }
 
 /* ===========================================================================
+   🐛 CORRECCIÓN 002 — un examen «Realizado» en Estudios no está pendiente en Hoy
+   =========================================================================== */
+{
+  const est = {
+    asignaturas: [{ id: 'a1', nombre: 'Biología' }],
+    examenes: [
+      { id: 'hecho', asignaturaId: 'a1', fecha: HOY, tema: 'Célula', estado: 'realizado' },
+      { id: 'porHacer', asignaturaId: 'a1', fecha: HOY, tema: 'Genética', estado: 'proximo' },
+      { id: 'sinEstado', asignaturaId: 'a1', fecha: HOY, tema: 'Ecología' },
+    ],
+  };
+  const ids = pendientes({ estudios: est, hoy: HOY }).filter((p) => p.tipo === 'examen').map((p) => p.refId);
+  comprobar('🐛 002 · el examen marcado «Realizado» ya no sale como pendiente', !ids.includes('hecho'));
+  comprobar('🐛 002 · el «Próximo» y el que no tiene estado (los de antes) siguen saliendo',
+    ids.includes('porHacer') && ids.includes('sinEstado'));
+  comprobar('🐛 002 · no se toca el dato: el examen sigue guardado tal cual', est.examenes.length === 3 && est.examenes[0].estado === 'realizado');
+}
+
+/* ===========================================================================
    RESUMEN
    =========================================================================== */
 console.log('\n  ⚠️ Sin comprobar aquí: el contador que se actualiza solo en pantalla, el');

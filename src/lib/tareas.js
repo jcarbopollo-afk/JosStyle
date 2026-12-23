@@ -62,7 +62,7 @@ const txt = (s) => (typeof s === 'string' ? s : '');
    ver el color**. `token` es el nombre de un token de `tokens.js`, nunca un hex:
    un hex escrito aquí dejaría de seguir el tema en cuanto Josué lo cambie. */
 export const PRIORIDADES = [
-  { id: 'alta', nombre: 'Alta', icono: '▲', peso: 3, token: 'danger', destacada: true },
+  { id: 'alta', nombre: 'Alta', icono: '▲', peso: 3, token: 'negative', destacada: true },
   { id: 'media', nombre: 'Media', icono: '＝', peso: 2, token: 'warning', destacada: false },
   { id: 'baja', nombre: 'Baja', icono: '▽', peso: 1, token: 'textMuted', destacada: false },
 ];
