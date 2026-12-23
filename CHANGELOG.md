@@ -1,6 +1,38 @@
 # CHANGELOG.md
 
-## [3.168.1] — Corrección de 5 fallos (textos negros, Hoy ↔ Estudios, la bombilla, Apariencia › Fondo, Apariencia en Imagen personal), en la rama `claude/correccion-5-fallos` (2026-12-22)
+## [3.169.0] — Tracker: el plan del día por actividades, en Gestión → Organización → Tareas (rama `claude/tracker`, sin integrar ni publicar; 2026-12-23)
+
+> Encargo de Josué, sobre `main` (`13b5056`, v3.168.0), en la rama independiente `claude/tracker`. **Ni merge, ni `main`, ni
+> despliegue**: se prueba con una demo local y Josué decide después si sube. Sin SQL (va dentro de la fila `productividad` de
+> `app_data`, con su RLS de siempre) y sin dependencias. La 3.168.1 es de la rama de los 5 fallos, sin integrar: no se pisan.
+
+### ✨ Qué entra
+- **La tarjeta «Tracker»** encima de las tareas, a todo el ancho: el título con una **barra segmentada** al lado (un segmento
+  igual por actividad, unidos; verde realizada, rojo no realizada, vacío sin evaluar; anchura y color con `.barra-progreso`), el
+  recuento y una **flecha abajo a la derecha** (`ChevronDespliegue`, gira) que la despliega **dentro de la tarjeta** (`Plegable`):
+  una línea temporal vertical con un punto por actividad, su horario, nombre, prioridad, notas, estado y los botones ✓ / ✗.
+  Al final, siempre, **«Preparar mañana»** (no es una actividad guardada: no se puede borrar, sustituir ni contar).
+- **La pantalla de edición** (sustituye a la lista, como `FormularioTarea`): añadir, editar y borrar actividades (nombre, inicio,
+  fin, prioridad de `PRIORIDADES`, notas) y marcar sus estados, sobre una copia que solo se guarda con «Guardar».
+- **Las horas:** la primera, manual; la siguiente se propone donde acaba la última (editable); huecos libres; **sin solapes**
+  (los extremos que se tocan valen) y **el inicio antes del fin**. La validación es real: el guardado la repite entera.
+- **Los estados:** tres; ✓ y ✗ cambian de uno a otro cuando sea, y pulsar la marca puesta la quita. Ninguno sale de la hora.
+- **El día:** se guarda por fecha y el de hoy se lee con la fecha local (`useHoyISO`): a las 00:00 lo preparado pasa a ser el de
+  hoy con la app abierta, y al abrirla si estaba cerrada. Solo hoy y mañana; lo demás se descarta al guardar (sin historial).
+- **Independiente:** no es una tarea; Hoy, la Agenda, el Calendario y los avisos no lo leen.
+
+### 🧭 Decisiones abiertas cerradas al construir (C-TRK, `docs/03`)
+«Preparar mañana» no es segmento; ✓ / ✗ con la marca puesta que se quita; sin cruzar la medianoche; orden por hora de inicio;
+sin preparar, la tarjeta dice que hoy no hay nada y ofrece «Crear el de hoy» y «Preparar mañana»; marcar va sin Deshacer y
+guardar la edición, con Deshacer.
+
+### 🧪 Pruebas
+- `scripts/test-tracker.mjs` (nueva, en `verificar.sh`): 57 comprobaciones de reglas, cambio de día con fechas fijas e independencia.
+- `scripts/test-app-real.mjs`: sección «Tracker» (29 comprobaciones en Chromium).
+- Exploración con reloj simulado (23/12 23:50 → 00:00 con la app abierta, y reabierta el 26): 44 comprobaciones, sin
+  desbordamiento a 320, 375 y 393 px.
+- R1: el aspecto y el tacto en el iPhone, Safari real y el cambio de día real los prueba Josué.
+## [3.168.1] — Encargo de 5 fallos: 4 corregidos (textos negros, Hoy ↔ Estudios, la bombilla, Apariencia en Imagen personal) y 1 sin reproducir (Apariencia › Fondo), en la rama `claude/correccion-5-fallos` (2026-12-22)
 
 > Encargo de Josué, sobre `main` (`13b5056`, v3.168.0), en una rama aparte. **Sin merge, sin `main`, sin despliegue y sin
 > tocar producción** (lo integra Josué si lo aprueba). Sin SQL ni cambios en Supabase. Las versiones 3.163–3.167 siguen siendo

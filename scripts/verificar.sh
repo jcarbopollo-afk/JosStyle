@@ -1931,6 +1931,13 @@ else
   fallo "Falla la mini-app Tareas (E3 F26)"; grep '✗' /tmp/jc_tareas.log
 fi
 
+# Tracker — el plan del día por actividades (horas, solapes, estados, barra, cambio de día a las 00:00).
+if node --import ./scripts/resolver-vite.mjs scripts/test-tracker.mjs >/tmp/jc_tracker.log 2>&1; then
+  ok "Tracker — $(grep -c '✓' /tmp/jc_tracker.log) comprobaciones"
+else
+  fallo "Falla el Tracker"; grep '✗' /tmp/jc_tracker.log
+fi
+
 # Entrega 3 · F25 — Productividad: Pomodoro.
 if node --import ./scripts/resolver-vite.mjs scripts/test-pomodoro.mjs >/tmp/jc_pomodoro.log 2>&1; then
   ok "Productividad: Pomodoro (E3 F25) — $(grep -c '✓' /tmp/jc_pomodoro.log) comprobaciones"

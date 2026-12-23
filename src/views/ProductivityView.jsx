@@ -6,6 +6,8 @@ import {
   Droplet, BookOpen, Dumbbell, Moon, Apple, Brain, Heart, Archive,
 } from 'lucide-react';
 import { ChevronDespliegue, CifraQueCambia, LatidoAlMarcar } from '../components/motion';
+/* Tracker — la tarjeta de encima de las tareas y su pantalla de edición. */
+import { TarjetaTracker, EditorTracker } from '../components/tracker';
 import { COLORS, PERIODOS_META } from '../tokens';
 import { uid, todayISO, formatFecha } from '../lib/helpers';
 import { resumenHabito, alternarHabito } from '../lib/rachas';
@@ -1827,9 +1829,13 @@ function DetalleTarea({ tarea, hoy, accent, onEditar, onCompletar, onReprogramar
   );
 }
 
-export function TareasTab({ tareas, onAdd, onUpdate, onToggle, onDelete, onConcentrarse, accent, foco, onFocoConsumido }) {
+export function TareasTab({ tareas, onAdd, onUpdate, onToggle, onDelete, onConcentrarse, accent, foco, onFocoConsumido, tracker, hoyTracker, onGuardarTracker }) {
   const hoy = todayISO();
   const [crear, setCrear] = useState(false);
+  /* Tracker — la fecha del día que se está editando (hoy o mañana), o `null`. */
+  const [editorTracker, setEditorTracker] = useState(null);
+  const conTracker = !!onGuardarTracker;
+  const diaTracker = hoyTracker || hoy;
   const [abierta, setAbierta] = useState(null);
   const [filtro, setFiltro] = useState('todas');
   const [orden, setOrden] = useState(ORDEN_POR_DEFECTO);
@@ -1889,6 +1895,18 @@ export function TareasTab({ tareas, onAdd, onUpdate, onToggle, onDelete, onConce
     );
   }
 
+  if (conTracker && editorTracker) {
+    return (
+      <EditorTracker
+        key={editorTracker}
+        tracker={tracker} fecha={editorTracker} hoy={diaTracker} accent={accent}
+        onGuardar={onGuardarTracker}
+        onCerrar={() => setEditorTracker(null)}
+        onPrepararManana={() => setEditorTracker(addDiaISO(diaTracker))}
+      />
+    );
+  }
+
   if (crear) {
     return (
       <FormularioTarea
@@ -1901,6 +1919,8 @@ export function TareasTab({ tareas, onAdd, onUpdate, onToggle, onDelete, onConce
 
   return (
     <div className="space-y-3">
+      {/* TRACKER — encima de las tareas, a todo el ancho. Independiente de ellas. */}
+      {conTracker && <TarjetaTracker tracker={tracker} hoy={diaTracker} onGuardar={onGuardarTracker} onEditar={setEditorTracker} />}
       {/* CABECERA — "Hoy · 4 pendientes" y, si corresponde, "2 completadas" */}
       <Card>
         <p className="text-sm font-semibold" style={{ color: COLORS.text }}>

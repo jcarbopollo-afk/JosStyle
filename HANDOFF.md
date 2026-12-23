@@ -2,6 +2,12 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-23 — Tracker, v3.169.0, en la rama `claude/tracker`; sin integrar ni publicar):**
+> El plan del día por actividades, en una tarjeta encima de las tareas (barra segmentada, línea temporal que se despliega dentro y
+> pantalla de edición). Datos en `productividad.tracker` (`src/lib/tracker.js`), por fecha: cambia a las 00:00 aunque la app esté
+> cerrada. Independiente de Hoy, la Agenda y el Calendario. **Integrar en `main` lo autoriza Josué** tras probar la demo. Detalle:
+> la entrada del `CHANGELOG.md` y C-TRK en `docs/03`.
+
 > **📅 ACTUALIZACIÓN (2026-12-22 — Corrección de 5 fallos, v3.168.1, en la rama `claude/correccion-5-fallos` desde `main` `13b5056`; sin merge, sin `main`, sin despliegue y sin producción; espera la aprobación de Josué):**
 > 001 textos negros (causa compartida: sin color heredado en `body`/raíz y el token inexistente `COLORS.danger`, 32 usos →
 > `COLORS.negative`); 002 Hoy contaba como pendiente el examen «Realizado» (`pendientes`, tarjeta «Estudios», aviso de horas

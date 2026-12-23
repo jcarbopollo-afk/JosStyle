@@ -3801,6 +3801,86 @@ const sesion_pr4 = guardado.filter((g) => g && g.key === 'productividad').at(-1)
 ok(sesion_pr4 && sesion_pr4.tareaId === 'vieja_pr4',
   '🚨 y la sesión guarda el id de la tarea, no una copia de su nombre');
 
+/* ── TRACKER · el plan del día por actividades (Gestión → Organización → Tareas) ──
+   En la aplicación de verdad: la tarjeta encima de las tareas, la pantalla de edición, los
+   solapes que se rechazan, el inicio propuesto, ✓ / ✗ reversibles, la barra por estados,
+   editar sin perder el estado, «Preparar mañana» y que nada sale en Hoy. El cambio de las 00:00
+   lo prueban `test-tracker.mjs` (fechas fijas) y la exploración con reloj simulado: aquí la hora
+   es la real y no se puede fijar sin afectar a las secciones siguientes. */
+console.log('\n── Tracker ──');
+const HOY_TRK = new Date().toLocaleDateString('sv-SE');
+const trk_ = () => guardado.filter((g) => g && g.key === 'productividad').at(-1)?.value?.tracker;
+const segs_trk = () => page.evaluate(() => [...document.querySelectorAll('#tracker [data-segmento]')].map((s) => s.dataset.segmento).join(','));
+await pulsar('Gestión');
+await pulsar('Organización');
+ok(await pulsar('Tareas'), 'Tracker — Tareas se abre');
+const vacio_trk = await esperarTexto(/Tracker/);
+ok(/Hoy no hay actividades preparadas/.test(vacio_trk) && vacio_trk.indexOf('Tracker') < vacio_trk.indexOf('Organiza lo que tienes que hacer'),
+  'Tracker — la tarjeta está encima de las tareas, vacía si no hay nada para hoy');
+ok(await pulsar('Desplegar el Tracker'), 'Tracker — la flecha la despliega dentro de la tarjeta');
+ok(await pulsar('Crear el de hoy'), 'Tracker — «Crear el de hoy» abre la pantalla de edición');
+ok(/Tracker de hoy/.test(await esperarTexto(/Tracker de hoy/)), 'Tracker — es una pantalla, no un desplegable');
+await pulsar('Añadir actividad');
+await page.fill('input[aria-label="Nombre de la actividad"]', 'Estudiar');
+await page.fill('input[aria-label="Hora de inicio"]', '09:00');
+await page.fill('input[aria-label="Hora de fin"]', '10:00');
+await pulsar('Añadir');
+await pulsar('Añadir actividad');
+ok(await page.inputValue('input[aria-label="Hora de inicio"]') === '10:00', 'Tracker — la siguiente propone empezar donde acaba la anterior');
+await page.fill('input[aria-label="Nombre de la actividad"]', 'Choca');
+await page.fill('input[aria-label="Hora de inicio"]', '09:30');
+await page.fill('input[aria-label="Hora de fin"]', '10:30');
+await pulsar('Añadir');
+ok(/Se solapa con «Estudiar»/.test(await ver()), '🚨 Tracker — un solape no se puede añadir, y dice con qué choca');
+await page.fill('input[aria-label="Hora de inicio"]', '11:00');
+await page.fill('input[aria-label="Hora de fin"]', '11:00');
+await page.waitForTimeout(150);
+ok(/El fin tiene que ser después del inicio/.test(await ver()), '🚨 Tracker — inicio igual al fin: no');
+await page.fill('input[aria-label="Nombre de la actividad"]', 'Entrenar');
+await page.fill('input[aria-label="Hora de inicio"]', '18:00');
+await page.fill('input[aria-label="Hora de fin"]', '19:00');
+await pulsar('Añadir');
+ok(await pulsar('Guardar'), 'Tracker — se guarda');
+await page.waitForTimeout(900);
+ok(trk_()?.dias?.[HOY_TRK]?.length === 2, 'Tracker — PERSISTENCIA: las dos actividades se escriben con la fecha de hoy');
+ok(await segs_trk() === 'vacio,vacio', 'Tracker — un segmento vacío por actividad');
+if (!(await page.$('button[aria-label="Recoger el Tracker"]'))) await pulsar('Desplegar el Tracker');
+ok(await pulsar('Realizada: Estudiar'), 'Tracker — marcar «Realizada»');
+ok(await pulsar('No realizada: Entrenar'), 'Tracker — marcar «No realizada»');
+await page.waitForTimeout(700);
+ok(await segs_trk() === 'hecha,no_hecha', 'Tracker — la barra se llena por estados (verde y rojo)');
+ok(await pulsar('Realizada: Estudiar'), 'Tracker — pulsar la marca puesta la quita');
+await page.waitForTimeout(700);
+ok(trk_()?.dias?.[HOY_TRK]?.find((a) => a.nombre === 'Estudiar')?.estado === null, 'Tracker — y se guarda sin evaluar');
+await pulsar('No realizada: Entrenar'); await page.waitForTimeout(300);
+await pulsar('Realizada: Entrenar'); await page.waitForTimeout(700);
+ok(trk_()?.dias?.[HOY_TRK]?.find((a) => a.nombre === 'Entrenar')?.estado === 'hecha', 'Tracker — de no realizada a realizada, sin bloqueos');
+ok(await pulsar('Editar'), 'Tracker — «Editar» abre la pantalla');
+await pulsar('Editar Entrenar');
+await page.fill('input[aria-label="Nombre de la actividad"]', 'Entrenar piernas');
+await pulsar('Aplicar');
+await pulsar('Eliminar Estudiar');
+await pulsar('Guardar'); await page.waitForTimeout(900);
+const editada_trk = trk_()?.dias?.[HOY_TRK] || [];
+ok(editada_trk.length === 1 && editada_trk[0].nombre === 'Entrenar piernas' && editada_trk[0].estado === 'hecha',
+  '🚨 Tracker — editar conserva el estado y borrar quita la actividad');
+ok(await segs_trk() === 'hecha', 'Tracker — la barra pierde el segmento borrado');
+if (!(await page.$('button[aria-label="Recoger el Tracker"]'))) await pulsar('Desplegar el Tracker');
+ok(await pulsar('Preparar mañana'), 'Tracker — «Preparar mañana» abre la pantalla del día siguiente');
+ok(/Tracker de mañana/.test(await esperarTexto(/Tracker de mañana/)), 'Tracker — con su título');
+await pulsar('Añadir actividad');
+await page.fill('input[aria-label="Nombre de la actividad"]', 'Preparado para mañana');
+await page.fill('input[aria-label="Hora de inicio"]', '08:00');
+await page.fill('input[aria-label="Hora de fin"]', '09:00');
+await pulsar('Añadir'); await pulsar('Guardar'); await page.waitForTimeout(900);
+const dias_trk = Object.keys(trk_()?.dias || {}).sort();
+ok(dias_trk.length === 2 && dias_trk[0] === HOY_TRK, 'Tracker — mañana queda preparado sin tocar hoy (y no se guarda nada más)');
+ok(!(trk_()?.dias?.[HOY_TRK] || []).some((a) => /Preparar mañana/.test(a.nombre)), 'Tracker — «Preparar mañana» no es una actividad guardada');
+ok(!(guardado.filter((g) => g && g.key === 'productividad').at(-1)?.value?.tareas || []).some((t) => /Entrenar piernas|Preparado para mañana/.test(t.texto)),
+  '🚨 Tracker — sus actividades no son tareas');
+await pulsar('Inicio'); await page.waitForTimeout(900);
+ok(!/Entrenar piernas|Preparado para mañana/.test(await ver()), '🚨 Tracker — no sale en Hoy');
+
 /* ── E3 F27 (PR F5) · METAS + OBJETIVOS ──────────────────────────────────
    🚨 Lo que ninguna prueba de Node puede ver: que **un objetivo guardado con la
    forma vieja se abre y funciona**, y que el progreso de un objetivo sale de
