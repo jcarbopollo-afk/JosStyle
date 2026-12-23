@@ -2,6 +2,12 @@
 
 > **Propósito de este documento:** permitir que cualquier conversación nueva con Claude retome este proyecto exactamente donde se quedó, sin depender del historial del chat anterior. Contiene el 100% del contexto relevante, sin resumir ni omitir decisiones.
 
+> **📅 ACTUALIZACIÓN (2026-12-23 — v3.171.0: Fallo 004 corregido, en `claude/integracion-tracker-fallos` con preview; sin `main` ni producción):**
+> Los desplegables de Ajustes › Apariencia (Colores, Recomendado…) se abrían más anchos que el móvil: `.plegable` era una rejilla con
+> una columna `auto` y su elemento, abierto (`overflow: visible`), tomaba la anchura de la tira de «Temas predefinidos». Corregido en la
+> pieza compartida (`minmax(0, 1fr)` y `min-width: 0`). **Integrar en `main` = desplegar a producción** (Vercel publica desde `main`):
+> espera a que Josué apruebe la preview.
+
 > **📅 ACTUALIZACIÓN (2026-12-23 — Integración v3.170.0 en `claude/integracion-tracker-fallos`, con preview de Vercel; sin `main` ni producción):**
 > Tracker (3.169.0) + las correcciones de la 3.168.1, fusionadas desde `main` `13b5056`. **Tracker tiene ahora su clave propia `tracker`**
 > (fuera de `productividad` y de `currentState`, así que la IA no lo ve), con migración desde `productividad.tracker`. El 004 sigue sin

@@ -738,6 +738,13 @@ html[data-motion='reducido'] .chevron-gira {
      las dos con la curva simétrica (`smooth`), que es la de lo que va y vuelve. Es el `expand` y el
      `collapse` de `PRESETS_MOTION`, que hasta ahora el CSS no seguía. */
   transition: grid-template-rows var(--motion-dur-fast) var(--motion-curva-smooth);
+  /* 🐛 Fallo 004 (v3.171.0) — UNA SOLA COLUMNA, NUNCA MÁS ANCHA QUE SU CAJA. Sin esto la rejilla crea
+     una columna implícita `auto`, que crece hasta la anchura mínima de lo de dentro. En Ajustes ›
+     Apariencia › Colores, la tira de «Temas predefinidos» (10 temas en fila, `overflow-x: auto`) pedía
+     ~790 px: el desplegable se abría a 830 px en un móvil de 375 y los deslizadores de opacidad se
+     cortaban por la mitad (había que desplazar la página a la derecha). La tira ya se desplaza dentro de
+     su tarjeta: es la caja la que no tiene que crecer. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .plegable[data-plegable='abriendo'] {
   transition-duration: var(--motion-dur-medium);
@@ -745,6 +752,10 @@ html[data-motion='reducido'] .chevron-gira {
 .plegable > .plegable-dentro {
   min-height: 0;
   overflow: hidden;
+  /* 🐛 Fallo 004 — y `min-width: 0`, la pareja de `min-height: 0`: abierto pasa a `overflow: visible`, y
+     con eso su anchura mínima automática deja de ser 0 y pasa a ser la de su contenido. Mientras se
+     abría (con `hidden`) cabía; al terminar de abrirse, saltaba de ancho. */
+  min-width: 0;
 }
 .plegable[data-plegable='abierto'] > .plegable-dentro {
   overflow: visible;

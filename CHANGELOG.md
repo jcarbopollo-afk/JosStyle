@@ -1,5 +1,32 @@
 # CHANGELOG.md
 
+## [3.171.0] — Fallo 004 corregido: los desplegables de Ajustes › Apariencia ya no son más anchos que el móvil (rama `claude/integracion-tracker-fallos`, preview; sin `main` ni producción; 2026-12-23)
+
+> Josué mandó tres capturas de su iPhone: con **Colores** abierto, las tarjetas de dentro («Tarjetas, bordes y barra», «Color de
+> acento») se salían por la derecha y los deslizadores de opacidad se cortaban por la mitad; había que desplazar la página hacia
+> la derecha para ver el 95 %, el 94 % o el 100 %. **Recomendado** abierto, igual. En la 3.168.1 no se reprodujo porque se probó
+> **Fondo**, no Colores.
+
+### 🐛 La causa (compartida, no del deslizador)
+`Plegable` (`layoutMotion.jsx` + `.plegable` en `index.css`) es una rejilla sin columnas declaradas: una sola columna implícita
+`auto`, que crece hasta la anchura mínima de lo de dentro. Su elemento (`.plegable-dentro`) llevaba `min-height: 0` pero no
+`min-width: 0`, y **al terminar de abrirse pasa a `overflow: visible`**: su anchura mínima automática deja de ser 0 y pasa a ser
+la de su contenido. En Colores, la tira de **«Temas predefinidos»** (10 temas en fila, `overflow-x: auto`) pide ~790 px, así que el
+desplegable entero se abría a **830 px en un móvil de 375** (página de 861 px), y con él todas sus tarjetas y deslizadores.
+Mientras se abría (con `overflow: hidden`) cabía: por eso saltaba de ancho al terminar.
+
+### ✅ La corrección
+En `.plegable`: `grid-template-columns: minmax(0, 1fr)`; en `.plegable > .plegable-dentro`: `min-width: 0`. Dos líneas de CSS en
+la pieza compartida, así que vale para **todos** los desplegables de la app. La tira de temas se sigue desplazando dentro de su
+tarjeta, como estaba diseñada. Ni anchuras fijas, ni `overflow` escondido, ni controles más pequeños; nada de lo de dentro cambia.
+
+### 🧪 Pruebas
+- Recorrido, sección nueva «Fallo 004» (13): se abren **todos** los desplegables de Apariencia a 320, 375 y 393 px y se mide la
+  página, cada desplegable y cada deslizador; el de opacidad se lleva de 20 a 100 % entero dentro de la pantalla. **Sin la
+  corrección falla 7 de 13** (página de 861 px, deslizadores hasta 840 px): la prueba caza el fallo.
+- `test-motion-f10` (+2: la columna `minmax(0, 1fr)` y el `min-width: 0`); `test-motion-f20` sigue en SEALED.
+- R1: el aspecto en Safari del iPhone lo confirma Josué en la preview.
+
 ## [3.170.0] — Integración para probar: Tracker separado de Productividad y de la IA + las correcciones de la 3.168.1, en `claude/integracion-tracker-fallos` (preview de Vercel; sin `main` ni producción; 2026-12-23)
 
 > Encargo de Josué tras probar la demo de Tracker: una rama de integración desde `main` (`13b5056`, v3.168.0) con
@@ -64,7 +91,7 @@ guardar la edición, con Deshacer.
 - Exploración con reloj simulado (23/12 23:50 → 00:00 con la app abierta, y reabierta el 26): 44 comprobaciones, sin
   desbordamiento a 320, 375 y 393 px.
 - R1: el aspecto y el tacto en el iPhone, Safari real y el cambio de día real los prueba Josué.
-## [3.168.1] — Encargo de 5 fallos: 4 corregidos (textos negros, Hoy ↔ Estudios, la bombilla, Apariencia en Imagen personal) y 1 sin reproducir (Apariencia › Fondo), en la rama `claude/correccion-5-fallos` (2026-12-22)
+## [3.168.1] — Encargo de 5 fallos: 4 corregidos (textos negros, Hoy ↔ Estudios, la bombilla, Apariencia en Imagen personal) y 1 sin reproducir (Apariencia › Fondo; corregido después en la 3.171.0), en la rama `claude/correccion-5-fallos` (2026-12-22)
 
 > Encargo de Josué, sobre `main` (`13b5056`, v3.168.0), en una rama aparte. **Sin merge, sin `main`, sin despliegue y sin
 > tocar producción** (lo integra Josué si lo aprueba). Sin SQL ni cambios en Supabase. Las versiones 3.163–3.167 siguen siendo

@@ -179,6 +179,8 @@ console.log('\n── 6. El CSS ──');
 ok(/\.plegable\s*\{\s*display:\s*grid;\s*transition:\s*grid-template-rows var\(--motion-dur-fast\) var\(--motion-curva-smooth\);/.test(CSS_LIMPIO) && /\.plegable\[data-plegable='abriendo'\]\s*\{\s*transition-duration:\s*var\(--motion-dur-medium\);/.test(CSS_LIMPIO), '`.plegable` cambia de altura con `grid-template-rows` (ni una altura escrita a mano): desde la MS F14 abre en `medium` y cierra en `fast`, con la curva simétrica');
 ok(/\.plegable > \.plegable-dentro\s*\{\s*min-height:\s*0;\s*overflow:\s*hidden;/.test(CSS_LIMPIO), '🚨 …con `min-height: 0`: sin él, Safari no encoge la fila (SC F1)');
 ok(/\.plegable\[data-plegable='abierto'\] > \.plegable-dentro\s*\{\s*overflow:\s*visible;/.test(CSS_LIMPIO), '…y quieto no recorta: un halo de foco no se corta');
+ok(/\.plegable\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/.test(CSS_LIMPIO), '🚨 Fallo 004 — su única columna es `minmax(0, 1fr)`: nunca más ancha que su caja (una tira horizontal dentro la ensanchaba a 830 px en un móvil de 375)');
+ok(/\.plegable > \.plegable-dentro\s*\{[^}]*min-width:\s*0;/.test(CSS_LIMPIO), '🚨 Fallo 004 — …y lo de dentro lleva `min-width: 0`: abierto (`overflow: visible`) ya no salta al ancho de su contenido');
 ok(/html\[data-motion='reducido'\] \.plegable\s*\{\s*transition-property:\s*none;/.test(CSS_LIMPIO) && /@media \(prefers-reduced-motion: reduce\)\s*\{\s*html:not\(\[data-motion='off'\]\) \.plegable\s*\{\s*transition-property:\s*none;/.test(CSS_LIMPIO), '🚨 en Reducido —el de Ajustes y el del iPhone— la altura cambia sin animarse');
 ok(/\.lista-animada\s*\{\s*position:\s*relative;/.test(CSS_LIMPIO), '`.lista-animada` es la caja de referencia de las copias que salen');
 {

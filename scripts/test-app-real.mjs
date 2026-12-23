@@ -3884,6 +3884,43 @@ ok(!(guardado.filter((g) => g && g.key === 'productividad').at(-1)?.value?.tarea
 await pulsar('Inicio'); await page.waitForTimeout(900);
 ok(!/Entrenar piernas|Preparado para mañana/.test(await ver()), '🚨 Tracker — no sale en Hoy');
 
+/* ── Fallo 004 · Ajustes › Apariencia: ningún desplegable más ancho que el móvil ──
+   Con «Colores» abierto, la tira de «Temas predefinidos» ensanchaba el desplegable (`.plegable`, una
+   columna `auto`) a 830 px en un móvil de 375: los deslizadores de opacidad se cortaban por la mitad y
+   había que desplazar la página a la derecha. Se abren TODOS los desplegables de Apariencia a 320, 375
+   y 393 px y se mide la página, cada tarjeta y cada deslizador. */
+console.log('\n── Fallo 004 · Apariencia sin desbordamiento horizontal ──');
+const medir_004 = () => page.evaluate(() => {
+  const ancho = window.innerWidth;
+  const fuera = [...document.querySelectorAll('.plegable, .plegable-dentro, input[type="range"]')]
+    .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > ancho + 0.5 || r.left < -0.5); })
+    .map((el) => `${el.tagName}.${String(el.className).slice(0, 30)} ${Math.round(el.getBoundingClientRect().right)}`);
+  const rangos = [...document.querySelectorAll('input[type="range"]')].filter((r) => r.getBoundingClientRect().width > 0).length;
+  return { ancho, pagina: document.documentElement.scrollWidth, fuera, rangos };
+});
+await pulsar('Ajustes'); await esperarTexto(/Apariencia/i);
+ok(await pulsar('Apariencia'), 'Fallo 004 — Apariencia se abre');
+await page.waitForTimeout(700);
+const secciones_004 = await page.evaluate(() => [...document.querySelectorAll('button[aria-expanded="false"]')]
+  .map((b) => (b.innerText || '').split('\n')[0].trim()).filter((t) => t && t.length < 40));
+for (const s of secciones_004) await pulsar(s);
+await page.waitForTimeout(1200);
+for (const [w, h] of [[320, 568], [375, 812], [393, 852]]) {
+  await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700);
+  const m = await medir_004();
+  ok(m.pagina <= m.ancho, `🚨 Fallo 004 — a ${w} px la página no es más ancha que el móvil (${m.pagina} de ${m.ancho})`);
+  ok(m.fuera.length === 0 && m.rangos > 0, `🚨 Fallo 004 — a ${w} px ni un desplegable ni un deslizador se sale (${m.rangos} deslizadores${m.fuera.length ? `; fuera: ${m.fuera.slice(0, 3).join(', ')}` : ''})`);
+}
+const opacidad_004 = page.locator('input[aria-label="Opacidad de las tarjetas"]');
+ok(await opacidad_004.count() === 1, 'Fallo 004 — el deslizador de opacidad de las tarjetas está a la vista');
+for (const v of ['100', '20', '100']) await opacidad_004.fill(v);
+await page.waitForTimeout(300);
+const extremos_004 = await page.evaluate(() => { const r = document.querySelector('input[aria-label="Opacidad de las tarjetas"]'); const b = r.getBoundingClientRect(); return { v: r.value, min: r.min, max: r.max, dentro: b.left >= 0 && b.right <= window.innerWidth, alto: b.height }; });
+ok(extremos_004.dentro && extremos_004.v === '100' && extremos_004.min === '20', `Fallo 004 — se usa de punta a punta (${extremos_004.min}–${extremos_004.max} %) entero dentro de la pantalla`);
+ok(/100%/.test(await ver()), 'Fallo 004 — y el valor del extremo se lee (100 %)');
+/* Se deja la página como la encontró (el tamaño por defecto de `newPage`), para no cambiar las secciones de después. */
+await page.setViewportSize({ width: 1280, height: 720 });
+
 /* ── E3 F27 (PR F5) · METAS + OBJETIVOS ──────────────────────────────────
    🚨 Lo que ninguna prueba de Node puede ver: que **un objetivo guardado con la
    forma vieja se abre y funciona**, y que el progreso de un objetivo sale de
