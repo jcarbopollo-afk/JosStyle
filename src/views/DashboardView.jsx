@@ -701,7 +701,18 @@ export default function DashboardView({
             {saludoCompleto(saludo, perfil)}
           </h1>
         </div>
-        <CirculoAvatar perfil={perfil} accent={accent} lado={56} />
+        {/* Acceso directo a Ajustes → Perfil: el MISMO `foco` con categoría que usa el buscador
+            (`irAResultado`), así que entra en la pantalla de Perfil y no en la lista de Ajustes.
+            El botón solo envuelve el círculo: ni tamaño, ni borde, ni animación nuevos. */}
+        <button
+          type="button"
+          onClick={() => onNavegar && onNavegar('ajustes', { categoria: 'perfil' })}
+          aria-label="Abrir tu perfil en Ajustes"
+          className="rounded-full flex-shrink-0"
+          data-abrir-perfil
+        >
+          <CirculoAvatar perfil={perfil} accent={accent} lado={56} />
+        </button>
       </div>
 
       {/* Ajuste del indicador de contexto — Viaje/Vacaciones/Exámenes/Rutina normal: cerrado por

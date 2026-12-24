@@ -25,6 +25,9 @@ ok(!/function CirculoAvatar/.test(SET) && /import \{ CirculoAvatar \} from '\.\.
 ok(/import \{ CirculoAvatar \} from '\.\.\/components\/avatarPerfil'/.test(DASH), 'Inicio importa el mismo');
 const cab = DASH.slice(DASH.indexOf('data-cabecera-inicio'), DASH.indexOf('</div>', DASH.indexOf('<CirculoAvatar')) );
 ok(/<CirculoAvatar perfil=\{perfil\} accent=\{accent\} lado=\{56\} \/>/.test(cab), '🚨 con SU perfil (la misma `perfil.foto`) y el mismo tamaño que la cabecera de Ajustes (56)');
+ok(/<button\s+type="button"\s+onClick=\{\(\) => onNavegar && onNavegar\('ajustes', \{ categoria: 'perfil' \}\)\}/.test(cab), '🚨 tocar la foto abre Ajustes → Perfil con el mismo `foco` de categoría que usa el buscador (sin navegación nueva)');
+ok(/aria-label="Abrir tu perfil en Ajustes"/.test(cab) && /className="rounded-full flex-shrink-0"/.test(cab) && !/active:scale|transition|animate-/.test(cab), '…con nombre para VoiceOver, y el botón solo envuelve el círculo: sin tamaño, borde ni animación nuevos');
+ok(/case 'ajustes'/.test(leer('src/App.jsx')) && /foco=\{focoPara\('ajustes'\)\}/.test(leer('src/App.jsx')) && /if \(!foco\?\.categoria\) return;\s*setOpen\(foco\.categoria\);/.test(SET), '…y Ajustes abre la categoría que le llega en `foco` (el mecanismo que ya existía)');
 ok(/export function AvatarCabecera\(\{ perfil, accent, onCambiar, lado = 56 \}\)/.test(SET), '…que es 56 en Ajustes');
 ok(/flex items-center justify-between gap-3" data-cabecera-inicio/.test(DASH), 'a la derecha del saludo, alineada con él');
 ok(/<div className="min-w-0 flex-1">\s*<p className="text-sm capitalize"/.test(DASH) && /text-2xl font-extrabold mt-0\.5 break-words/.test(DASH), '…y el saludo con `min-w-0`: un nombre largo baja de línea en vez de empujar la foto');

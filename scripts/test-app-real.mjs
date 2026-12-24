@@ -6899,6 +6899,51 @@ ok(largo_ini && largo_ini.circulo && largo_ini.circulo.w === 56, `👤 nombre la
 ok(largo_ini && largo_ini.h1.r <= largo_ini.circulo.l, '…ni se solapa con el saludo, que baja de línea');
 ok(largo_ini && !largo_ini.src && /^[A-ZÁÉÍÓÚÑ]{1,2}$/.test(largo_ini.iniciales), `…y sin foto, el avatar por defecto: sus iniciales («${largo_ini && largo_ini.iniciales}»)`);
 ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)), '…y nada se sale de lado');
+/* La foto de Inicio es un acceso directo a Ajustes → Perfil: entra en la pantalla de Perfil (no en la
+   lista de Ajustes), se puede editar como siempre, «atrás» vuelve a la lista y funciona también
+   después de pasar por otras secciones. */
+{
+  await page.setViewportSize({ width: 390, height: 844 });
+  almacen.perfil = { nombre: 'Josué', nombreMostrado: 'Josué', foto: PNG_INI };
+  await page.goto(`http://127.0.0.1:${PUERTO}/`, { waitUntil: 'networkidle' });
+  await esperarTexto(/Josué/);
+  const tocarFoto_ap = () => page.evaluate(() => { const b = document.querySelector('[data-abrir-perfil]'); if (b) b.click(); return !!b; });
+  const enPerfil_ap = () => page.evaluate(() => ({
+    datos: /Datos básicos/.test(document.body.innerText),
+    quitar: [...document.querySelectorAll('button')].some((b) => /^Quitar/i.test((b.innerText || '').trim())),
+    lista: !!document.querySelector('input[placeholder*="Buscar" i]') && !/Datos básicos/.test(document.body.innerText),
+  }));
+  const medidas_ap = await page.evaluate(() => { const b = document.querySelector('[data-abrir-perfil]'); if (!b) return null; const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), aria: b.getAttribute('aria-label'), img: !!b.querySelector('img') }; });
+  ok(!!medidas_ap && medidas_ap.w === 56 && medidas_ap.h === 56 && medidas_ap.img, `👤 la foto de Inicio es un botón del mismo tamaño, con la foto dentro (${JSON.stringify(medidas_ap)})`);
+  ok(await tocarFoto_ap(), 'se toca la foto de perfil de Inicio');
+  await esperarTexto(/Datos básicos/);
+  const p1_ap = await enPerfil_ap();
+  ok(p1_ap.datos && p1_ap.quitar && !p1_ap.lista, `🚨 tocar la foto abre directamente Ajustes → Perfil, no la lista de Ajustes (${JSON.stringify(p1_ap)})`);
+  // Editar sigue funcionando: el nombre se guarda como siempre.
+  const editado_ap = await page.evaluate(() => {
+    const i = [...document.querySelectorAll('input')].find((x) => x.value === 'Josué');
+    if (!i) return false;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(i, 'Josué P'); i.dispatchEvent(new Event('input', { bubbles: true }));
+    i.focus(); i.blur(); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    return true;
+  });
+  let guardado_ap = false;
+  for (let k = 0; k < 20 && !guardado_ap; k += 1) { await page.waitForTimeout(200); guardado_ap = almacen.perfil?.nombre === 'Josué P'; }
+  ok(editado_ap && guardado_ap, `…y editar el perfil desde ahí guarda como siempre (nombre: ${JSON.stringify(almacen.perfil?.nombre)})`);
+  // «Atrás» vuelve a la lista de Ajustes: la navegación de siempre.
+  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /volver|atrás/i.test(x.getAttribute('aria-label') || '')); if (b) b.click(); });
+  await esperarTexto(/Apariencia/);
+  ok(/Apariencia/.test(await page.evaluate(() => document.body.innerText)) && !(await enPerfil_ap()).datos, '«atrás» vuelve a la lista de Ajustes, como siempre');
+  // Después de pasar por otras secciones, sigue funcionando.
+  await pulsar('Bienestar'); await page.waitForTimeout(400);
+  await pulsar('Inicio'); await esperarTexto(/Josué/);
+  ok(await tocarFoto_ap(), 'tras pasar por Bienestar, se vuelve a tocar la foto en Inicio');
+  await esperarTexto(/Datos básicos/);
+  const p2_ap = await enPerfil_ap();
+  ok(p2_ap.datos && !p2_ap.lista, `🚨 …y vuelve a abrir directamente Perfil (${JSON.stringify(p2_ap)})`);
+  almacen.perfil = perfilAntes_ini;
+}
 /* «+ Añadir» sigue haciendo lo mismo: abre el ＋ de Hoy. */
 await page.setViewportSize({ width: 390, height: 844 });
 almacen.perfil = perfilAntes_ini;
