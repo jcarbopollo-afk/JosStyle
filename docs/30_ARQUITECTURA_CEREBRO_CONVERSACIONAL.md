@@ -127,6 +127,7 @@ diez puntos. Si el informe completo contiene más observaciones, quedan pendient
 | Lo que aprende de una aclaración va por la memoria ya diseñada (inmediata y `asistente_recuerdos`), con sus protecciones | §5.3.6 |
 | Pruebas: se amplían las filas «Erratas y dictado» y «Ambigüedad» de la batería | §12.2 |
 | Dos decisiones nuevas del usuario | §15, filas 14 y 15 |
+| Corrección tras la revisión de Entorno 1 (sin commit): en §5.3 las cifras y límites quedan como propuesta pendiente de la decisión 15, el ejemplo del dictado deja de atribuir a `limpiarDictado` lo que no hace, y cada pieza dice si está en `main`, solo en la rama de Horarios o prevista; la fila 15 de §15 incluye los umbrales | §5.3, §15 fila 15 |
 
 Nada de esto es una autorización para implementar. No se ha tocado código, SQL, Supabase ni Vercel.
 
@@ -346,7 +347,8 @@ El asistente:
    tareas…), el turno anterior y los recuerdos;
 7. descarta las incompatibles (una asignatura que no existe, una fecha imposible, una acción que ese asistente no tiene);
 8. decide si alguna es **suficientemente probable**;
-9. si no lo es, **pregunta** con las posibilidades relevantes (como mucho tres, con botones cuando sea posible);
+9. si no lo es, **pregunta** con las posibilidades relevantes, con botones cuando sea posible. Recomendación: como
+   mucho tres (propuesta; pendiente de la decisión 15, §15);
 10. aprende de la aclaración solo por los mecanismos de memoria autorizados (§5.3.6).
 
 #### 5.3.2 Calidad del razonamiento (lo que se mejora respecto al ejemplo)
@@ -355,10 +357,11 @@ El asistente:
   catálogo, contexto). Sin repetir la misma lectura con otras palabras. Una lectura sin apoyo no se genera.
 - **Primero el contexto.** Lo dicho en el mensaje gana a lo heredado (§5.1, punto 5); lo heredado desempata antes de
   preguntar.
-- **Confianza calibrada, en tres franjas** (el patrón de `asistenteNombres`: `UMBRAL_SEGURO` 0.85 y `UMBRAL_DUDOSO`
-  0.6 ✅):
-  - **segura**: se responde directamente. Si se corrigió algo que cambia el sentido, se dice en una línea («Entiendo
-    *ayer*.»), sin explicar el razonamiento;
+- **Confianza calibrada, en tres franjas.** La estructura de franjas es una propuesta para la «confianza calibrada»
+  aprobada. Como **referencia** se citan los valores actuales de `asistenteNombres` (`UMBRAL_SEGURO` 0.85 y
+  `UMBRAL_DUDOSO` 0.6), que está solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13). **Los umbrales del asistente están por fijar** (propuesta; pendiente de la decisión 15, §15):
+  - **segura**: se responde directamente. Si se corrigió algo, se dice en una línea («Entiendo *ayer*.»), sin explicar
+    el razonamiento; recomendación: avisar solo cuando la corrección cambia el sentido (propuesta; pendiente de la decisión 15, §15);
   - **dudosa con pocas candidatas**: una pregunta concreta con esas candidatas;
   - **sin candidata razonable**: se dice qué parte no se entiende y se pide que la repita; **nunca** se inventa un
     significado ni se contesta con otro día, otra asignatura u otro dato.
@@ -370,36 +373,43 @@ El asistente:
 
 #### 5.3.3 Ejemplo de comportamiento
 
+La tabla describe el **comportamiento esperado** del asistente, no el actual. Donde se cita una función, se dice si esa
+parte ya existe (y en qué rama) o está prevista.
+
 | El usuario escribe | Situación | Respuesta del asistente |
 |---|---|---|
-| «kuanto dormi aller» | Errata de fecha con una sola lectura razonable | Contesta las horas de ayer (con «Entiendo *ayer*.» solo si se corrigió una palabra que decide el periodo) |
+| «kuanto dormi aller» | Errata de fecha con una sola lectura razonable | Contesta las horas de ayer, con «Entiendo *ayer*.» si se corrigió la palabra que decide el periodo (cuándo se avisa es una propuesta pendiente de la decisión 15, §15). Las erratas en palabras de fecha están previstas en R2 (`fechasConversacion`) |
 | «apunta estudiar la de los lunes» | Dos asignaturas candidatas los lunes | «¿Cuál: Física o Química?» con dos botones |
-| «mueve fisica al jue… no, al vier» | Dictado con corrección | Toma «viernes» (`limpiarDictado` ✅) y propone el cambio con su tarjeta |
+| «mueve fisica al jue… no, al vier» | Dictado con corrección y días abreviados | **Deseado, previsto y no implementado:** tomar «viernes» y proponer el cambio con su tarjeta. Hoy `limpiarDictado` (solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main`; decisión 13) corrige solo con nombres de día completos («el martes, no, el jueves» → «el jueves»); con «jue»/«vier» deja el texto igual. Reconocer días abreviados o cortados es una **propuesta de desarrollo futuro**, junto a las abreviaturas por dominio ya pendientes (§2.2), en R2 |
 | Una palabra sin parecido con nada del dominio ni del contexto | Sin candidata | «No entiendo “…”. ¿Puedes decirlo de otra forma?» |
 
 #### 5.3.4 Encaje en la arquitectura (sin duplicar)
 
 | Parte de la capacidad | Pieza que la hace o la hará | Estado |
 |---|---|---|
-| Normalizar y limpiar el dictado | `asistenteLenguaje` (`normalizarTexto`, `limpiarDictado`) | ✅ existe (rama de Horarios) |
-| Erratas y fonética sobre catálogos, siglas, abreviaturas | `asistenteNombres` (`distancia`, `claveFonetica`, `resolverNombre`) | ✅ existe; abreviaturas por dominio pendientes (§2.2) |
-| Erratas en el léxico de conceptos | `indiceBusqueda` (`distanciaErratas`) | ✅ existe; unificar las dos distancias en R2 (§2.2) |
+| Normalizar y limpiar el dictado | `asistenteLenguaje` (`normalizarTexto`, `limpiarDictado`) | Existe solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13). Autocorrección de días solo con nombres completos; días abreviados, previsto |
+| Erratas y fonética sobre catálogos, siglas, abreviaturas | `asistenteNombres` (`distancia`, `claveFonetica`, `resolverNombre`) | Existe solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13); abreviaturas por dominio, previsto (§2.2) |
+| Erratas en el léxico de conceptos | `indiceBusqueda` (`distanciaErratas`) | En `main`; unificar las dos distancias, previsto en R2 (§2.2) |
 | Erratas en palabras de fecha y «parece fecha y no la entiendo» | `fechasConversacion` | Previsto en R2 (fallos 1 y 2 de `docs/29` §4.3) |
-| Varias lecturas de un verbo o una orden | Patrón de C-112 (lema → marco → orden canónica) | ✅ existe para horario; generalizar por dominio en R2 |
+| Varias lecturas de un verbo o una orden | Patrón de C-112 (lema → marco → orden canónica, `asistenteComprension`) | Existe para horario solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13); generalizar por dominio, previsto en R2 |
 | Contexto reciente y desempate | Contexto unificado (`motorConversacion` + sesión de Horarios) | Previsto en R2 |
-| Preguntar con botones | Aclaraciones de `motorConversacion`; `botonesDeClases` (C-108) | ✅ existen; una sola forma común en R2–R3 |
+| Preguntar con botones | Aclaraciones de `motorConversacion`; `botonesDeClases` (C-108, en `asistentePlan`) | Aclaraciones de `motorConversacion`: en `main`. `botonesDeClases`: solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13). Una sola forma común, previsto en R2–R3 |
 | Contexto persistente | `asistente_recuerdos` y recuperación §6.5, con la política §8 | Previsto en R5–R6 |
 | Comprensión flexible con modelo | Motor Premium, sobre el mismo plan `{ …, aclaracion, origen }` | Previsto en R9 |
 
-Lo único que añade esta capacidad es **el criterio común**: las tres franjas de confianza, el límite de candidatas,
-la prioridad del contexto y la regla «nunca escribir desde una lectura dudosa». No hace falta ningún módulo, tabla ni
-dependencia nuevos.
+Lo único que añade esta capacidad es **el criterio común**: las tres franjas de confianza, el límite de candidatas
+(propuesta; pendiente de la decisión 15, §15), la prioridad del contexto y la regla «nunca escribir desde una lectura dudosa». No hace falta ningún módulo, tabla
+ni dependencia nuevos.
+
+**Disponibilidad.** Mientras no se decida la integración de la rama de Horarios (decisión 13), la capacidad **no puede
+contar en `main`** con `asistenteLenguaje`, `asistenteNombres`, `asistenteComprension` ni `botonesDeClases`. Cómo se
+resuelve esa dependencia está en §2 («Dependencias de Horarios» e «Integración en `main`»).
 
 #### 5.3.5 Pro y Premium
 
 | | **Pro** (sin IA generativa, DA-09) | **Premium** (con modelo, cuando se autorice) |
 |---|---|---|
-| Erratas ortográficas y de dictado | Distancia de edición, fonética castellana, `limpiarDictado`, léxicos por dominio | Lo mismo primero; el modelo, para lo que las reglas no reconocen (frases muy deformadas, jerga nueva) |
+| Erratas ortográficas y de dictado | Distancia de edición, fonética castellana, `limpiarDictado` (hoy solo en la rama de Horarios y solo con días completos; ver §5.3.4), léxicos por dominio | Lo mismo primero; el modelo, para lo que las reglas no reconocen (frases muy deformadas, jerga nueva) |
 | Palabras cortadas y abreviaturas | Prefijos sobre catálogos y léxicos; abreviaturas por dominio | Además, abreviaturas no registradas, deducidas por el modelo y **siempre** confirmadas si deciden algo |
 | Ambigüedad | Candidatas de los catálogos y del contexto, puntuadas; pregunta con botones | Interpretación más flexible de frases largas o coloquiales; la misma regla de franjas y de pregunta |
 | Contexto | Contexto unificado y recuerdos por conceptos, texto completo y trigramas (§6.5) | Además, recuperación contextual avanzada si se autoriza (incrustaciones, decisión 10) |
@@ -424,7 +434,7 @@ guarda, si se guarda, como `certeza = 'inferido'`, y lo inferido siempre se preg
 #### 5.3.7 Riesgos
 
 - **Sobrecorregir**: convertir una palabra correcta y rara en otra conocida. Mitigación: la franja segura exige apoyo,
-  y una corrección que decide el periodo o la entidad se dice.
+  y una corrección que decide el periodo o la entidad se dice (cuándo se avisa es una propuesta pendiente de la decisión 15, §15).
 - **Preguntar demasiado**: un asistente que pregunta en cada mensaje cansa. Mitigación: el contexto desempata antes y
   la batería mide la proporción de preguntas.
 - **Aprender mal**: un alias confirmado en un contexto que no vale en otro. Mitigación: alias por dominio y caducidad
@@ -1068,7 +1078,7 @@ Ninguna recomendación técnica de este documento es una decisión aprobada.
 | 12 | Que el Asistente de Horarios sea la base de la comprensión común de Pro (decisión 1 del informe de Entorno 1) | Sí, es la recomendación de Entorno 1 y de este documento |
 | 13 | **Integrar la rama `claude/horarios-fase4-constructor` en `main`**, precedida de instalar `supabase/horarios-instalacion.sql` en producción (C-90) | Sin recomendación de calendario: es exclusivamente del usuario. R1 no depende de ella |
 | 14 | Aclaraciones aprendidas (§5.3.6): si se guardan como recuerdos entre conversaciones, y si automáticamente o preguntando cada vez | Preguntando la primera vez; visibles y borrables en «Lo que recuerdo» |
-| 15 | Umbrales de la resolución de ambigüedades (§5.3.2): cuántas candidatas se ofrecen y si se avisa siempre de una corrección o solo cuando cambia el sentido | Como mucho tres candidatas; avisar solo cuando la corrección decide el periodo, la entidad o la acción. Se fijan con la batería de R1 |
+| 15 | Umbrales de la resolución de ambigüedades (§5.3.2): los umbrales numéricos de las tres franjas de confianza, cuántas candidatas se ofrecen y si se avisa siempre de una corrección o solo cuando cambia el sentido | Como mucho tres candidatas; avisar solo cuando la corrección decide el periodo, la entidad o la acción. Se fijan con la batería de R1 |
 
 ---
 
