@@ -127,7 +127,7 @@ diez puntos. Si el informe completo contiene más observaciones, quedan pendient
 | Lo que aprende de una aclaración va por la memoria ya diseñada (inmediata y `asistente_recuerdos`), con sus protecciones | §5.3.6 |
 | Pruebas: se amplían las filas «Erratas y dictado» y «Ambigüedad» de la batería | §12.2 |
 | Dos decisiones nuevas del usuario | §15, filas 14 y 15 |
-| Corrección tras la revisión de Entorno 1 (sin commit): en §5.3 las cifras y límites quedan como propuesta pendiente de la decisión 15, el ejemplo del dictado deja de atribuir a `limpiarDictado` lo que no hace, y cada pieza dice si está en `main`, solo en la rama de Horarios o prevista; la fila 15 de §15 incluye los umbrales | §5.3, §15 fila 15 |
+| Corrección documental de Entorno 2, posterior a la revisión inicial de Entorno 1. Entorno 1 la auditó y emitió el dictamen «APROBADO CON OBSERVACIONES» el 24-12-2026; la aprobación corresponde a Josué: en §5.3 las cifras y límites quedan como propuesta pendiente de la decisión 15, el ejemplo del dictado deja de atribuir a `limpiarDictado` lo que no hace, y cada pieza dice si está en `main`, solo en la rama de Horarios o prevista; la fila 15 de §15 incluye los umbrales | §5.3, §15 fila 15 |
 
 Nada de esto es una autorización para implementar. No se ha tocado código, SQL, Supabase ni Vercel.
 
@@ -380,7 +380,7 @@ parte ya existe (y en qué rama) o está prevista.
 |---|---|---|
 | «kuanto dormi aller» | Errata de fecha con una sola lectura razonable | Contesta las horas de ayer, con «Entiendo *ayer*.» si se corrigió la palabra que decide el periodo (cuándo se avisa es una propuesta pendiente de la decisión 15, §15). Las erratas en palabras de fecha están previstas en R2 (`fechasConversacion`) |
 | «apunta estudiar la de los lunes» | Dos asignaturas candidatas los lunes | «¿Cuál: Física o Química?» con dos botones |
-| «mueve fisica al jue… no, al vier» | Dictado con corrección y días abreviados | **Deseado, previsto y no implementado:** tomar «viernes» y proponer el cambio con su tarjeta. Hoy `limpiarDictado` (solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main`; decisión 13) corrige solo con nombres de día completos («el martes, no, el jueves» → «el jueves»); con «jue»/«vier» deja el texto igual. Reconocer días abreviados o cortados es una **propuesta de desarrollo futuro**, junto a las abreviaturas por dominio ya pendientes (§2.2), en R2 |
+| «mueve fisica al jue… no, al vier» | Dictado con corrección y días abreviados | **Deseado, previsto y no implementado:** tomar «viernes» y proponer el cambio con su tarjeta. Hoy `limpiarDictado` (solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main`; decisión 13) corrige solo con nombres de día completos («el martes, no, el jueves» → «el jueves»); con «jue»/«vier» no reconoce la abreviatura como un día ni corrige la rectificación (solo cambia «…» por un punto). Reconocer días abreviados o cortados es una **propuesta de desarrollo futuro**, junto a las abreviaturas por dominio ya pendientes (§2.2 y §5.1, punto 2), en R2 |
 | Una palabra sin parecido con nada del dominio ni del contexto | Sin candidata | «No entiendo “…”. ¿Puedes decirlo de otra forma?» |
 
 #### 5.3.4 Encaje en la arquitectura (sin duplicar)
@@ -388,7 +388,7 @@ parte ya existe (y en qué rama) o está prevista.
 | Parte de la capacidad | Pieza que la hace o la hará | Estado |
 |---|---|---|
 | Normalizar y limpiar el dictado | `asistenteLenguaje` (`normalizarTexto`, `limpiarDictado`) | Existe solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13). Autocorrección de días solo con nombres completos; días abreviados, previsto |
-| Erratas y fonética sobre catálogos, siglas, abreviaturas | `asistenteNombres` (`distancia`, `claveFonetica`, `resolverNombre`) | Existe solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13); abreviaturas por dominio, previsto (§2.2) |
+| Erratas y fonética sobre catálogos, siglas, abreviaturas | `asistenteNombres` (`distancia`, `claveFonetica`, `resolverNombre`) | Existe solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13); abreviaturas por dominio, previsto (§2.2 y §5.1, punto 2) |
 | Erratas en el léxico de conceptos | `indiceBusqueda` (`distanciaErratas`) | En `main`; unificar las dos distancias, previsto en R2 (§2.2) |
 | Erratas en palabras de fecha y «parece fecha y no la entiendo» | `fechasConversacion` | Previsto en R2 (fallos 1 y 2 de `docs/29` §4.3) |
 | Varias lecturas de un verbo o una orden | Patrón de C-112 (lema → marco → orden canónica, `asistenteComprension`) | Existe para horario solo en la rama `claude/horarios-fase4-constructor`, no integrada en `main` (decisión 13); generalizar por dominio, previsto en R2 |
@@ -1024,7 +1024,7 @@ de Josué.
 
 | Fase | Contenido | Depende de | Complejidad |
 |---|---|---|---|
-| **R0** | Corrección documental (esta versión) | — | Versión 2.2, pendiente de la tercera comprobación de Entorno 1 |
+| **R0** | Corrección documental (esta versión) | — | Versión 2.3. Entorno 1 emitió su dictamen definitivo «APROBADO CON OBSERVACIONES» el 24-12-2026; los retoques posteriores a ese dictamen ya han sido revisados por Entorno 1, y la aprobación final corresponde a Josué. |
 | **R1** | Batería independiente sellada (§12) y línea base de los seis asistentes, sin tocar el motor | **Se puede preparar en la rama de Horarios sin integrarla en `main`**: allí están los seis asistentes | Media |
 | **R2** | Comprensión común de Pro reutilizando Horarios (§5): lenguaje, nombres, patrón de C-112 y contexto unificado; corregir los 5 fallos silenciosos | R1; el código de las dos líneas junto: en la rama de Horarios (si el usuario lo autoriza) o en `main` tras la **decisión 13**, que exige antes instalar `horarios-instalacion.sql` en producción (C-90) | Media-alta |
 | **R3** | Núcleo de solo lectura: registro, política, esquema y validador, plan común; los seis asistentes sin cambiar respuestas | R2 | Media |
